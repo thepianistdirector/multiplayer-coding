@@ -27,11 +27,8 @@ export interface User {
   /** Null until onboarding claims a username; hydrateUser defaults a missing value to createdAt. */
   usernameClaimedAt: number | null;
   /**
-   * When control of this mailbox was proven (magic-link completion, or an OAuth
-   * provider reporting it verified). Null means the address is asserted but
-   * unproven, which is not a claim on the account: OAuth email-linking requires
-   * this to be set, or pre-registering somebody's address would capture their
-   * provider sign-in.
+   * When control of this mailbox was proven (Clerk reporting it verified). Null
+   * means the address is asserted but unproven.
    */
   emailVerifiedAt: number | null;
 }

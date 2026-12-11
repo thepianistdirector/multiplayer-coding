@@ -6,14 +6,7 @@ import type { TaskPublicationReviewAdapter } from './task-publication-review.js'
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createGitHubAdapter, createMockPullRequestGate, type GitHubAdapter, type PullRequestGatePort } from '@multiplayer/github';
 import { createMemoryObjectStore, type ObjectStore } from '@multiplayer/storage';
-import { configuredWebhookSecret, loadConfig } from '@multiplayer/config';
-import {
-  createLiveGitHubOAuthProvider,
-  createMockEmailAdapter,
-  createMockGitHubOAuthProvider,
-  type EmailAdapter,
-  type GitHubOAuthProvider,
-} from './auth/index.js';
+import { configuredWebhookSecret } from '@multiplayer/config';
 import { createAnalyticsAdapter, type AnalyticsAdapter } from './analytics.js';
 
 export interface AppAdapters {
@@ -27,15 +20,10 @@ export interface AppAdapters {
   pullRequestGate?: PullRequestGatePort;
   storage: ObjectStore;
   analytics?: AnalyticsAdapter;
-  auth: { github: GitHubOAuthProvider; email: EmailAdapter };
 }
 
 export function defaultAdapters(): AppAdapters {
-  const config = loadConfig();
   const githubWebhookSecret = configuredWebhookSecret(process.env.GITHUB_WEBHOOK_SECRET);
-  if (config.authEmailMode === 'live') {
-    throw new Error('Live email delivery adapter is not configured');
-  }
   return {
     feedback: feedbackAdapterFromEnv(),
     github: createGitHubAdapter({ mode: 'mock', ...(githubWebhookSecret ? { webhookSecret: githubWebhookSecret } : {}) }),
@@ -43,16 +31,6 @@ export function defaultAdapters(): AppAdapters {
     githubConnection: sourceControl.createDisabledGitHubConnectionAdapter(),
     storage: createMemoryObjectStore(),
     analytics: createAnalyticsAdapter(),
-    auth: {
-      github:
-        config.authGitHubMode === 'live'
-          ? createLiveGitHubOAuthProvider({
-              clientId: config.githubOAuthClientId,
-              clientSecret: config.githubOAuthClientSecret,
-            })
-          : createMockGitHubOAuthProvider(),
-      email: createMockEmailAdapter(),
-    },
   };
 }
 

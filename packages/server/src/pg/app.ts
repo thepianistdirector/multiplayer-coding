@@ -188,35 +188,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   }) {
     return auth.completeClerkSignIn(this.ctx(), input);
   }
-  beginGitHubOAuth(input: { redirectTo?: string | null; reauthSessionToken?: string | null }) {
-    return auth.beginGitHubOAuth(this.ctx(), input);
-  }
-  completeGitHubOAuth(input: {
-    state: string;
-    code: string;
-    ip?: string | null;
-    userAgent?: string | null;
-  }) {
-    return auth.completeGitHubOAuth(this.ctx(), input);
-  }
-  beginMagicLink(input: {
-    email: string;
-    redirectTo?: string | null;
-    reauthSessionToken?: string | null;
-  }) {
-    return auth.beginMagicLink(this.ctx(), input);
-  }
-  requestEmailVerification(sessionToken: string) {
-    return auth.requestEmailVerification(this.ctx(), sessionToken);
-  }
-
-  completeEmailVerification(input: { token: string; sessionToken: string }) {
-    return auth.completeEmailVerification(this.ctx(), input);
-  }
-
-  completeMagicLink(input: { token: string; ip?: string | null; userAgent?: string | null }) {
-    return auth.completeMagicLink(this.ctx(), input);
-  }
   claimUsername(sessionToken: string, username: string) {
     return auth.claimUsername(this.ctx(), sessionToken, username);
   }

@@ -84,7 +84,7 @@ function isRecentReauthDenied(error: unknown): boolean {
 
 /**
  * Mint a hashed session + refresh row. Caller must already `setActor` to `userId`
- * (password sign-in and WP2-A OAuth/magic-link completion).
+ * (password sign-in and Clerk sign-in).
  */
 export async function issueSessionTx(
   tx: PoolClient,

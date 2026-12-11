@@ -1,19 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { clerkIdentity } from './helpers/clerk.js';
 import { createTestApp } from './helpers/test-app.js';
 
 describe('onboarding username claim', () => {
   it('claims a valid username once', async () => {
     const app = await createTestApp();
-    const started = await app.beginGitHubOAuth({});
-    const session = await app.completeGitHubOAuth({
-      state: started.state,
-      code: 'mock-code:onboarder',
-    });
+    const session = await app.completeClerkSignIn({ identity: clerkIdentity('onboarder') });
     expect(session.user.usernameClaimedAt).toBeNull();
     const claimed = await app.claimUsername(session.token, ' FreshHandle ');
     expect(claimed.username).toBe('freshhandle');
     expect(claimed.usernameClaimedAt).toEqual(expect.any(Number));
-    // Ordinary OAuth profile text is not a transfer marker and must remain custom.
+    // Profile text from sign-in is not a transfer marker and must remain custom.
     expect(claimed.displayName).toBe('onboarder');
     expect(claimed.bio).toBe('onboarder on Tanduna');
   });
@@ -26,11 +23,7 @@ describe('onboarding username claim', () => {
       displayName: 'Casey',
       password: 'password123',
     });
-    const started = await app.beginGitHubOAuth({});
-    const session = await app.completeGitHubOAuth({
-      state: started.state,
-      code: 'mock-code:claimer',
-    });
+    const session = await app.completeClerkSignIn({ identity: clerkIdentity('claimer') });
 
     await expect(app.claimUsername(session.token, 'admin')).rejects.toMatchObject({
       code: 'CONFLICT',
@@ -60,11 +53,7 @@ describe('onboarding username claim', () => {
 
   it('rejects a second claim on an already-claimed user', async () => {
     const app = await createTestApp();
-    const started = await app.beginGitHubOAuth({});
-    const session = await app.completeGitHubOAuth({
-      state: started.state,
-      code: 'mock-code:double',
-    });
+    const session = await app.completeClerkSignIn({ identity: clerkIdentity('double') });
     await app.claimUsername(session.token, 'firstclaim');
     await expect(app.claimUsername(session.token, 'secondclaim')).rejects.toMatchObject({
       code: 'CONFLICT',

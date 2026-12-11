@@ -155,8 +155,6 @@ jobs:
       APP_ENV: development
       AUTH_MODE: local
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
-      AUTH_GITHUB_MODE: mock
-      AUTH_EMAIL_MODE: mock
       GITHUB_MODE: mock
       GITHUB_CONNECTION_MODE: disabled
       STORAGE_MODE: local

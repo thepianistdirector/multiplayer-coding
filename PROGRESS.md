@@ -25,6 +25,7 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
 - [ ] A5 Drop dormant tables
   - [x] Migration 0084 drops 24 tables, 3 columns and 48 functions nothing reads. Applied in production on 2026-12-11.
   - [x] Server code: reading and editing organizations, which no page or agent tool called
+  - [x] Server code: the sign-in from before Clerk (GitHub OAuth, emailed links, email verification). Its tables remain
   - [ ] Still read by live code or permission functions: organizations and their members; invites, join and builder requests; runs, pledges, leases, manifests and build slots; jams and jam teams; the pre-Clerk sign-in tables
 
 ## B. The loop
