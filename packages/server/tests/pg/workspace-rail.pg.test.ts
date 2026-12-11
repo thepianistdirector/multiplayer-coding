@@ -40,6 +40,8 @@ async function originalWorkspace(ctx: PgContext, slug: string, actor: string | n
         role: member.role,
         sponsored: member.sponsored,
         displayName: names.get(member.userId) ?? member.userId,
+        // Every user in this file has a username equal to their id.
+        username: names.has(member.userId) ? member.userId : null,
       })),
       rail,
     };
