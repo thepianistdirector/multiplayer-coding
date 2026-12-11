@@ -15,9 +15,15 @@ test('publishing a quest lands at the top of its page, project tabs in view', as
   await page.locator('#task-create-goal').fill('People can tell the satellites apart.');
   await page.locator('#task-create-body').fill('Add a label to each satellite.');
   await page.locator('#task-create-acceptanceCriteria').fill('Every satellite has a label');
-  await page.getByRole('button', { name: 'Publish quest' }).click();
+  const publish = page.getByRole('button', { name: 'Publish quest' });
+  await publish.scrollIntoViewIfNeeded();
+  // With an unscrolled page, or a full reload, there is no jump to catch.
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  await publish.click();
 
   await expect(page.getByRole('status').filter({ hasText: 'Published.' })).toBeInViewport();
   await page.waitForLoadState('networkidle');
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
 });
