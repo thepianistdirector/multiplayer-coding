@@ -316,7 +316,7 @@ export function PlainMarkdown({
     if (block.kind === 'heading') return <h3 key={index}>{renderInline(block.text)}</h3>;
     if (block.kind === 'code')
       return (
-        <pre key={index}>
+        <pre key={index} tabIndex={0}>
           <code>{block.text}</code>
         </pre>
       );
