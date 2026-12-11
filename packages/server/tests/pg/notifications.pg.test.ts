@@ -130,5 +130,3 @@ describe.runIf(process.env.TEST_PG === '1')('postgres notification triage', () =
     ).rejects.toMatchObject(invalid);
   });
 });
-
-// Chat is gone, but its rows and their row-level security stay until the tables are dropped.
