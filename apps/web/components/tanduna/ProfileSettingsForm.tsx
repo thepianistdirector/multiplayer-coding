@@ -424,7 +424,7 @@ export function ProfileSettingsForm({
               })}
             </ul>
           ) : (
-            <p className="td-hint !mt-0">None.</p>
+            <p className="td-hint !mt-0">Add the skills you want other contributors to see.</p>
           )}
           {skillsError ? (
             <p id={`${addId('skills')}-error`} className="td-error !mt-0">
@@ -440,7 +440,7 @@ export function ProfileSettingsForm({
               aria-describedby={skillsError ? `${addId('skills')}-error` : undefined}
               onClick={addSkill}
             >
-              Add
+              Add skill
             </button>
           </div>
         </fieldset>
@@ -514,7 +514,7 @@ export function ProfileSettingsForm({
               })}
             </ul>
           ) : (
-            <p className="td-hint !mt-0">None.</p>
+            <p className="td-hint !mt-0">Link to your work, portfolio or website.</p>
           )}
           {linksError ? (
             <p id={`${addId('links')}-error`} className="td-error !mt-0">
@@ -530,7 +530,7 @@ export function ProfileSettingsForm({
               aria-describedby={linksError ? `${addId('links')}-error` : undefined}
               onClick={addLink}
             >
-              Add
+              Add link
             </button>
           </div>
         </fieldset>

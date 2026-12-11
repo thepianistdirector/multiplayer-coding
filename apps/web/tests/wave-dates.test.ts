@@ -58,7 +58,7 @@ describe('wave dates', () => {
     expect(undated).not.toHaveProperty('startsOn');
     expect(undated).not.toHaveProperty('endsOn');
 
-    const html = renderToStaticMarkup(createElement(HumanRoadmap, { roadmap: null, plans: [{ header: plans[0]!, quests: [] }], projectSlug: project.slug })).replace(/<!-- -->/g, '');
+    const html = renderToStaticMarkup(createElement(HumanRoadmap, { roadmap: null, available: new Set<string>(), plans: [{ header: plans[0]!, quests: [] }], projectSlug: project.slug })).replace(/<!-- -->/g, '');
     expect(html).toContain('Wave 1');
     expect(html).toMatch(/Wave 1 <span[^>]*>· Dec 23, 2026 – Jan 5, 2027 · 0 of 1 done<\/span>/);
     // A wave without dates renders exactly as before: its name, then its progress.

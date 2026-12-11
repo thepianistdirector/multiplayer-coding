@@ -37,18 +37,15 @@ export default async function ReviewPage() {
 
   return (
     <AppFrame viewer={viewer}>
-      <Bar crumbs={[{ label: 'Review' }]} />
+      <Bar crumbs={[{ label: 'Home', href: '/me' }, { label: 'Review' }]} />
       <main className="td-content">
-        <ContentTitle title="Review" sub="Pull requests that passed the Gauntlet in your projects. The longest wait is first." />
+        <ContentTitle title="Review" count={items.length} sub="Pull requests that passed the Gauntlet, oldest first." />
         {items.length > 0 ? (
-          <ul className="td-list mt-4">
+          <ul className="td-list td-review-list mt-4">
             {items.map((item) => (
               <li key={`${item.projectSlug}-${item.pullNumber}`} className="td-row">
                 <div className="td-row-main">
-                  {/* GitHub's "Files changed" tab, where a review starts. */}
-                  <a href={`${item.htmlUrl}/files`} className="td-row-title" target="_blank" rel="noreferrer">
-                    {`${item.title} #${item.pullNumber}`}
-                  </a>
+                  <h2 className="td-row-title">{`${item.title} #${item.pullNumber}`}</h2>
                   <p className="td-row-sub !line-clamp-none">
                     {`${item.projectName} · `}
                     <Link href={`/projects/${item.projectSlug}/quests/${item.taskId}`} className="td-link">
@@ -61,8 +58,11 @@ export default async function ReviewPage() {
                   </p>
                 </div>
                 <div className="td-row-meta">
-                  <Tag tone="success">Passed</Tag>
+                  <Tag tone="success">Gauntlet passed</Tag>
                   <span className="text-[12px] text-[var(--text-muted)]">{`waiting ${waitedFor(item.passedAt, now)}`}</span>
+                  <a href={`${item.htmlUrl}/files`} className="td-btn td-btn-primary" target="_blank" rel="noreferrer">
+                    Review files<span className="sr-only"> for {item.title} #{item.pullNumber} on GitHub</span>
+                  </a>
                 </div>
               </li>
             ))}
@@ -71,6 +71,7 @@ export default async function ReviewPage() {
           <Empty
             align="start"
             title="Nothing waits for review."
+            actions={<Link href="/me" className="td-btn">Back to Home</Link>}
             body="A pull request appears here as soon as the Gauntlet passes it, and you get a notice in your inbox."
           />
         )}

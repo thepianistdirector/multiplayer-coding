@@ -13,11 +13,30 @@ export function readAuthMode(env: NodeJS.ProcessEnv = process.env): AuthMode {
   return env.AUTH_MODE === 'clerk' ? 'clerk' : 'local';
 }
 
-/**
- * Chrome for the account screens: the mark and a way back at the top, one
- * centered column, and a short footer. No site navigation, no sidebar, no card
- * border, following the reference's login composition.
- */
+/** The caller has already restricted next to safe, read-only Tanduna routes. */
+export function accountContext(next: string | null, joining = false) {
+  if (next === '/new') return { title: 'Start a project', lede: 'Next, choose a GitHub repository you own or administer.' };
+  if (next && /^\/projects\/[^/]+\/(quests|tasks)\//.test(next)) {
+    return {
+      title: 'Continue to your quest',
+      lede: <>You’ll return to the quest page. Signing in does not reserve it. <Link href={next} prefetch={false}>Back to the quest</Link></>,
+    };
+  }
+  if (next && /^\/projects\/[^/]+\/settings$/.test(next)) {
+    return { title: 'Open project settings', lede: 'Opening these settings requires permission to manage the project.' };
+  }
+  if (next) {
+    return {
+      title: 'Continue to the project',
+      lede: <>You can join from the project page after signing in. <Link href={next} prefetch={false}>Back to the project</Link></>,
+    };
+  }
+  return joining
+    ? { title: 'Join Tanduna', lede: 'Claim quests, work with your agent or publish a roadmap.' }
+    : { title: 'Your work on Tanduna', lede: 'Return to your quests, pull requests and inbox.' };
+}
+
+/** Keep the provider, sign-in and account recovery screens in a single reading column. */
 export function AuthShell({
   title,
   lede,
@@ -38,7 +57,7 @@ export function AuthShell({
       </a>
       <header className={styles.top}>
         <Link href="/" className="td-brand">
-          <Mark size={20} />
+          <Mark size={28} />
           <span>Tanduna</span>
           <BetaTag />
         </Link>
@@ -49,7 +68,6 @@ export function AuthShell({
       <main id="content" tabIndex={-1} className={styles.main}>
         <div className={wide ? styles.columnWide : styles.column}>
           <div className={styles.head}>
-            <Mark size={36} className={styles.mark ?? 'td-mark'} />
             <h1 className={styles.title}>{title}</h1>
             {lede ? <p className={styles.lede}>{lede}</p> : null}
           </div>

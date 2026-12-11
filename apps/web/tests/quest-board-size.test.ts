@@ -40,6 +40,24 @@ describe('quest board size filter', () => {
     expect(sizes).toEqual({ [ids.small]: 'S', [ids.medium]: 'M', [ids.large]: 'L', [ids.unsized]: null });
   });
 
+  it('includes exclusions in the preview even when the saved allowance covers the repository', async () => {
+    const project = await app.getPublicProject(SLUG, 'owner');
+    const task = await app.createTask('owner', project.id, {
+      ...fields('Change any example'), allowedPaths: ['**'], prohibitedPaths: ['vendor/**', 'docs/locked.md'],
+    });
+    await app.publishQuest('owner', task.id);
+    const filters = { ...none, q: 'Change any example' };
+    const board = await loadQuestBoard(app, filters);
+    expect(board.quests).toHaveLength(1);
+    const html = renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board, filters }));
+    expect(html).not.toContain('Whole repo');
+    expect(html).toContain('2 exclusions');
+    const preview = html.match(/<details[^>]*data-preview[^>]*>([\s\S]*?)<\/details>/)?.[1];
+    expect(preview).toContain('Excluded files');
+    expect(preview).toContain('vendor/**');
+    expect(preview).toContain('docs/locked.md');
+  });
+
   it('filters by size, and shows quests without saved rules only under All', async () => {
     const ofSize = async (size: QuestBoardFilters['size']) => (await loadQuestBoard(app, { ...none, size })).quests.map((entry) => entry.task.id).sort();
     expect(await ofSize('')).toEqual(Object.values(ids).sort());

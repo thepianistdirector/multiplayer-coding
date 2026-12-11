@@ -16,7 +16,7 @@ function countActions(node: ReactNode): number {
 }
 
 /**
- * Location bar: the 40px strip at the top of the content panel. Left, where the
+ * Location bar above the main content. Left, where the
  * person is (breadcrumb); then passive metadata; right, the actions that belong
  * to this location only.
  *
@@ -42,7 +42,7 @@ export function Bar({
   const last = crumbs.length - 1;
   const actionCount = actions ? countActions(actions) : 0;
   return (
-    <div className="td-bar">
+    <section className="td-bar" aria-label={preview ? 'Example page context' : 'Page context'}>
       <nav aria-label={preview ? 'Preview location' : 'Breadcrumb'} className="td-bar-nav">
         <ol className="td-crumbs">
           {crumbs.map((crumb, index) => {
@@ -76,7 +76,7 @@ export function Bar({
           {actions}
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -106,7 +106,7 @@ export function Seg({ label, items }: { label: string; items: SegItem[] }) {
   );
 }
 
-/** Content title: 20px/26.6px, with optional tags above, subtitle below and actions to the right. */
+/** A page heading with optional tags, context and actions. */
 export function ContentTitle({
   title,
   sub,

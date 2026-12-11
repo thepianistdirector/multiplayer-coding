@@ -434,11 +434,15 @@ export function ProjectCreateForm({
 
   const detailsTouched = [values.description, values.category, values.license].some((value) => value.trim().length > 0);
   const detailsError = errors.some((error) => DETAIL_FIELDS.has(error.field));
+  // Keep every field mounted. Only a blank, locked form can use the shorter introduction.
+  const waitingForRepository = !repositoryReady && state.status === 'idle' && !errors.length &&
+    !values.repositoryCandidateId && !values.name && !values.slug && !values.tagline && !detailsTouched &&
+    values.kind === 'OPEN_SOURCE' && !images.length && !pendingUploads.length && !imagesBusy;
   const visibilityHelpId = `${fieldId('visibility')}-help`;
   const kindHelpId = `${fieldId('kind')}-help`;
 
   return (
-    <form key={response.revision} action={formAction} onSubmit={onSubmit} noValidate className="td-form mt-6">
+    <form key={response.revision} action={formAction} onSubmit={onSubmit} noValidate className="td-form td-project-builder mt-6">
       <input type="hidden" name="repositoryCandidateId" value={values.repositoryCandidateId} />
       <input type="hidden" name="orderedMediaIds" value={submitValues.orderedMediaIds} />
       <input type="hidden" name="imageDetails" value={submitValues.imageDetails} />
@@ -523,6 +527,7 @@ export function ProjectCreateForm({
       <section aria-labelledby="project-step-repository" className="grid gap-4">
         <StepHeading id="project-step-repository" number={1} title="Repository" done={repositoryReady} />
         <p className="td-hint !mt-0">{REPOSITORY_RULE}</p>
+        {waitingForRepository ? <p className="td-hint !mt-0">{pricingSentence(values)}</p> : null}
 
         <fieldset className="td-fieldset !gap-2" aria-describedby={errorFor('visibility') ? `${fieldId('visibility')}-error` : undefined}>
           <legend className="td-label !mb-0" id={fieldId('visibility')}>
@@ -605,10 +610,12 @@ export function ProjectCreateForm({
               ? 'The details open once GitHub confirms the repository. Anything already typed is kept.'
               : verifyFailed
                 ? 'The repository was not confirmed, so the details stay locked. Anything already typed is kept.'
-                : 'Choose a repository above to fill in the details. Anything already typed is kept.'}
+                : waitingForRepository
+                  ? 'Once GitHub confirms your repository, add a name, address and one-line description.'
+                  : 'Choose a repository above to fill in the details. Anything already typed is kept.'}
           </p>
         ) : null}
-        <fieldset disabled={!repositoryReady || created !== null} className="td-fieldset !gap-6">
+        <fieldset hidden={waitingForRepository} disabled={!repositoryReady || created !== null} className="td-fieldset !gap-6">
           <legend className="sr-only">Project details</legend>
           <div className="grid gap-4">
             <Field
@@ -751,10 +758,9 @@ export function ProjectCreateForm({
       <section aria-labelledby="project-step-images" className="grid gap-4" id={fieldId('images')} tabIndex={-1}>
         <StepHeading id="project-step-images" number={3} title="Images" note="optional" done={false} />
         <p className="td-hint !mt-0">
-          Up to six images for the project page. The first is the cover; each needs alt text before the project is
-          created.
+          Add up to six images with alt text. The first becomes the project cover.
         </p>
-        <div>
+        <div hidden={waitingForRepository}>
           <ProjectImageEditor
             value={images}
             onChange={setImages}
@@ -823,15 +829,11 @@ function CreateButton({ disabled, done = false }: { disabled: boolean; done?: bo
 
 function StepHeading({ id, number, title, note, done }: { id: string; number: number; title: string; note?: string; done: boolean }) {
   return (
-    <h2 id={id} className="m-0 flex flex-wrap items-center gap-2 text-[15px] font-medium leading-[1.3]">
+    <h2 id={id} className="td-step-title">
       <span
         aria-hidden="true"
-        className="inline-flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full border text-[12px] font-medium"
-        style={
-          done
-            ? { borderColor: 'var(--accent-primary)', background: 'var(--accent-soft)', color: 'var(--accent-secondary)' }
-            : { borderColor: 'var(--border-strong)', color: 'var(--text-secondary)' }
-        }
+        className="td-step-number"
+        data-complete={done}
       >
         {done ? <Icon name="check" size={12} /> : number}
       </span>

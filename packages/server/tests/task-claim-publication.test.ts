@@ -90,6 +90,11 @@ describe('ordinary task claim publication state', () => {
       const flags = Object.fromEntries(project.tasks.map((task) => [task.id, task.available]));
       expect(project.totals.available).toBe(Object.values(flags).filter(Boolean).length);
       expect(flags).toEqual(Object.fromEntries(result.quests.map(({ task }) => [task.id, task.available])));
+      const overview = await app.listPublicProjectOverview('claim-publication', null);
+      expect(overview.availableTaskIds).toBeDefined();
+      expect(overview.availableTaskIds.sort()).toEqual(
+        project.tasks.filter((task) => task.available).map((task) => task.id).sort(),
+      );
       return flags;
     };
     expect(await available()).toEqual([first.id]);

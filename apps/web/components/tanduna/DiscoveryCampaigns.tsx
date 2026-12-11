@@ -4,6 +4,7 @@ import type { Project, ProjectActivity } from '@multiplayer/server';
 import { initials } from './Avatar';
 import { DiscoveryProjectCover } from './DiscoveryProjectCover';
 import { categoryLabel } from '../../lib/quest-board';
+import { DisclosureMenu } from './DisclosureMenu';
 import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
@@ -108,8 +109,7 @@ function kindAndCategory(project: Pick<Project, 'kind' | 'category'>): string {
  * current tasks; the frozen all-wave overview is a separate view). Every figure
  * is projected from the canonical
  * published-scope summary root supplied; `open` is the rest of the current scope
- * (not started or blocked). Nothing here is inferred from tasks, and no link is
- * added, so the card's title and cover links stay the only anchors.
+ * (not started or blocked). This meter never infers progress from the current task page.
  */
 function CardProgress({ summary, size }: { summary: ProgressSummary; size: 'sm' | 'md' }) {
   const { progress, waves } = summary;
@@ -206,6 +206,9 @@ export function ProjectGrid({
             <p className={styles.cardTagline}>{project.tagline}</p>
             {progress && progress.progress.total > 0 ? <CardProgress summary={progress} size="sm" /> : null}
             <CardActivity activity={activity} now={now} />
+            <Link href={`/projects/${project.slug}/quests`} className={styles.questLink} aria-label={`View quests for ${project.name}`}>
+              View quests <Icon name="arrow-right" size={15} />
+            </Link>
           </div>
         </article>
       ))}
@@ -255,6 +258,10 @@ export function DiscoveryCampaigns({
   const progressFor = (project: Pick<Project, 'id'>): ProgressSummary | null =>
     Object.hasOwn(progressByProject, project.id) ? (progressByProject[project.id] ?? null) : null;
   const filtered = Boolean(filters.q || filters.kind || filters.category);
+  // Don't add two sets of filters that each select the entire catalogue.
+  const showKinds = kinds.length > 1 || Boolean(filters.kind);
+  const showCategories = categories.length > 1 || Boolean(filters.category) ||
+    (categories.length === 1 && [...publicProjects, ...otherProjects].some((project) => !project.category));
   const resultCount = publicProjects.length + otherProjects.length;
   const activityFor = (project: Pick<Project, 'id'>): ProjectActivity | null =>
     Object.hasOwn(activityByProject, project.id) ? (activityByProject[project.id] ?? null) : null;
@@ -265,7 +272,8 @@ export function DiscoveryCampaigns({
     <main className={styles.page}>
       <header className={styles.masthead}>
         <div className={styles.mastheadCopy}>
-          <h1>Find a project. Give it agent time.</h1>
+          <h1>Projects</h1>
+          <p>Explore roadmaps and see what each team needs next.</p>
         </div>
         <form action="/projects" method="get" role="search" className={styles.search}>
           <label htmlFor="explore-q" className="sr-only">
@@ -285,8 +293,9 @@ export function DiscoveryCampaigns({
           </div>
           {filters.kind ? <input type="hidden" name="kind" value={filters.kind} /> : null}
           {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
-          <button type="submit" className="td-btn">
-            Search
+          <button type="submit" className="td-btn td-btn-primary">
+            <Icon name="search" size={17} />
+            <span>Search</span>
           </button>
         </form>
         {viewer ? (
@@ -296,54 +305,66 @@ export function DiscoveryCampaigns({
         ) : null}
       </header>
 
-      <section className={styles.browse} aria-labelledby="browse-title">
-        <h2 id="browse-title" className="sr-only">
-          Filter projects
-        </h2>
-        <div className={styles.filterBar}>
-          <nav aria-label="Filter by project kind" className={styles.chips}>
-            <Link
-              href={exploreHref({ ...filters, kind: '' })}
-              aria-current={filters.kind ? undefined : 'page'}
-            >
-              All projects
-            </Link>
-            {kinds.map((item) => (
-              <Link
-                key={item}
-                href={exploreHref({ ...filters, kind: item })}
-                aria-current={filters.kind === item ? 'page' : undefined}
+      {showKinds || showCategories || filtered ? (
+        <section className={styles.browse} aria-labelledby="browse-title">
+          <h2 id="browse-title" className="sr-only">
+            Filter projects
+          </h2>
+          <div className={styles.filterBar}>
+            {showKinds || showCategories ? (
+              <DisclosureMenu
+                label={<>Filter projects <Icon name="chevron-down" size={14} /></>}
+                className={`td-menu ${styles.filterMenu}`}
+                panelClassName={styles.filters ?? 'td-menu-panel'}
               >
-                {kindLabel(item)}
+                {showKinds ? <nav aria-label="Filter by project kind" className={styles.chips}>
+                  <Link
+                    href={exploreHref({ ...filters, kind: '' })}
+                    aria-current={filters.kind ? undefined : 'page'}
+                  >
+                    All projects
+                  </Link>
+                  {kinds.map((item) => (
+                    <Link
+                      key={item}
+                      href={exploreHref({ ...filters, kind: item })}
+                      aria-current={filters.kind === item ? 'page' : undefined}
+                    >
+                      {kindLabel(item)}
+                    </Link>
+                  ))}
+                </nav> : null}
+                {showCategories ? (
+                  <nav aria-label="Filter by category" className={styles.chips}>
+                    <Link
+                      href={exploreHref({ ...filters, category: '' })}
+                      aria-current={filters.category ? undefined : 'page'}
+                    >
+                      Every category
+                    </Link>
+                    {categories.map((item) => (
+                      <Link
+                        key={item}
+                        href={exploreHref({ ...filters, category: item })}
+                        aria-current={filters.category === item ? 'page' : undefined}
+                      >
+                        {categoryLabel(item)}
+                      </Link>
+                    ))}
+                  </nav>
+                ) : null}
+              </DisclosureMenu>
+            ) : null}
+            {filters.kind && kinds.includes(filters.kind) ? <span>{kindLabel(filters.kind)}</span> : null}
+            {filters.category ? <span>{categoryLabel(filters.category)}</span> : null}
+            {filtered ? (
+              <Link href="/projects" className={styles.clear}>
+                Clear filters
               </Link>
-            ))}
-          </nav>
-          {categories.length > 0 ? (
-            <nav aria-label="Filter by category" className={styles.chips}>
-              <Link
-                href={exploreHref({ ...filters, category: '' })}
-                aria-current={filters.category ? undefined : 'page'}
-              >
-                Every category
-              </Link>
-              {categories.map((item) => (
-                <Link
-                  key={item}
-                  href={exploreHref({ ...filters, category: item })}
-                  aria-current={filters.category === item ? 'page' : undefined}
-                >
-                  {categoryLabel(item)}
-                </Link>
-              ))}
-            </nav>
-          ) : null}
-          {filtered ? (
-            <Link href="/projects" className={styles.clear}>
-              Clear filters
-            </Link>
-          ) : null}
-        </div>
-      </section>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       <section id="campaigns" className={styles.gridSection} aria-labelledby="campaign-title">
         <div className={styles.sectionHead}>

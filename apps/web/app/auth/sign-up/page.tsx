@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AuthShell, readAuthMode } from '../../../components/tanduna/AuthShell';
+import { AuthShell, accountContext, readAuthMode } from '../../../components/tanduna/AuthShell';
 import { afterAuthDestination, authReturnEntry, authReturnPath } from '../../../lib/auth-return';
 import { currentActor } from '../../../lib/actor';
 import { ClerkAuthPanel } from '../../../components/tanduna/ClerkAuthPanel';
@@ -47,7 +47,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
 
   if (mode === 'clerk') {
     return (
-      <AuthShell title="Create your Tanduna account" lede="Join projects and take quests with your own coding agent.">
+      <AuthShell {...accountContext(next, true)}>
         <ClerkAuthPanel
           publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? ''}
           mode="sign-up"

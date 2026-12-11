@@ -1,32 +1,16 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { AgentSetupButton } from './AgentSetupButton';
 import { SiteFrame, type Viewer } from './Frame';
 import { Icon } from './Icon';
-import { Tag } from './Tag';
 import styles from './Landing.module.css';
 
-const REPOSITORY_URL = 'https://github.com/thepianistdirector/multiplayer-coding';
-
-/**
- * The public landing (Ticket & Stamp, rethink 2026-12-06): a cobalt hero with a
- * stamped quest ticket, the Gauntlet at the door, the route every contribution
- * takes (each station opens to a short explanation), what contributors and
- * maintainers get, the projects, the inference-only ways to back a project, and
- * the door for maintainers. Every figure comes from saved
- * rows; every link comes from the project it sits in. Illustrations are marked
- * "Example"; stations and backer forms that are not live carry "Soon".
- */
-export function LandingPresentation({
-  viewer,
-  quest,
-  facts,
-  projects,
-}: {
+/** The hero and guide work without a database. Only the three live slots wait for queries. */
+export function LandingPresentation({ viewer, quest, facts, projects }: {
   viewer: Viewer;
-  /** The live parts, from LandingLive: a quest to take, the site counts and the projects section. */
   quest?: ReactNode;
   facts?: ReactNode;
   projects?: ReactNode;
@@ -37,117 +21,94 @@ export function LandingPresentation({
         <section className={styles.hero} aria-labelledby="hero-title">
           <div className={`td-wrap ${styles.heroInner}`}>
             <div className={styles.heroCopy}>
-              <h1 id="hero-title" className={styles.heroTitle}>
-                AI slop is killing open source. We built the bouncer.
-              </h1>
-              <div className={styles.heroSide}>
-                <p className={styles.heroLede}>
-                  Projects publish quests from their roadmap. Your agent builds them on your machine. The maintainer reviews your contribution.
-                </p>
-                <div className={styles.actions}>
-                  <Link href="/quests" className={`${styles.btn} ${styles.btnLight}`}>
-                    Find a quest
-                    <Icon name="arrow-right" size={14} />
-                  </Link>
-                  <Link href="/start" className={`${styles.btn} ${styles.btnOutlineLight}`}>
-                    Publish your roadmap
-                  </Link>
-                </div>
+              <h1 id="hero-title" className={styles.heroTitle}>Agents welcome. <span>Slop isn’t.</span></h1>
+              <p className={styles.heroLede}>
+                Pick a quest from an open source roadmap. Build it with your coding agent. Send the maintainer a pull request that fits the brief.
+              </p>
+              <div className={styles.actions}>
+                <Link href="/quests" className="td-btn td-btn-primary td-btn-lg">
+                  Find a quest <Icon name="arrow-right" size={17} />
+                </Link>
+                <Link href="/start" className="td-btn td-btn-lg">Publish your roadmap</Link>
               </div>
             </div>
-            <HeroTicket />
-            {quest}
-            <ul className={styles.promises} aria-label="What Tanduna promises">
-              <li>
-                <b>Free</b>
-                <span>for open source. Joining too.</span>
-              </li>
-              <li>
-                <b>Your login</b>
-                <span>Your agent runs on your machine. Tanduna never sees your AI credentials.</span>
-              </li>
-              <li>
-                <b>5 checks</b>
-                <span>on every quest pull request, before a maintainer spends a minute on it.</span>
-              </li>
-            </ul>
-            {facts}
+            <Image src="/ticket-validator.webp" alt="" className={styles.machine} width={1536} height={1024} unoptimized priority />
+          </div>
+          <div className="td-wrap">
+            <div className={styles.live}>{quest}{facts}</div>
           </div>
         </section>
-
-        <GauntletDoor />
-
+        {projects}
+        <AudienceSwitch />
         <section className={styles.route} aria-labelledby="route-title">
-          <div className="td-wrap">
-            <div className={styles.sectionHead}>
-              <h2 id="route-title" className={styles.h2}>
-                From roadmap to merged work
-              </h2>
-              <p className={styles.sectionLede}>Seven stations, one way in. Open any of them.</p>
+          <div className={`td-wrap ${styles.split}`}>
+            <div className={styles.splitCopy}>
+              <h2 id="route-title" className={styles.h2}>From roadmap to merged work</h2>
+              <p className={styles.sectionLede}>A quest spells out exactly what the project needs. The claim tells everyone who’s working on it.</p>
+              <Link href="/how-it-works" className={styles.textLink}>How Tanduna works <Icon name="arrow-right" /></Link>
             </div>
             <ol className={styles.stations}>
               {ROUTE.map((station, index) => (
-                <li key={station.name} className={styles.station} data-gate={station.gate ? 'true' : undefined}>
-                  <details className={styles.stationDetails} name="route" open={station.gate ? true : undefined}>
-                    <summary className={styles.stationSummary}>
-                      <span className={styles.stationDot} aria-hidden="true">
-                        {index + 1}
-                      </span>
+                <li key={station.name} className={styles.station} data-gate={station.gate}>
+                  <details className={styles.stationDetails} name="route" open={station.gate || undefined}>
+                    <summary>
+                      <span className={styles.stationDot} aria-hidden="true">0{index + 1}</span>
                       <span className={styles.stationName}>{station.name}</span>
                       <span className={styles.stationLine}>{station.line}</span>
-                      {station.live ? null : <Tag tone="info">Soon</Tag>}
-                      <span className={styles.stationToggle} aria-hidden="true" />
+                      <Icon name="chevron-down" />
                     </summary>
-                    <p className={styles.stationMore}>{station.more}</p>
+                    <p>{station.more}</p>
                   </details>
                 </li>
               ))}
             </ol>
           </div>
         </section>
-
-        <AudienceSwitch />
-
-        {projects}
-
-        <section id="how" className={styles.agent} aria-labelledby="how-title">
+        <section className={styles.door} aria-labelledby="door-title">
           <div className={`td-wrap ${styles.split}`}>
             <div className={styles.splitCopy}>
-              <h2 id="how-title" className={styles.h2}>
-                Bring your own agent.
-              </h2>
-              <p className={styles.sectionLede}>It runs on your machine, with your login. The work comes back as a pull request.</p>
-              <p>
-                <Link href="/how-it-works" className={styles.textLink}>
-                  How it works, in detail
-                  <Icon name="arrow-right" size={12} />
-                </Link>
-              </p>
+              <h2 id="door-title" className={styles.h2}>AI slop is killing open source. We built the bouncer.</h2>
+              <p className={styles.sectionLede}>On connected repositories the Gauntlet checks pull requests against five rules. You see what needs fixing. The maintainer reviews your contribution.</p>
+              <ul className={styles.gates} aria-label="The five checks">
+                {['Quest link', 'Claim', 'Fence', 'Size', 'CI'].map((gate) => <li key={gate}><Icon name="check" />{gate}</li>)}
+              </ul>
+              <p className={styles.note}>An over-budget change earns a warning. Explain the extra lines for the reviewer.</p>
             </div>
-            <div className={styles.agentCard}>
-              <h3 className={styles.h3}>Run a quest locally</h3>
-              <p className={styles.cardText}>Connect Codex or Claude Code to find open quests and read their briefs.</p>
-              <pre className={styles.miniTerm} aria-label="Example command">
-                <code>$ codex &quot;Read task-brief.md and start.&quot;</code>
-              </pre>
-              <div className={styles.agentActions}>
-                <AgentSetupButton />
-                <Link href="/docs/connect-through-mcp" className={styles.textLink}>
-                  Connect Codex or Claude Code
-                  <Icon name="arrow-right" size={12} />
-                </Link>
-              </div>
+            <div className={styles.receipt}>
+              <p className={styles.exampleLabel}>Example verdicts</p>
+              <ExamplePull number="215" title="Rework the timeline" reason="Outside the allowed files. Keep the change inside src/export/." />
+              <ExamplePull number="219" title="Add a second export format" reason="The export tests failed. Fix them and push again." />
+              <ExamplePull number="221" title="Export the timeline to WebM" reason="The claim matches, the files are in scope and CI passed." passed />
             </div>
           </div>
         </section>
+        <section id="how" className={styles.agent} aria-labelledby="how-title">
+          <div className={`td-wrap ${styles.split}`}>
+            <div className={styles.splitCopy}>
+              <h2 id="how-title" className={styles.h2}>Bring your own agent.</h2>
+              <p className={styles.sectionLede}>Connect Codex or Claude Code to find open quests, or download a Markdown brief. Your agent runs on your machine. Tanduna never sees your AI credentials.</p>
+              <div className={styles.agentActions}>
+                <AgentSetupButton />
+                <Link href="/docs/connect-through-mcp" className={styles.textLink}>Read the setup guide <Icon name="arrow-right" /></Link>
+              </div>
+            </div>
+            <figure className={styles.terminal}>
+              <figcaption>Codex <span>Setup commands are real; the quest is an example.</span></figcaption>
+              <pre><code>{`$ codex mcp get tanduna
+$ codex mcp add tanduna --url https://tanduna.com/api/mcp
+$ codex mcp login tanduna
 
+$ codex "Find a video export quest and read the brief."`}</code></pre>
+              <p><Icon name="check" /> Export the timeline to WebM</p>
+            </figure>
+          </div>
+        </section>
         <section className={styles.record} aria-labelledby="record-title">
           <div className={`td-wrap ${styles.split}`}>
             <div className={styles.splitCopy}>
-              <h2 id="record-title" className={styles.h2}>
-                A record you can’t fake.
-              </h2>
-              <p className={styles.sectionLede}>Merged quest pull requests that pass the Gauntlet appear on your profile while the project is public and the quest is published. Every stamp links to its pull request.</p>
+              <h2 id="record-title" className={styles.h2}>The work goes on your Record.</h2>
+              <p className={styles.sectionLede}>Link your GitHub account before opening a pull request. A merged quest that passed the Gauntlet gets a stamp on your profile while the project is public and the quest is published.</p>
+              <Link href="/quests" className="td-btn td-btn-primary td-btn-lg">Find a quest <Icon name="arrow-right" /></Link>
             </div>
             <figure className={styles.passportFigure}>
               <div className={styles.passport} aria-hidden="true">
@@ -155,30 +116,8 @@ export function LandingPresentation({
                 <PassportStamp label="GAUNTLET · PASSED · GAUNTLET · PASSED ·" mark="5/5" tone="stamp" />
                 <PassportStamp label="RECORDED · PUBLIC · PROFILE ·" mark="@" tone="ink" />
               </div>
-              <figcaption className={styles.exampleNote}>Example passport</figcaption>
+              <figcaption>Example passport</figcaption>
             </figure>
-          </div>
-        </section>
-
-        <section className={styles.closing} aria-labelledby="creators-title">
-          <div className={`td-wrap ${styles.closingInner}`}>
-            <div>
-              <h2 id="creators-title" className={styles.closingTitle}>
-                Your roadmap. Their agents. Your call.
-              </h2>
-              <p className={styles.closingLede}>Publish quests with acceptance criteria. Review only what fits.</p>
-            </div>
-            <div className={styles.actions}>
-              <Link href="/start" className={`${styles.btn} ${styles.btnLight}`}>
-                Publish your roadmap
-              </Link>
-            </div>
-            <p className={styles.openSource}>
-              Tanduna is open source under the MIT license.{' '}
-              <a href={REPOSITORY_URL} rel="noopener noreferrer">
-                Read the code on GitHub
-              </a>
-            </p>
           </div>
         </section>
       </main>
@@ -186,106 +125,13 @@ export function LandingPresentation({
   );
 }
 
-/** The quest ticket of the hero: an example, stamped the way a quest is stamped on its route. */
-function HeroTicket() {
+function ExamplePull({ number, title, reason, passed = false }: { number: string; title: string; reason: string; passed?: boolean }) {
   return (
-    <figure className={styles.heroTicket}>
-      <div className={styles.ticket}>
-        <div className={styles.ticketBody}>
-          <p className={styles.ticketNo}>
-            <span>Example quest</span>
-            <span className={styles.ticketMilestone}>Milestone · First export</span>
-          </p>
-          <p className={styles.ticketTitle}>Export the timeline to WebM with mixed audio</p>
-          <ul className={styles.criteria} aria-label="Acceptance criteria">
-            <li>Exports a 30-second 1080p project to a playable WebM</li>
-            <li>Mixes audio tracks at their timeline gain</li>
-            <li>Progress and cancel work during export</li>
-          </ul>
-          <p className={styles.ticketRules}>
-            <span>fence src/export/** · tests/export/**</span>
-            <span>size ≤ 400 lines</span>
-          </p>
-        </div>
-        <div className={styles.ticketStub}>
-          <div>
-            <p className={styles.stubBig}>M</p>
-            <p className={styles.stubSmall}>2–4 agent-hours</p>
-          </div>
-          <p className={styles.stubClaim}>
-            <span>Claim</span>
-            <b>1 of 1 held</b>
-          </p>
-        </div>
-      </div>
-      <div className={styles.stamps} aria-hidden="true">
-        <span className={`${styles.stamp} ${styles.stampCobalt} ${styles.s1}`}>Spec accepted</span>
-        <span className={`${styles.stamp} ${styles.s2}`}>Gauntlet 5/5</span>
-        <span className={`${styles.stamp} ${styles.s3}`}>Merged</span>
-      </div>
-      <figcaption className={styles.srOnly}>An example quest ticket, stamped Spec accepted, Gauntlet 5 of 5 and Merged.</figcaption>
-    </figure>
-  );
-}
-
-/** The five checks the Gauntlet runs, worded as they appear in its GitHub check. */
-const GATES = ['Quest link', 'Claim', 'Fence', 'Size', 'CI'] as const;
-
-/** Example pull requests at the door. Labeled as examples; the reasons are the kinds the Gauntlet reports. */
-const DOOR_EXAMPLES: { pr: string; title: string; failed: (typeof GATES)[number][]; reason: string }[] = [
-  { pr: '#215', title: 'Refactor the timeline store', failed: ['Claim', 'Fence'], reason: 'Opened without the claim, and edits src/timeline/** outside the fence.' },
-  { pr: '#219', title: 'Add every export format at once', failed: ['CI'], reason: 'The export tests fail. It is also over its 400-line budget, so the reviewer reads its size justification.' },
-  { pr: '#221', title: 'Export the timeline to WebM', failed: [], reason: 'Inside the fence, 312 lines, CI green. A maintainer reviews it next.' },
-];
-
-/** The Gauntlet as the door: what it checks, and three example verdicts. */
-function GauntletDoor() {
-  return (
-    <section className={styles.door} aria-labelledby="door-title">
-      <div className={`td-wrap ${styles.split}`}>
-        <div className={styles.splitCopy}>
-          <h2 id="door-title" className={styles.h2}>
-            Slop bounces at the door.
-          </h2>
-          <p className={styles.sectionLede}>
-            Every pull request that names a quest goes through five checks. Break the quest’s rules and it bounces with the reason. Pass, and a maintainer reviews it.
-          </p>
-          <ul className={styles.gateList} aria-label="The five checks">
-            {GATES.map((gate) => (
-              <li key={gate}>{gate}</li>
-            ))}
-          </ul>
-          <p className={styles.note}>
-            It checks the quest’s rules, not the solution. It never runs your code and never merges. Verdicts post on GitHub as the “Tanduna Gauntlet” check.
-          </p>
-        </div>
-        <ul className={styles.verdicts} aria-label="Example verdicts">
-          {DOOR_EXAMPLES.map((example) => {
-            const passed = example.failed.length === 0;
-            return (
-              <li key={example.pr} className={styles.verdict} data-passed={passed ? 'true' : 'false'}>
-                <p className={styles.verdictHead}>
-                  <span className={styles.verdictPr}>{example.pr}</span>
-                  <span className={styles.verdictTitle}>{example.title}</span>
-                </p>
-                <p className={styles.chips}>
-                  {GATES.map((gate) => (
-                    <span key={gate} className={styles.chip} data-fail={example.failed.includes(gate) ? 'true' : undefined}>
-                      <span aria-hidden="true">{example.failed.includes(gate) ? '✕' : '✓'}</span>
-                      {gate}
-                      <span className={styles.srOnly}>{example.failed.includes(gate) ? ' failed' : ' passed'}</span>
-                    </span>
-                  ))}
-                </p>
-                <p className={styles.verdictReason}>{example.reason}</p>
-                <span className={`${styles.stamp} ${styles.verdictStamp} ${passed ? styles.stampCobalt : ''}`}>{passed ? 'To review' : 'Bounced'}</span>
-              </li>
-            );
-          })}
-          <li className={styles.exampleNote}>Example verdicts</li>
-        </ul>
-      </div>
-    </section>
+    <div className={styles.verdict}>
+      <span className={styles.number}>#{number}</span>
+      <div><b>{title}</b><p>{reason}</p></div>
+      <span className={styles.verdictState} data-passed={passed}>{passed ? 'To review' : 'Bounced'}</span>
+    </div>
   );
 }
 
@@ -311,95 +157,71 @@ function PassportStamp({ label, mark, tone }: { label: string; mark: string; ton
   );
 }
 
-/**
- * The route every contribution takes. `live` says whether the product does this today;
- * `more` is what the station opens to (three sentences at most).
- */
-const ROUTE: { name: string; line: string; more: string; live: boolean; gate?: boolean }[] = [
+
+const ROUTE: { name: string; line: string; more: string; gate?: boolean }[] = [
   {
     name: 'Roadmap',
-    line: 'The maintainer sets the plan',
+    line: 'See the project’s priorities',
     more: 'Maintainers publish what they want built, in their order. Anyone can read it and pick up the next open quest.',
-    live: true,
   },
   {
     name: 'Quest',
     line: 'Goal, criteria, proof',
     more: 'Each quest states the goal, the acceptance criteria and how to prove it works. It also sets the fence: the files a change may touch.',
-    live: true,
   },
   {
     name: 'Claim',
     line: 'One active claim per quest',
     more: 'You claim a quest before you build it. Only one person can hold the claim, and everyone can see who is working on it.',
-    live: true,
   },
   {
     name: 'Run',
     line: 'Your agent, your machine',
     more: 'Codex or Claude Code builds it on your computer with your own login. Your agent reads the quest through Tanduna, which never sees your AI credentials.',
-    live: true,
   },
   {
     name: 'Gauntlet',
-    line: 'Where slop dies',
-    more: 'Every pull request that names a quest is checked automatically: opened by whoever claimed it, inside the fence, and passing the CI checks the repository reports. Over the size limit, the author has to say why. The verdict and its reason show on GitHub and on Tanduna before a maintainer spends time on it.',
-    live: true,
+    line: 'Check the pull request',
+    more: 'Tanduna checks your claim, changed files and the repository’s CI results. If you go over the size budget, explain why in the pull request. GitHub and Tanduna both show the verdict.',
     gate: true,
   },
   {
     name: 'Review',
-    line: 'A human says yes',
+    line: 'A maintainer decides',
     more: 'A maintainer reads the change and decides on GitHub. Tanduna never merges anything.',
-    live: true,
   },
   {
     name: 'Record',
-    line: 'Merged work you can’t fake',
+    line: 'Keep the link to your work',
     more: 'Merged quest pull requests that pass the Gauntlet appear on your public profile, checked against GitHub.',
-    live: true,
   },
 ];
 
-/** Who Tanduna is for. Contributors first; every line describes something the product does today. */
+
 const AUDIENCES = [
   {
     id: 'contributors',
     tab: 'I want to contribute',
-    title: 'Help open source with work that gets merged.',
-    points: [
-      'Pick real work: quests come from the project’s own roadmap, with clear acceptance criteria.',
-      'Build with the agent you already use, on your machine, with your own login.',
-      'Claim a quest so other contributors can see you’re working on it.',
-      'The Gauntlet tells you what to fix on your quest pull request before a maintainer looks.',
-      'Joining is free.',
-    ],
-    cta: { href: '/quests', label: 'Find a quest' },
+    title: 'Get a brief before you write code.',
+    points: ['Choose a quest that’s ready to claim.', 'Check the allowed files and the tests it needs to pass.', 'Work locally and open a pull request from your fork.'],
+    cta: { href: '/quests?open=1', label: 'See ready quests' },
   },
   {
     id: 'maintainers',
     tab: 'I maintain a project',
-    title: 'Get help on your roadmap, not random pull requests.',
-    points: [
-      'Turn your roadmap into quests with criteria and a fence.',
-      'The Gauntlet checks every pull request that names a quest and posts the reason when one breaks the quest’s rules.',
-      'If you want, outside pull requests that name no quest fail the check too.',
-      'Contributors bring their own agents and inference.',
-    ],
+    title: 'Give contributors a clear place to start.',
+    points: ['Connect a GitHub repository and share your roadmap.', 'Set a goal, acceptance criteria, file limits and proof commands.', 'Review the contributions that pass the Gauntlet.'],
     cta: { href: '/start', label: 'Publish your roadmap' },
   },
 ] as const;
 
-/** Two tabs that show what Tanduna gives contributors and maintainers, each with a picture of its day. */
 function AudienceSwitch() {
   const [active, setActive] = useState<(typeof AUDIENCES)[number]['id']>('contributors');
   return (
     <section className={styles.audience} aria-labelledby="audience-title">
       <div className="td-wrap">
         <div className={styles.audienceHead}>
-          <h2 id="audience-title" className={styles.h2}>
-            What you get on Tanduna
-          </h2>
+          <h2 id="audience-title" className={styles.h2}>How to get started</h2>
           <div role="tablist" aria-labelledby="audience-title" className={styles.audienceTabs}>
             {AUDIENCES.map((audience) => (
               <button
@@ -442,67 +264,29 @@ function AudienceSwitch() {
                   <li key={point}>{point}</li>
                 ))}
               </ul>
-              <Link href={audience.cta.href} className={`${styles.btn} ${styles.btnCobalt}`}>
+              <Link href={audience.cta.href} className="td-btn td-btn-primary td-btn-lg">
                 {audience.cta.label}
                 <Icon name="arrow-right" size={14} />
               </Link>
             </div>
-            {audience.id === 'contributors' ? <ContributorSession /> : <MaintainerQueue />}
+            <div className={styles.ticket}>
+              <p className={styles.exampleLabel}>{audience.id === 'contributors' ? 'Example quest' : 'Example review'}</p>
+              <h4>Export the timeline to WebM</h4>
+              {audience.id === 'contributors' ? (
+                <>
+                  <p>Export a playable video with the music and dialogue mixed at the levels set in the editor.</p>
+                  <code>src/export/** · tests/export/**</code>
+                </>
+              ) : (
+                <>
+                  <p>All five checks passed. The contribution is ready for a maintainer to try it and review the changes.</p>
+                  <code>PR #221 · 312 lines · CI passed</code>
+                </>
+              )}
+            </div>
           </div>
         ))}
       </div>
     </section>
-  );
-}
-
-/** A contributor's session: the real MCP setup commands, then an example of the work. */
-function ContributorSession() {
-  return (
-    <figure className={styles.termFigure}>
-      {/* One block per line, so a line that wraps on a narrow screen hangs under its own text, not under the prompt. */}
-      <pre className={styles.term} aria-label="Example terminal session">
-        <span className={styles.termLine}><span className={styles.termDim}>$</span> codex mcp add tanduna --url https://tanduna.com/api/mcp</span>
-        <span className={styles.termLine}><span className={styles.termDim}>$</span> codex mcp login tanduna</span>
-        <span className={styles.termLine}><span className={styles.termOk}>✓</span> signed in through the browser</span>
-        <span className={styles.termLine}><span className={styles.termDim}>$</span> codex &quot;Find a TypeScript quest on Tanduna and read its brief.&quot;</span>
-        <span className={styles.termLine}><span className={styles.termDim}>→</span> quest   Export the timeline to WebM</span>
-        <span className={styles.termLine}><span className={styles.termDim}>→</span> fence   src/export/** · tests/export/**</span>
-        <span className={styles.termLine}><span className={styles.termDim}>→</span> claim   held by you</span>
-        <span className={styles.termLine}><span className={styles.termOk}>✓</span> pull request opened from your fork</span>
-        <span className={`${styles.termLine} ${styles.termHi}`}>  Tanduna Gauntlet: passed · a maintainer reviews it next</span>
-      </pre>
-      <figcaption className={styles.note}>Setup commands are real; the quest is an example. Claude Code works the same way.</figcaption>
-    </figure>
-  );
-}
-
-/** A maintainer's view: the pull requests that reached review, and what bounced before it. */
-function MaintainerQueue() {
-  return (
-    <figure className={styles.queue}>
-      <div className={styles.queueHead}>
-        <b>Ready for your review</b>
-        <Tag tone="muted">Example</Tag>
-      </div>
-      <div className={styles.queueCard}>
-        <p className={styles.verdictHead}>
-          <span className={styles.verdictPr}>#221</span>
-          <span className={styles.verdictTitle}>Export the timeline to WebM</span>
-        </p>
-        <p className={styles.chips}>
-          {GATES.map((gate) => (
-            <span key={gate} className={styles.chip}>
-              <span aria-hidden="true">✓</span>
-              {gate}
-            </span>
-          ))}
-        </p>
-        <p className={styles.verdictReason}>Inside the fence · 312 of 400 lines · CI green</p>
-      </div>
-      <p className={styles.queueFoot}>
-        <span className={styles.bounceCount}>2</span>
-        bounced before reaching you, each with its reason on GitHub.
-      </p>
-    </figure>
   );
 }

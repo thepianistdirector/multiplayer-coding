@@ -66,6 +66,8 @@ describe('project settings', () => {
     // A long repository name breaks after the owner, never inside a word.
     expect(markup).toContain('thepianistdirector/<wbr/>manyfold-lands');
     expect(markup).toContain('Pull requests without a quest');
+    expect(markup).toContain('View project');
+    expect(markup).toContain('aria-labelledby="project-page-title"');
     for (const href of editors) expect(markup.split(`href="${href}"`), href).toHaveLength(2);
     expect(fixture.app.getProjectRepositoryConnection).toHaveBeenCalledExactlyOnceWith('fixture', 'owner');
     expect(fixture.app.canEditProjectIdentity).toHaveBeenCalledExactlyOnceWith('owner', 'fixture');

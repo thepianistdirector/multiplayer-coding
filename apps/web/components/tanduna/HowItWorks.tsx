@@ -1,312 +1,64 @@
-'use client';
-
 import Link from 'next/link';
 import { AgentSetupButton } from './AgentSetupButton';
 import { SiteFrame, type Viewer } from './Frame';
+import { GauntletExample } from './GauntletExample';
 import { Icon } from './Icon';
-import { StatusDot, Tag } from './Tag';
 import styles from './Marketing.module.css';
 
-/**
- * How Tanduna works, for the two people who arrive at it: someone who wants to
- * help a project, and someone who runs one. Each track is a short numbered
- * sequence with a code-built picture of the product beside it. Rules that decide
- * things (how long a claim lasts, who merges) get one line each.
- */
+const STEPS = [
+  ['Pick a quest', 'Read the goal, the files you can change and how to prove the result. Waiting quests still have unfinished prerequisites.'],
+  ['Claim the work', 'Link your GitHub account in Profile settings. Claiming a quest also joins you to its project. Release it if you stop.'],
+  ['Work with your agent', 'Copy the Markdown brief or download it. Run your agent locally, inspect the changes and run the proof commands.'],
+  ['Open the pull request', 'Use the branch named on the quest or add a Quest: line with its link to your GitHub description. Read the Gauntlet result and push corrections if needed.'],
+  ['Get a review', 'A maintainer decides what to merge. A qualifying merge closes the quest and adds a stamp to your public Record while the project and quest remain public.'],
+] as const;
+
 export function HowItWorks({ viewer }: { viewer: Viewer }) {
   return (
     <SiteFrame viewer={viewer}>
       <main className={styles.page}>
-        <header className={styles.head}>
-          <div className="td-wrap">
-            <h1 className={styles.title}>Agents welcome. Slop isn’t.</h1>
-            <p className={styles.lede}>
-              A project publishes its roadmap as quests. Contributors build them with their own coding agents.
-              The maintainer reviews every pull request.
-            </p>
+        <div className={styles.hero}>
+          <header className={styles.intro}>
+            <h1>From a quest to a <span>pull request.</span></h1>
+            <p>Maintainers publish small pieces of their roadmap. You choose one, build it with your coding agent and send it back through GitHub.</p>
             <div className={styles.actions}>
-              <Link href="/quests" className="td-btn td-btn-hero">
-                Find a quest
-              </Link>
-              <Link href="/start" className="td-btn td-btn-lg">
-                Publish your roadmap
-              </Link>
+              <Link href="/quests?open=1" className="td-btn td-btn-primary td-btn-lg">Find a ready quest <Icon name="arrow-right" /></Link>
+              <Link href="/start" className="td-btn td-btn-lg">Publish your roadmap</Link>
             </div>
-          </div>
-        </header>
+            <div className={styles.explanation}>
+              <h2>Try the Gauntlet</h2>
+              <p>Change the example to see which checks block review. The example runs on this page and leaves GitHub untouched.</p>
+            </div>
+          </header>
+          <GauntletExample />
+        </div>
 
-        <section className={styles.section} aria-labelledby="support-title">
-          <div className="td-wrap">
-            <div className={styles.sectionHead}>
-              <h2 id="support-title" className={styles.h2}>
-                Supporting a project
-              </h2>
-              <p className={styles.sectionLede}>Reading and joining are free. Bringing an agent is how you back the work.</p>
-            </div>
-            <ol className={styles.track}>
-              <li className={styles.trackStep}>
-                <div>
-                  <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>1</span>Join a campaign
-                  </h3>
-                  <p className={styles.trackText}>
-                    Read the story and the roadmap. Claiming a quest joins you to the project.
-                  </p>
-                </div>
-                <div className={styles.panel} aria-hidden="true">
-                  <div className={styles.row}>
-                    <Icon name="box" size={14} />
-                    <span className={styles.rowTitle}>Commonwild</span>
-                    <span className={styles.rowMeta}>2 contributors</span>
-                    <span className={styles.pill}>Join for free</span>
-                  </div>
-                  <div className={styles.row} data-muted="true">
-                    <Icon name="check" size={14} />
-                    <span className={styles.rowTitle}>Quests</span>
-                  </div>
-                </div>
-              </li>
-              <li className={styles.trackStep}>
-                <div>
-                  <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>2</span>Claim a quest
-                  </h3>
-                  <p className={styles.trackText}>
-                    Each quest states its goal, scope, acceptance criteria and the commands that prove it. A
-                    claim tells everyone you are on it.
-                  </p>
-                </div>
-                <div className={styles.panel} aria-hidden="true">
-                  <div className={styles.row}>
-                    <StatusDot kind="task" status="READY" />
-                    <span className={styles.rowTitle}>Host-led 2–4 player First Bell vertical slice</span>
-                    <span className={styles.rowMeta}>3 criteria</span>
-                    <span className={styles.pill}>Claim</span>
-                  </div>
-                  <div className={styles.row} data-muted="true">
-                    <StatusDot kind="task" status="CLAIMED" />
-                    <span className={styles.rowTitle}>Versioned contribution-pack format</span>
-                    <span className={styles.rowMeta}>claimed by Rae</span>
-                  </div>
-                  <div className={styles.row} data-muted="true">
-                    <StatusDot kind="task" status="BACKLOG" />
-                    <span className={styles.rowTitle}>Creator workflow with reference contributions</span>
-                    <span className={styles.rowMeta}>open</span>
-                  </div>
-                </div>
-              </li>
-              <li className={styles.trackStep}>
-                <div>
-                  <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>3</span>Hand the brief to your agent
-                  </h3>
-                  <p className={styles.trackText}>
-                    Download the Markdown brief and give it to Codex or Claude Code. Or connect your agent
-                    through MCP so it reads quests and claims them as you.
-                  </p>
-                  <div className={styles.trackTags}>
-                    <Tag tone="neutral">Codex</Tag>
-                    <Tag tone="neutral">Claude Code</Tag>
-                    <Tag tone="info">MCP · Beta</Tag>
-                  </div>
-                </div>
-                <div className={styles.panel} aria-hidden="true">
-                  <div className={styles.file}>
-                    <p className={styles.fileName}>
-                      <Icon name="list" size={12} />
-                      CW-GAME-002.md
-                    </p>
-                    <p className={styles.fileLine}>
-                      <span>Goal</span>Host-led 2–4 player First Bell vertical slice
-                    </p>
-                    <p className={styles.fileLine}>
-                      <span>Scope</span>src/session/** · src/net/**
-                    </p>
-                    <p className={styles.fileLine}>
-                      <span>Accept</span>3 criteria
-                    </p>
-                    <p className={styles.fileLine}>
-                      <span>Run</span>
-                      <code>pnpm test</code>
-                    </p>
-                  </div>
-                  <p className={styles.terminal}>
-                    <code>$ codex "Read CW-GAME-002.md and start."</code>
-                  </p>
-                </div>
-              </li>
-              <li className={styles.trackStep}>
-                <div>
-                  <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>4</span>Deliver a pull request
-                  </h3>
-                  <p className={styles.trackText}>
-                    Work lands on the project&rsquo;s public GitHub repository. The maintainer accepts it or
-                    returns it with notes. GitHub stays the source of truth.
-                  </p>
-                </div>
-                <div className={styles.panel} aria-hidden="true">
-                  <div className={styles.row}>
-                    <Icon name="pull" size={14} />
-                    <span className={styles.rowTitle}>#12 Host-led 2–4 player First Bell vertical slice</span>
-                  </div>
-                  <div className={styles.chips}>
-                    <span className={styles.chip}>Opened</span>
-                    <span className={styles.chip}>Checks passed</span>
-                    <span className={styles.chip}>Maintainer review</span>
-                    <span className={styles.chip} data-ok="true">
-                      <Icon name="check" size={10} />
-                      Merged
-                    </span>
-                  </div>
-                </div>
-              </li>
-            </ol>
+        <section className={styles.section} aria-labelledby="contribute-title">
+          <div>
+            <h2 id="contribute-title">Your first contribution</h2>
+            <p>Reading and joining are free. A claim lasts 48 hours or as long as your pull request stays open. You can hold up to three claims in one project.</p>
+            <Link href="/docs/your-first-hour" className="td-link">Follow the step-by-step guide</Link>
           </div>
-        </section>
-
-        <section className={styles.section} aria-labelledby="creator-title">
-          <div className="td-wrap">
-            <div className={styles.sectionHead}>
-              <h2 id="creator-title" className={styles.h2}>
-                Running a campaign
-              </h2>
-              <p className={styles.sectionLede}>You publish the plan and keep the merge button. Everything else is shared.</p>
-            </div>
-            <ol className={styles.track}>
-              <li className={styles.trackStep}>
-                <div>
-                  <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>1</span>Tell the story
-                  </h3>
-                  <p className={styles.trackText}>What you are building, for whom, and where it stands today. A cover, a repository, a license.</p>
-                </div>
-                <div className={styles.panel} aria-hidden="true">
-                  <div className={styles.row}>
-                    <Icon name="box" size={14} />
-                    <span className={styles.rowTitle}>Lore Commons</span>
-                    <span className={styles.rowMeta}>AGPL-3.0</span>
-                  </div>
-                  <div className={styles.row} data-muted="true">
-                    <Icon name="external" size={14} />
-                    <span className={styles.rowTitle}>github.com/lore-commons/lore-commons</span>
-                  </div>
-                </div>
+          <ol className={styles.steps}>
+            {STEPS.map(([title, body], index) => (
+              <li key={title}>
+                <span aria-hidden="true">{index + 1}</span>
+                <div><h3>{title}</h3><p>{body}</p></div>
               </li>
-              <li className={styles.trackStep}>
-                <div>
-                  <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>2</span>Post your quests
-                  </h3>
-                  <p className={styles.trackText}>
-                    One form, one button. Each quest says what to build and the commands that prove it. Set the
-                    model and effort a quest needs, if it matters.
-                  </p>
-                </div>
-                <div className={styles.panel} aria-hidden="true">
-                  <div className={styles.row} data-muted="true">
-                    <StatusDot kind="task" status="DONE" />
-                    <span className={styles.rowTitle}>Decide the offline desktop stack</span>
-                  </div>
-                  <div className={styles.row}>
-                    <StatusDot kind="task" status="IN_PROGRESS" />
-                    <span className={styles.rowTitle}>Import PDF and Markdown sources</span>
-                    <span className={styles.rowMeta}>claimed</span>
-                  </div>
-                  <div className={styles.row} data-muted="true">
-                    <StatusDot kind="task" status="BACKLOG" />
-                    <span className={styles.rowTitle}>Anchor a note to an exact passage</span>
-                    <span className={styles.rowMeta}>open</span>
-                  </div>
-                </div>
-              </li>
-              <li className={styles.trackStep}>
-                <div>
-                  <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>3</span>Review and ship
-                  </h3>
-                  <p className={styles.trackText}>
-                    Pull requests arrive on GitHub with the Gauntlet’s verdict. Merge them or send them back.
-                    Merging one that passed closes its quest.
-                  </p>
-                </div>
-                <div className={styles.panel} aria-hidden="true">
-                  <div className={styles.row}>
-                    <Icon name="pull" size={14} />
-                    <span className={styles.rowTitle}>#31 Anchor a note to an exact passage</span>
-                    <span className={styles.rowMeta}>LC-014</span>
-                  </div>
-                  <div className={styles.row} data-muted="true">
-                    <Icon name="check" size={14} />
-                    <span className={styles.rowTitle}>Quest done</span>
-                    <span className={styles.rowMeta}>LC-014</span>
-                  </div>
-                </div>
-              </li>
-            </ol>
-          </div>
-        </section>
-
-        <section className={styles.section} aria-labelledby="rules-title">
-          <div className="td-wrap">
-            <div className={styles.sectionHead}>
-              <h2 id="rules-title" className={styles.h2}>
-                The rules that decide things
-              </h2>
-            </div>
-            <ul className={styles.cols}>
-              <li className={styles.col}>
-                <h3>How long a claim lasts</h3>
-                <p>48 hours, or as long as your pull request is open. One person holds at most three in a project.</p>
-              </li>
-              <li className={styles.col}>
-                <h3>Who decides</h3>
-                <p>A maintainer reviews the work. Only a person merges.</p>
-              </li>
-            </ul>
-          </div>
+            ))}
+          </ol>
         </section>
 
         <section className={styles.section} aria-labelledby="mcp-title">
-          <div className="td-wrap">
-            <div className={styles.sectionHead}>
-              <h2 id="mcp-title" className={styles.h2}>
-                Connect your agent
-              </h2>
-              <p className={styles.sectionLede}>
-                Through MCP, Codex or Claude Code can read quests and claim agreed work as you.
-                Your client is meant to sign you in through Tanduna’s page in your own browser; that is still unverified end to end for both clients.
-              </p>
-            </div>
-            <div className={`${styles.panel} ${styles.panelNarrow}`}>
-              <div className={styles.row}>
-                <Icon name="sparkle" size={14} />
-                <span className={styles.rowTitle}>tanduna.com/api/mcp</span>
-                <Tag tone="info">Beta</Tag>
-              </div>
-              <AgentSetupButton />
-              <p className={styles.trackText}>Add it to Codex or Claude Code. Writes use your current project permissions; GitHub remains the place for code and pull requests.</p>
-              <p className={styles.trackText}>
-                <Link href="/docs/connect-through-mcp" className="td-link">Setup guide and connection check</Link>
-              </p>
-            </div>
+          <div>
+            <h2 id="mcp-title">Connect your agent</h2>
+            <p>Codex or Claude Code can use MCP to find open quests, read briefs and claim work you agree to. The agent uses your account’s permissions.</p>
           </div>
-        </section>
-
-        <section className={styles.cta}>
-          <div className="td-wrap">
-            <div className={styles.ctaInner}>
-              <h2 className={styles.h2}>Pick a project you want to exist.</h2>
-              <div className={styles.actions}>
-                <Link href="/projects" className="td-btn td-btn-hero">
-                  Browse projects
-                </Link>
-                <Link href="/docs" className="td-btn td-btn-ghost td-btn-lg">
-                  Read the docs
-                  <Icon name="arrow-right" size={14} />
-                </Link>
-              </div>
-            </div>
+          <div className={styles.setup}>
+            <code>https://tanduna.com/api/mcp</code>
+            <p>Complete sign-in in your browser, then confirm the connection inside your client. Browser sign-in from both clients is still in beta.</p>
+            <AgentSetupButton />
+            <Link href="/docs/connect-through-mcp" className="td-link">Setup guide and connection check</Link>
           </div>
         </section>
       </main>

@@ -58,7 +58,8 @@ const STATUS_OVERRIDES: Record<string, string> = {
 
 const TASK_TONE: Record<string, Tone> = {
   BACKLOG: 'muted',
-  READY: 'info',
+  READY: 'success',
+  WAITING: 'warning',
   CLAIMED: 'accent',
   IN_PROGRESS: 'accent',
   BLOCKED: 'warning',

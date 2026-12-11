@@ -236,7 +236,7 @@ export function GitHubRepositoryConnection({
           </a>
           <p>
             Public repository · Default branch:{' '}
-            <span className="break-all">{connection.defaultBranch}</span>
+            <span className="font-mono [overflow-wrap:anywhere]">{connection.defaultBranch}</span>
           </p>
           <p>License: {connection.license?.spdxId || 'none found'}</p>
           {!connection.license?.spdxId ? <p>Add an open-source license so contributors know what they may do with the code.</p> : null}

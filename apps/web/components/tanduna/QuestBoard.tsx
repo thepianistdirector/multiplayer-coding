@@ -1,32 +1,31 @@
 import Link from 'next/link';
 import { SiteFrame, type Viewer } from './Frame';
+import { DisclosureMenu } from './DisclosureMenu';
 import { Icon } from './Icon';
 import { humanize, plural } from './labels';
 import { QUEST_SIZES, categoryLabel, openQuestCount, questFilterHref, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../../lib/quest-board';
 import styles from './QuestBoard.module.css';
 
-/**
- * The public quest board (rethink 2026-12-06): every open quest from every public
- * project, as a ticket that shows its contract at a glance: goal, acceptance
- * criteria, proof commands and the path fence. Everything shown is a saved task
- * field; nothing here is estimated.
- */
+/** Search, compare and inspect quests without losing the current results. */
 export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: Board; filters: QuestBoardFilters }) {
   const filtered = Boolean(filters.q || filters.category || filters.unclaimed || filters.size);
   return (
     <SiteFrame viewer={viewer}>
       <main className={styles.page}>
         <header className={styles.head}>
-          <div className="td-wrap">
-            <h1 className={styles.title}>
-              Pick a quest. <span>Ship it.</span>
-            </h1>
-            <p className={styles.lede}>Every quest comes from a project’s roadmap, with criteria and a fence. Your agent stays in its lane.</p>
+          <div className={`td-wrap ${styles.tools}`}>
+            <div>
+              <h1 className={styles.title}>Quest board</h1>
+              <p className={styles.lede}>Find a change you can make with your coding agent.</p>
+            </div>
             <form action="/quests" method="get" className={styles.search} role="search">
               <label htmlFor="quest-q" className="sr-only">
                 Search quests
               </label>
-              <input id="quest-q" name="q" type="search" defaultValue={filters.q} placeholder="Search quests or projects" className="td-input" />
+              <div className="td-search">
+                <Icon name="search" size={17} />
+                <input id="quest-q" name="q" type="search" defaultValue={filters.q} placeholder="Search quests" className="td-input" />
+              </div>
               {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
               {filters.unclaimed ? <input type="hidden" name="open" value="1" /> : null}
               {filters.size ? <input type="hidden" name="size" value={filters.size} /> : null}
@@ -35,48 +34,69 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
               </button>
             </form>
             <nav aria-label="Quest filters" className={styles.chips}>
-              <Link href={questFilterHref(filters, { unclaimed: !filters.unclaimed })} className={styles.chip} aria-current={filters.unclaimed ? 'true' : undefined} data-on={filters.unclaimed ? 'true' : undefined}>
-                Ready to claim
+              <Link href={questFilterHref(filters, { unclaimed: false })} className={styles.chip} aria-current={!filters.unclaimed ? 'true' : undefined}>
+                All open
               </Link>
-              <span className={styles.sep} aria-hidden="true" />
-              <Link href={questFilterHref(filters, { category: '' })} className={styles.chip} aria-current={!filters.category ? 'true' : undefined} data-on={!filters.category ? 'true' : undefined}>
-                All
+              <Link href={questFilterHref(filters, { unclaimed: true })} className={styles.chip} aria-current={filters.unclaimed ? 'true' : undefined}>
+                <span className={styles.readyDot} aria-hidden="true" />Ready to claim
               </Link>
-              {board.categories.map((category) => (
-                <Link
-                  key={category}
-                  href={questFilterHref(filters, { category })}
-                  className={styles.chip}
-                  aria-current={filters.category === category ? 'true' : undefined}
-                  data-on={filters.category === category ? 'true' : undefined}
-                >
-                  {categoryLabel(category)}
-                </Link>
-              ))}
             </nav>
-            <nav aria-label="Quest size" className={styles.chips}>
-              <span className={styles.chipLabel}>Size</span>
-              <Link href={questFilterHref(filters, { size: '' })} className={styles.chip} aria-label="All sizes" aria-current={!filters.size ? 'true' : undefined} data-on={!filters.size ? 'true' : undefined}>
-                All
-              </Link>
-              {QUEST_SIZES.map((size) => (
-                <Link
-                  key={size}
-                  href={questFilterHref(filters, { size })}
-                  className={styles.chip}
-                  aria-label={`Size ${size}`}
-                  aria-current={filters.size === size ? 'true' : undefined}
-                  data-on={filters.size === size ? 'true' : undefined}
-                >
-                  {size}
+            <DisclosureMenu
+              label={<>Filters <Icon name="chevron-down" size={15} /></>}
+              className={`td-menu ${styles.filters}`}
+              summaryClassName={`td-btn ${styles.chip}`}
+              panelClassName={styles.filterPanel ?? 'td-menu-panel'}
+            >
+              <nav aria-label="Quest size" className={styles.chips}>
+                <span className={styles.chipLabel}>Size</span>
+                <Link href={questFilterHref(filters, { size: '' })} className={styles.chip} aria-label="All sizes" aria-current={!filters.size ? 'true' : undefined}>
+                  All
                 </Link>
-              ))}
-            </nav>
+                {QUEST_SIZES.map((size) => (
+                  <Link
+                    key={size}
+                    href={questFilterHref(filters, { size })}
+                    className={styles.chip}
+                    aria-label={`Size ${size}`}
+                    aria-current={filters.size === size ? 'true' : undefined}
+                  >
+                    {size}
+                  </Link>
+                ))}
+              </nav>
+              {board.categories.length > 0 || filters.category ? (
+                <nav aria-label="Quest category" className={`${styles.chips} ${styles.categories}`}>
+                  <span className={styles.chipLabel}>Project category</span>
+                  <Link href={questFilterHref(filters, { category: '' })} className={styles.chip} aria-current={!filters.category ? 'true' : undefined}>
+                    All categories
+                  </Link>
+                  {board.categories.map((category) => (
+                    <Link key={category} href={questFilterHref(filters, { category })} className={styles.chip} aria-current={filters.category === category ? 'true' : undefined}>
+                      {categoryLabel(category)}
+                    </Link>
+                  ))}
+                </nav>
+              ) : null}
+            </DisclosureMenu>
           </div>
         </header>
 
         <section className={styles.board} aria-labelledby="quest-count">
           <div className="td-wrap">
+            {filters.size || filters.category ? (
+              <nav aria-label="Applied filters" className={styles.applied}>
+                {filters.size ? (
+                  <Link href={questFilterHref(filters, { size: '' })} aria-label={`Remove size ${filters.size}`}>
+                    Size {filters.size} <span aria-hidden="true">×</span>
+                  </Link>
+                ) : null}
+                {filters.category ? (
+                  <Link href={questFilterHref(filters, { category: '' })} aria-label={`Remove category ${categoryLabel(filters.category)}`}>
+                    {categoryLabel(filters.category)} <span aria-hidden="true">×</span>
+                  </Link>
+                ) : null}
+              </nav>
+            ) : null}
             <p id="quest-count" className={styles.count} aria-live="polite">
               {filtered ? `${board.matching.toLocaleString('en-US')} of ${openQuestCount(board.open)}` : openQuestCount(board.open)}
               {filtered ? (
@@ -86,7 +106,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
               ) : null}
             </p>
             {board.quests.length > 0 ? (
-              <ul className={styles.grid}>
+              <ul className={styles.grid} aria-label="Quests">
                 {board.quests.map((entry) => (
                   <QuestTicket key={entry.task.id} entry={entry} />
                 ))}
@@ -131,10 +151,6 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
                     )}
                   </div>
                 </div>
-                <p className={styles.emptyStub} aria-hidden="true">
-                  <span>Quest</span>
-                  <b>001</b>
-                </p>
               </div>
             )}
           </div>
@@ -146,28 +162,31 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
 
 /** One quest as a ticket. The title is the keyboard route; the brief is a secondary link. */
 export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
-  const { project, task, sizeClass } = entry;
+  const { project, task, sizeClass, prohibitedPaths } = entry;
   const href = `/projects/${project.slug}/quests/${task.id}`;
   const wave = task.publication?.wave ?? null;
-  const fence = task.allowedPaths.filter((path) => path !== '**');
+  const fence = task.allowedPaths.includes('**') ? [] : task.allowedPaths;
+  const exclusions = prohibitedPaths.length ? plural(prohibitedPaths.length, 'exclusion') : '';
+  const scope = fence.length ? fence[0] + (fence.length > 1 ? ` +${fence.length - 1}` : '') : exclusions ? null : 'Whole repo';
   return (
     <li className={styles.ticket} data-claimed={task.claim ? 'true' : undefined}>
       <p className={styles.kicker}>
         <Link href={`/projects/${project.slug}`}>{project.name}</Link>
         {wave ? <span>{wave.name}</span> : null}
       </p>
-      <h2 className={styles.name}>
-        <Link href={href}>{task.title}</Link>
-      </h2>
-      {task.goal && task.goal !== task.title ? <p className={styles.goal}>{task.goal}</p> : null}
-      <ul className={styles.contract} aria-label="Contract">
-        {sizeClass ? <li>Size {sizeClass}</li> : null}
-        <li>{plural(task.acceptanceCriteria.length, 'criterion', 'criteria')}</li>
-        <li>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual check'}</li>
-        <li className={styles.fence} title={fence.join(', ') || 'Whole repository'}>
-          {fence.length > 0 ? fence[0] + (fence.length > 1 ? ` +${fence.length - 1}` : '') : 'Whole repo'}
-        </li>
-      </ul>
+      <div className={styles.work}>
+        <h2 className={styles.name}>
+          <Link href={href}>{task.title}</Link>
+        </h2>
+        {task.goal && task.goal !== task.title ? <p className={styles.goal}>{task.goal}</p> : null}
+        <ul className={styles.contract} aria-label="Contract">
+          {sizeClass ? <li>Size {sizeClass}</li> : null}
+          <li>{plural(task.acceptanceCriteria.length, 'criterion', 'criteria')}</li>
+          <li>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual check'}</li>
+          {scope ? <li className={styles.fence} title={fence.join(', ') || undefined}>{scope}</li> : null}
+          {exclusions ? <li>{exclusions}</li> : null}
+        </ul>
+      </div>
       <div className={styles.stub}>
         {task.claim ? (
           <span className={styles.claimed}>Claimed · {task.claim.displayName}</span>
@@ -185,6 +204,31 @@ export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
           Brief
         </a>
       </div>
+      <details className={styles.preview} data-preview="">
+        <summary>Preview <span className="sr-only">{task.title}</span><Icon name="chevron-down" size={14} /></summary>
+        <div className={styles.previewBody}>
+          <div>
+            <h3>Done when</h3>
+            {task.acceptanceCriteria.length ? (
+              <ul>{task.acceptanceCriteria.slice(0, 3).map((criterion, i) => <li key={i}>{criterion}</li>)}</ul>
+            ) : <p>No acceptance criteria saved.</p>}
+            {task.acceptanceCriteria.length > 3 ? <p>{task.acceptanceCriteria.length - 3} more on the quest page</p> : null}
+          </div>
+          <div>
+            <h3>Allowed files</h3>
+            <code>{fence.length ? fence.join(', ') : exclusions ? 'Any file except those listed below' : 'Whole repo'}</code>
+            {exclusions ? (
+              <>
+                <h3>Excluded files</h3>
+                <code>{prohibitedPaths.join(', ')}</code>
+              </>
+            ) : null}
+            <h3>Proof</h3>
+            {task.requiredCommands.length ? task.requiredCommands.map((command, i) => <code key={i}>{command}</code>) : <p>Manual check</p>}
+          </div>
+          <Link href={href} className="td-btn td-btn-sm">View full quest <Icon name="arrow-right" size={14} /></Link>
+        </div>
+      </details>
     </li>
   );
 }

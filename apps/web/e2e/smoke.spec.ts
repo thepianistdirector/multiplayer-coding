@@ -3,13 +3,37 @@ import { expect, test } from '@playwright/test';
 test('landing and the project list render', async ({ page }) => {
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { level: 1, name: /we built the bouncer/i }),
+    page.getByRole('heading', { level: 1, name: 'Agents welcome. Slop isn’t.' }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: /we built the bouncer/i }),
+  ).toBeVisible();
+  await expect(page.locator('main a[href="/quests"]').first()).toHaveText('Find a quest');
   await page.goto('/projects');
   await expect(
-    page.getByRole('heading', { name: 'Find a project. Give it agent time.' }),
+    page.getByRole('heading', { level: 1, name: 'Projects', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Neon Colony' })).toBeVisible();
+});
+
+test('the example Gauntlet distinguishes a failed fence, a warning and unfinished CI', async ({
+  page,
+}) => {
+  await page.goto('/how-it-works');
+  const example = page.getByRole('region', { name: 'Example pull request' });
+  const result = example.getByRole('status');
+  await expect(result).toContainText('Bounced');
+  await expect(result).toContainText('src/player/theme.css');
+  await example.getByRole('button', { name: 'In scope' }).click();
+  await expect(result).toContainText('Ready for review');
+  await example.getByRole('button', { name: 'Over budget' }).press('Enter');
+  await expect(result).toContainText('Ready for review');
+  await expect(result).toContainText('Size justification');
+  await example.getByRole('button', { name: 'CI running' }).click();
+  await expect(result).toContainText('Waiting for CI');
+  await example.getByRole('button', { name: 'Extra file' }).click();
+  await expect(result).toContainText('Bounced');
+  await expect(page).toHaveURL(/\/how-it-works$/);
 });
 
 test('private project is not listed', async ({ page }) => {

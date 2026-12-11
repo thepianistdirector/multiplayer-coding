@@ -5,6 +5,8 @@ import type { ListedTask } from './task-list-page.js';
 export interface PublicQuest {
   project: { slug: string; name: string; category: string };
   task: ListedTask;
+  /** Specific exclusions still apply when the allowed paths cover the repository. */
+  prohibitedPaths: readonly string[];
   /** The quest's saved Gauntlet size class, or null when no Gauntlet rules are saved. */
   sizeClass: GauntletSizeClass | null;
 }

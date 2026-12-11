@@ -25,8 +25,8 @@ export default async function NotFound() {
           <section className="td-notfound-ticket" aria-labelledby="notfound-title">
             <div className="td-notfound-body">
               <p className="td-notfound-kicker">Error 404</p>
-              <h1 id="notfound-title">This page bounced.</h1>
-              <p>It does not exist, or it is not public.</p>
+              <h1 id="notfound-title">Page unavailable</h1>
+              <p>Check the address. The page may be private or no longer available.</p>
               <p className="td-empty-actions td-notfound-actions">
                 <Link href="/" className="td-btn td-btn-primary">
                   Home

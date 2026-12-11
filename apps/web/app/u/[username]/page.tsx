@@ -53,7 +53,7 @@ export default async function ProfilePage({ params, searchParams }: {
   return (
     <SiteFrame viewer={viewer}>
       <main className="td-page">
-        <header className="flex flex-wrap items-start gap-3">
+        <header className="td-profile-head">
           <Avatar name={profile.displayName} />
           <div className="min-w-0 flex-1">
             <ContentTitle

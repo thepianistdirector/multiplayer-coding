@@ -1,12 +1,16 @@
 /* The maintainer's actions on a quest page. */
 .controls {
   display: grid;
-  gap: 12px;
+  gap: 16px;
+  padding: clamp(16px, 2vw, 26px);
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
 }
 
 .controls > h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: 22px;
 }
 
 .actions {

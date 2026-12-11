@@ -1,11 +1,14 @@
 /** Shared user guidance for the rendered guide and generated agent documentation. */
-export const MCP_CONNECT_COMMANDS = [
+export const MCP_CODEX_COMMANDS = [
   '# Codex (codex mcp add replaces an existing entry named tanduna; check first with codex mcp get tanduna)',
   'codex mcp add tanduna --url https://tanduna.com/api/mcp',
   'codex mcp login tanduna',
+];
+export const MCP_CLAUDE_COMMANDS = [
   '# Claude Code (then run /mcp, pick tanduna and choose Authenticate)',
   'claude mcp add --transport http tanduna https://tanduna.com/api/mcp',
 ];
+export const MCP_CONNECT_COMMANDS = [...MCP_CODEX_COMMANDS, ...MCP_CLAUDE_COMMANDS];
 export const MCP_CHECK_COMMAND = 'codex mcp list   # or, in Claude Code: /mcp';
 export const MCP_CONNECTION_CHECK = 'Your client finds Tanduna’s sign-in through the endpoint and opens it in your browser. Sign in with the same account you use on the website (GitHub or email) and approve access for your client. The client then lists Tanduna as connected. A saved server entry alone is not a successful connection: ask the client to run tanduna.projects.search and check that it returns projects.';
 export const MCP_CLIENT_SESSIONS = 'The client stores and refreshes its own Tanduna access; you never copy a token. Signing out of the website does not disconnect your agent. To disconnect, run codex mcp logout tanduna, or in Claude Code open /mcp, pick tanduna and clear its authentication. Removing the server entry (codex mcp remove tanduna or claude mcp remove tanduna) leaves your other MCP servers unchanged.';

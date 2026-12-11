@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PublishedTaskPlanHeader } from '@multiplayer/server';
 import { HumanRoadmap, InlineCode, questLine } from '../components/tanduna/HumanRoadmap';
 
-const view = (props: Parameters<typeof HumanRoadmap>[0]) => renderToStaticMarkup(React.createElement(HumanRoadmap, props));
+const view = (props: Omit<Parameters<typeof HumanRoadmap>[0], 'available'>) =>
+  renderToStaticMarkup(React.createElement(HumanRoadmap, { ...props, available: new Set<string>() }));
 
 vi.mock('next/link', async () => {
   const { createElement } = await import('react');
@@ -47,6 +48,26 @@ describe('human roadmap', () => {
     expect(html.indexOf('Loose quest')).toBeGreaterThan(html.indexOf('More quests'));
     expect(html).not.toContain('in the full plan');
     expect(html).toContain('Loose quest');
+  });
+
+  it('lets a reader open each wave, starting at the first unfinished one', () => {
+    const html = view({
+      roadmap: null,
+      projectSlug: 'demo',
+      plans: [{
+        header: header([
+          { id: 'w1', name: 'Done work', total: 1, done: 1 },
+          { id: 'w2', name: 'Current work', total: 1 },
+          { id: 'w3', name: 'Later work', total: 1 },
+        ]),
+        quests: ['w1', 'w2', 'w3'].map((waveId) => ({ taskId: waveId, waveId, title: waveId, goal: 'Review' })),
+      }],
+    });
+    const disclosures = [...html.matchAll(/<details([^>]*)><summary[^>]*>([\s\S]*?)<\/summary>/g)];
+    expect(disclosures).toHaveLength(3);
+    expect(disclosures.map(([, attributes]) => attributes!.includes('open'))).toEqual([false, true, false]);
+    expect(disclosures[1]![2]).toContain('Current work');
+    expect(html).toContain('href="/projects/demo/quests/w3"');
   });
 
   it('shows an edited quest by its current title and a moved quest with a link to its new plan', () => {
@@ -95,6 +116,8 @@ describe('human roadmap', () => {
     expect(partial).toContain('More quests');
     const paged = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w1', name: 'Wave 1', total: 1 }]), quests: [] }] });
     expect(paged).toContain('1 more quest is in the');
+    expect(paged).toContain('Wave 1');
+    expect(paged).not.toContain('<details');
     expect(view({ roadmap: null, projectSlug: 'demo', plans: [] })).toBe('');
   });
 

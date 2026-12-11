@@ -5,8 +5,8 @@ import type { ComponentProps } from 'react';
 import { CampaignProject } from './CampaignProject';
 import { SiteFrame, type Viewer } from './Frame';
 import { ProjectBar } from './ProjectNav';
-import { SubmitButton } from './SubmitButton';
 import { isOpenTask } from './labels';
+import { SubmitButton } from './SubmitButton';
 import { authReturnEntry } from '../../lib/auth-return';
 
 /** All visible elements resolve together from saved data; server actions remain server references. */
@@ -19,28 +19,34 @@ export function PublicProjectPresentation({ campaign, viewer, isMember, canManag
   join: (formData: FormData) => Promise<void>;
 }) {
   const project = campaign.project;
-  // A task is offered as takeable only when its saved work status is open and it
-  // is not an unpublished draft or submission; those stay maintainer-visible plans.
-  const openTasks = campaign.tasks.filter(
-    (task) =>
-      isOpenTask(task.status) && task.publication?.state !== 'DRAFT' && task.publication?.state !== 'SUBMITTED',
-  ).length;
-  // Where to go next is in the tabs; the page itself offers the one thing to do.
-  const actions = isMember ? (
-    openTasks > 0 ? (
-      <Link href={`/projects/${project.slug}/quests`} className="td-btn td-btn-primary td-btn-lg">Take a quest</Link>
-    ) : canManage ? (
-      <Link href={`/projects/${project.slug}/quests/new`} className="td-btn td-btn-primary td-btn-lg">Publish a quest</Link>
-    ) : null
-  ) : viewer ? (
-    <form action={join}>
-      <input type="hidden" name="slug" value={project.slug} />
-      <SubmitButton pendingLabel="Joining…">Join for free</SubmitButton>
-    </form>
-  ) : (
-    <Link href={authReturnEntry('/auth/sign-in', `/projects/${project.slug}`)} className="td-btn td-btn-primary td-btn-lg">Join for free</Link>
+  const quests = `/projects/${project.slug}/quests`;
+  const ready = Boolean(campaign.availableTaskIds?.length);
+  const publish = isMember && canManage && !campaign.tasks.some((task) =>
+    isOpenTask(task.status) &&
+    (task.publication?.state === 'PUBLISHED' || task.publication?.state === 'LEGACY_UNREVIEWED'),
   );
-  return <SiteFrame viewer={viewer} subnav={<ProjectBar project={project} canManage={canManage} />}>
-    <CampaignProject {...campaign} actions={actions} />
-  </SiteFrame>;
+  const actions = (
+    <>
+      {publish ? (
+        <Link href={`${quests}/new`} className="td-btn td-btn-primary td-btn-lg">Publish a quest</Link>
+      ) : (
+        <Link href={ready ? `${quests}?available=1` : quests} className="td-btn td-btn-primary td-btn-lg">
+          {isMember && ready ? 'Take a quest' : 'Browse quests'}
+        </Link>
+      )}
+      {isMember ? null : viewer ? (
+        <form action={join}>
+          <input type="hidden" name="slug" value={project.slug} />
+          <SubmitButton pendingLabel="Joining…" className="td-btn td-btn-lg">Join for free</SubmitButton>
+        </form>
+      ) : (
+        <Link href={authReturnEntry('/auth/sign-in', `/projects/${project.slug}`)} className="td-btn td-btn-lg">Join for free</Link>
+      )}
+    </>
+  );
+  return (
+    <SiteFrame viewer={viewer} subnav={<ProjectBar project={project} canManage={canManage} />}>
+      <CampaignProject {...campaign} actions={actions} />
+    </SiteFrame>
+  );
 }

@@ -45,7 +45,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         lede="This is how other members and maintainers will see you. You can read projects without one, but joining and posting show your name."
         footer={
           <div>
-            Not now? <Link href="/projects">Explore projects</Link> first; this step waits for you. {next ? <Link href="/auth/onboarding" className="td-link">Continue without returning</Link> : null}
+            Choose a username later. <Link href="/projects">Explore projects</Link>. {next ? <Link href="/auth/onboarding" className="td-link">Continue without returning</Link> : null}
           </div>
         }
       >

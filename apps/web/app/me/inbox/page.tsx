@@ -157,7 +157,7 @@ export default async function InboxPage({
               className="td-chip"
               aria-current={query.category === null ? 'true' : undefined}
             >
-              Any category
+              <span>Any<span className="max-sm:sr-only"> category</span></span>
             </Link>
             {INBOX_FILTERS.map((category) => (
               <Link

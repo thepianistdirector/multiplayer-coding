@@ -20,7 +20,7 @@ function task(over: Partial<TaskSummary> & { id: string; title: string }): TaskS
     ...over,
   };
 }
-const entry = (slug: string, name: string, category: string, t: TaskSummary): QuestBoardEntry => ({ project: { slug, name, category }, task: { ...t, available: !t.claim }, sizeClass: null });
+const entry = (slug: string, name: string, category: string, t: TaskSummary): QuestBoardEntry => ({ project: { slug, name, category }, task: { ...t, available: !t.claim }, prohibitedPaths: [], sizeClass: null });
 
 const entries = [
   entry('motion-foundry', 'Motion Foundry', 'creative-tools', task({ id: 't1', title: 'Export the timeline to WebM', requiredCommands: ['pnpm test'], allowedPaths: ['src/export/**', 'docs/**'] })),
@@ -67,6 +67,27 @@ describe('quest board markup', () => {
     expect(html).toContain('Claimed · Rae');
     expect(html).toContain('3 open quests');
     expect(html).toContain('Ready to claim');
+  });
+
+  it('lets people inspect the saved criteria and proof before leaving their filtered results', () => {
+    const html = render({}, { ...none, size: 'S', q: 'timeline' });
+    expect(html).toContain('href="/quests?q=timeline&amp;open=1&amp;size=S"');
+    const preview = html.match(/<details[^>]*data-preview[^>]*>([\s\S]*?)<\/details>/)?.[1];
+    expect(preview).toContain('One');
+    expect(preview).toContain('Two');
+    expect(preview).toContain('pnpm test');
+    expect(preview).toContain('docs/**');
+    expect(preview).toContain('href="/projects/motion-foundry/quests/t1"');
+  });
+
+  it('keeps size and category removable separately, preserving search and readiness', () => {
+    const html = render({}, { ...none, size: 'S', category: 'creative-tools', unclaimed: true, q: 'export' });
+    const applied = html.match(/<nav[^>]*aria-label="Applied filters"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+    expect(applied).toContain('aria-label="Remove size S"');
+    expect(applied).toContain('href="/quests?q=export&amp;category=creative-tools&amp;open=1"');
+    expect(applied).toContain('aria-label="Remove category Creative tools"');
+    expect(applied).toContain('href="/quests?q=export&amp;open=1&amp;size=S"');
+    expect(html).toContain('placeholder="Search quests"');
   });
 
   it('distinguishes two unclaimed tickets with the same saved READY status', () => {

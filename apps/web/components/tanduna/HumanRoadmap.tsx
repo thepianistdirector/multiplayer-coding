@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { CurrentPublishedTaskState, ProjectRoadmap, ProjectRoadmapQuarterStatus, PublishedTaskPlanHeader } from '@multiplayer/server';
+import { listedQuestStatus } from '../../lib/task-work-status';
 import { StatusTag } from './Tag';
 import { waveDateRange } from './wave-dates';
 import styles from './HumanRoadmap.module.css';
@@ -108,10 +109,13 @@ export function HumanRoadmap({
   roadmap,
   plans,
   projectSlug,
+  available,
 }: {
   roadmap: ProjectRoadmap | null;
   plans: HumanRoadmapPlan[];
   projectSlug: string;
+  /** Available quests from the viewer's complete project overview, independent of wave paging. */
+  available: ReadonlySet<string>;
 }) {
   const groups = plans.map(({ header, quests }) => {
     const waves = header.waves.map((wave) => ({
@@ -133,7 +137,8 @@ export function HumanRoadmap({
         quests: loose,
       });
     // Frozen count: cancelled quests stay in the plan, so compare against taskCount, not progress.
-    return { key: header.id, waves, hidden: Math.max(0, header.taskCount - quests.length) };
+    const initial = waves.find((wave) => wave.done < wave.total && wave.quests.length > 0) ?? waves.find((wave) => wave.quests.length);
+    return { key: header.id, waves, initial: initial?.key, hidden: Math.max(0, header.taskCount - quests.length) };
   });
   const hasWaves = groups.some((group) => group.waves.length || group.hidden);
   if (!roadmap && !hasWaves) return null;
@@ -185,48 +190,55 @@ export function HumanRoadmap({
         </>
       ) : null}
       {hasWaves ? (
-      <section aria-labelledby="roadmap-waves" className={styles.section}>
-        <h2 id="roadmap-waves" className={styles.sectionTitle}>
-          Next waves
-        </h2>
+        <section aria-labelledby="roadmap-waves" className={styles.section}>
+          <h2 id="roadmap-waves" className={styles.sectionTitle}>
+            Next waves
+          </h2>
           <ol className={styles.waves}>
             {groups.flatMap((group) => [
-              ...group.waves.map((wave) => (
-              <li key={wave.key} className={styles.wave}>
-                <h3 className={styles.waveName}>
-                  {wave.name}{' '}
-                  <span>
-                    {wave.dates ? `· ${wave.dates} ` : null}· {wave.done} of {wave.total} done
-                  </span>
-                </h3>
-                <ul className={styles.quests}>
-                  {wave.quests.map((quest) => (
-                    <li key={quest.taskId} className={styles.quest}>
-                      {quest.status ? (
-                        <>
-                          <StatusTag kind="task" status={quest.status} />{' '}
-                        </>
-                      ) : null}
-                      <Link className="td-link" href={`/projects/${projectSlug}/quests/${quest.taskId}`} prefetch={false}>
-                        <InlineCode text={quest.editedTitle ?? quest.title} />
-                      </Link>
-                      {quest.editedTitle != null ? <span className="td-muted"> · Edited after review</span> : null}
-                      {quest.movedTo ? (
-                        <span className="td-muted">
-                          {' '}· Moved to{' '}
-                          <Link className="td-link" href={quest.movedTo.href} prefetch={false}>
-                            <InlineCode text={quest.movedTo.title} />
-                          </Link>
-                        </span>
-                      ) : null}
-                      {quest.editedTitle == null && !quest.movedTo && quest.goal ? (
-                        <span className="td-muted"> · <InlineCode text={questLine(quest.goal)} /></span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-              )),
+              ...group.waves.map((wave) => {
+                const heading = (
+                  <h3 className={styles.waveName}>
+                    {wave.name}{' '}
+                    <span>{wave.dates ? `· ${wave.dates} ` : null}· {wave.done} of {wave.total} done</span>
+                  </h3>
+                );
+                // The wave can have a count even when its quests are beyond the page.
+                if (!wave.quests.length) return <li key={wave.key} className={styles.wave}>{heading}</li>;
+                return (
+                  <li key={wave.key} className={styles.wave}>
+                    <details open={wave.key === group.initial}>
+                      <summary>{heading}</summary>
+                      <ul className={styles.quests}>
+                        {wave.quests.map((quest) => (
+                          <li key={quest.taskId} className={styles.quest}>
+                            {quest.status ? (
+                              <>
+                                <StatusTag kind="task" status={listedQuestStatus(quest.status, available.has(quest.taskId))} />{' '}
+                              </>
+                            ) : null}
+                            <Link className="td-link" href={`/projects/${projectSlug}/quests/${quest.taskId}`} prefetch={false}>
+                              <InlineCode text={quest.editedTitle ?? quest.title} />
+                            </Link>
+                            {quest.editedTitle != null ? <span className="td-muted"> · Edited after review</span> : null}
+                            {quest.movedTo ? (
+                              <span className="td-muted">
+                                {' '}· Moved to{' '}
+                                <Link className="td-link" href={quest.movedTo.href} prefetch={false}>
+                                  <InlineCode text={quest.movedTo.title} />
+                                </Link>
+                              </span>
+                            ) : null}
+                            {quest.editedTitle == null && !quest.movedTo && quest.goal ? (
+                              <span className="td-muted"> · <InlineCode text={questLine(quest.goal)} /></span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </li>
+                );
+              }),
               ...(group.hidden
                 ? [
                     <li key={`${group.key}:hidden`} className={styles.hidden}>
@@ -240,7 +252,7 @@ export function HumanRoadmap({
                 : []),
             ])}
           </ol>
-      </section>
+        </section>
       ) : null}
     </div>
   );

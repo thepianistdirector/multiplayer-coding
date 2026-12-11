@@ -2,7 +2,7 @@
 .entries {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-  gap: 12px;
+  gap: 16px;
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
@@ -13,17 +13,18 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 16px;
-  padding: 16px;
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  padding: 22px;
+  box-shadow: var(--ticket-shadow);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
   background: var(--bg-surface);
   overflow-wrap: anywhere;
 }
 
 .entry p {
-  margin: 4px 0 8px;
+  margin: 8px 0 14px;
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .stamp {
@@ -33,10 +34,9 @@
   color: var(--success);
   font-family: var(--font-display);
   font-size: 13px;
-  font-stretch: 120%;
-  font-weight: 850;
+  font-weight: 720;
   letter-spacing: 0.04em;
   line-height: 1;
   text-transform: uppercase;
-  transform: rotate(-4deg);
+  transform: rotate(-2deg);
 }

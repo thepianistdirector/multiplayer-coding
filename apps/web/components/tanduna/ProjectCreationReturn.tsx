@@ -22,7 +22,7 @@ import {
  * A null `attempt` is a callback whose marker was present but unusable; it fails
  * closed at once. Anything missing, malformed, stale, incoherent, for another
  * actor, or a storage that refuses access or drops the draft, also fails closed:
- * a one-word state and a safe way back, never the personal form, never a
+ * a generic message and a safe way back, never the personal form, never a
  * navigation without the draft. With `fallback`, that content is shown instead
  * while resolving and on failure, so a page that already has a generic answer
  * keeps it. The record is left in place; the destination form prunes expired
@@ -59,14 +59,15 @@ export function ProjectCreationReturn({
   if (outcome === 'failed') {
     return (
       <div role="alert" className="td-notice mt-6" data-tone="danger">
-        <p className="font-medium text-[var(--text-primary)]">Failed</p>
+        <p className="font-medium text-[var(--text-primary)]">This form could not be reopened.</p>
+        <p>Return to your projects to check what was saved.</p>
         <div className="td-form-actions mt-1">
           <Link href={backHref} className="td-btn td-btn-sm">
-            Back
+            Back to Home
           </Link>
         </div>
       </div>
     );
   }
-  return <div aria-busy="true" className="mt-6" />;
+  return <p role="status" className="td-notice mt-6">Checking your saved form…</p>;
 }

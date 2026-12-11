@@ -59,7 +59,7 @@ export function TaskCloseForm({
         <div className="grid gap-2">
           <label htmlFor="close-reason" className="td-label">Why it closes</label>
           <p id="close-reason-hint" className="td-hint !mt-0">
-            Shown on the quest. For example: Already built in #131, or no longer planned.
+            Contributors will see your reason here. Mention any pull request that replaces this work.
           </p>
           <textarea
             id="close-reason"

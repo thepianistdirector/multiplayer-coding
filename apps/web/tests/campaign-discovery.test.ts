@@ -112,6 +112,8 @@ describe('campaign discovery helpers', () => {
       // A saved category reads as a label, on the card and on its filter.
       expect(html).toContain('Community · Games');
       expect(html).toContain('>Games</a>');
+      expect(html).toContain('href="/projects/atlas-desk/quests"');
+      expect(html).toContain('aria-label="View quests for atlas desk"');
       expect(html).not.toContain('Fuel');
       // The kind label "Open source" never appears for a jam or a commercial project.
       expect(html).not.toContain('Open source');

@@ -1,5 +1,5 @@
 import { TaskPublicationStatus } from './TaskPublicationStatus';
-import { taskWorkStatus } from '../../lib/task-work-status';
+import { listedQuestStatus, taskWorkStatus } from '../../lib/task-work-status';
 import { categoryLabel } from '../../lib/quest-board';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
@@ -79,6 +79,7 @@ export function CampaignProject({
   repository,
   project,
   tasks,
+  availableTaskIds = [],
   members,
   storySections,
   relatedLinks,
@@ -104,6 +105,7 @@ export function CampaignProject({
   /** The saved gallery in its order, first image as cover; empty or omitted when none is saved. */
   images?: ProjectMedia[];
   tasks: TaskSummary[];
+  availableTaskIds?: readonly string[];
   members: MemberSummary[];
   /** Saved full story (stage, vision, milestone, roles, proposed waves), or null when none is saved. */
   storySections: readonly StorySection[] | null;
@@ -116,9 +118,11 @@ export function CampaignProject({
   // "Open" is every quest not DONE or CANCELLED; each row says its own state.
   const openTasks = tasks.filter((task) => isOpenTask(task.status));
   const closedTasks = tasks.length - openTasks.length;
+  const available = new Set(availableTaskIds);
   // A quest listed in a roadmap wave is not listed again below it.
   const inWaves = new Set(plans.flatMap((plan) => plan.quests.map((quest) => quest.taskId)));
   const otherTasks = openTasks.filter((task) => !inWaves.has(task.id));
+  const hasWaves = plans.some(({ header, quests }) => header.waves.length || header.unassignedProgress.total || header.taskCount || quests.length);
   const maintainers = members
     .filter((member) => isMaintainerRole(member.role))
     .sort((a, b) => roleRank(a.role) - roleRank(b.role));
@@ -155,9 +159,7 @@ export function CampaignProject({
           <h1>{project.name}</h1>
           <p className={styles.tagline}>{project.tagline}</p>
           {storyExcerpt !== project.tagline ? <p className={styles.heroStory}><InlineMarkdown text={storyExcerpt} /></p> : null}
-          <div className={styles.actions}>
-            {actions}
-          </div>
+          {actions ? <div className={styles.actions}>{actions}</div> : null}
           {membershipLabel ? <p className={styles.membership}>{membershipLabel}</p> : null}
           {joinHint ? <p className={styles.joinHint}>{joinHint}</p> : null}
         </div>
@@ -206,10 +208,27 @@ export function CampaignProject({
               <dt>Members</dt>
               <dd>{members.length}</dd>
             </div>
+            {available.size > 0 ? (
+              <div>
+                <dt>Ready to claim</dt>
+                <dd><Link href={`${tasksHref}?available=1`} aria-label={`${available.size} ready to claim`}>{available.size}</Link></dd>
+              </div>
+            ) : null}
           </dl>
         </aside>
       </header>
 
+      {roadmap || hasWaves || sections.length > 1 ? (
+        <nav aria-label="On this project page" className={styles.jumps}>
+          {hasStory ? <a href="#story-title">{isPublic ? 'Story' : 'About'}</a> : null}
+          {roadmap ? <a href="#roadmap-vision">Vision</a> : null}
+          {roadmap?.horizons.length ? <a href="#roadmap-horizons">Goals</a> : null}
+          {roadmap?.quarters.length ? <a href="#roadmap-quarters">Quarters</a> : null}
+          {hasWaves ? <a href="#roadmap-waves">Waves</a> : null}
+          {otherTasks.length > 0 ? <a href="#activity-title">Open quests</a> : null}
+          <a href="#project-details">Project details</a>
+        </nav>
+      ) : null}
       <div className={styles.layout}>
         <div className={styles.mainColumn}>
           {hasStory ? (
@@ -234,7 +253,7 @@ export function CampaignProject({
             </section>
           ) : null}
 
-          <HumanRoadmap roadmap={roadmap} plans={plans} projectSlug={project.slug} />
+          <HumanRoadmap roadmap={roadmap} plans={plans} projectSlug={project.slug} available={available} />
 
           {inWaves.size > 0 && otherTasks.length === 0 ? null : (
           <section className={styles.activity} aria-labelledby="activity-title">
@@ -252,7 +271,7 @@ export function CampaignProject({
               {otherTasks.length > 0 ? (
                 <ul className={styles.rows}>
                   {otherTasks.map((task) => {
-                    const workStatus = taskWorkStatus(task.status, task.publication);
+                    const workStatus = listedQuestStatus(taskWorkStatus(task.status, task.publication), available.has(task.id));
                     return (
                       <li key={task.id}>
                         <StatusDot kind="task" status={workStatus} />
@@ -290,7 +309,7 @@ export function CampaignProject({
           ) : null}
         </div>
 
-        <aside className={styles.sideColumn} aria-label="Project details">
+        <aside className={styles.sideColumn} id="project-details" aria-label="Project details">
           {relatedLinks?.length ? <section className={styles.factSheet} aria-labelledby="related-links-title">
             <h2 id="related-links-title">Related links</h2>
             <ul className="grid min-w-0 gap-3 text-sm">

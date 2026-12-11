@@ -11,7 +11,7 @@ import { type PgContext, type PoolClient, withActor } from './client.js';
  * A quest a contributor can claim now: published, unheld, every prerequisite done or cancelled.
  * Reads `tasks t` and `task_publication_entries e`.
  */
-const CLAIMABLE = `(t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.claim = 'null'::jsonb)
+export const CLAIMABLE = `(t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.claim = 'null'::jsonb)
   AND e.state IN ('PUBLISHED', 'LEGACY_UNREVIEWED')
   AND NOT EXISTS (
     SELECT 1 FROM task_publications tp
@@ -255,7 +255,7 @@ async function readPublicQuests(tx: PoolClient, rest: string, values: unknown[])
   const result = await tx.query(
     `SELECT ${TASK_SUMMARY_COLUMNS},
             p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category,
-            g.size_class AS quest_size_class
+            t.fields->'prohibitedPaths' AS quest_prohibited_paths, g.size_class AS quest_size_class
      FROM tasks t JOIN projects p ON p.id = t.project_id
      LEFT JOIN quest_gauntlet_settings g ON g.task_id = t.id
      ${rest}`,
@@ -275,6 +275,7 @@ async function readPublicQuests(tx: PoolClient, rest: string, values: unknown[])
       available: task.available,
       ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
     },
+    prohibitedPaths: textList(row.quest_prohibited_paths),
     sizeClass: row.quest_size_class === null ? null : (String(row.quest_size_class) as PublicQuest['sizeClass']),
   }));
 }

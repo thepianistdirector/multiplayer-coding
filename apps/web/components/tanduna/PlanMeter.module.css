@@ -26,7 +26,7 @@
   background: var(--accent-secondary);
 }
 .meter[data-size='sm'] .track {
-  height: 4px;
+  height: 5px;
 }
 .meter[data-size='lg'] .track {
   height: 8px;
@@ -67,7 +67,7 @@
   color: var(--accent-primary);
 }
 .meter[data-size='sm'] .caption {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .meter[data-size='lg'] .caption {
   font-size: 14px;

@@ -11,7 +11,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  margin-top: 16px;
+  margin-top: 26px;
   min-width: 0;
 }
 
@@ -23,28 +23,28 @@
   min-width: 0;
 }
 
-/* On a phone the nine categories take one scrolling row instead of three; padding keeps focus rings visible. */
 @media (max-width: 640px) {
   .categories {
-    flex-wrap: nowrap;
-    width: calc(100% + 8px);
-    overflow-x: auto;
-    padding: 4px;
-    margin: -4px;
-    scroll-padding-inline: 4px;
-    scrollbar-width: thin;
+    width: 100%;
+    gap: 3px;
   }
 
-  .categories > * {
-    flex: none;
+  .categories > a {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding-inline: 5px;
   }
 }
 
 .triage {
   display: grid;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 10px;
+  margin-top: 22px;
   min-width: 0;
+  padding: 8px clamp(14px,2.25vw,28px) 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--bg-surface);
 }
 
 /* Selection toolbar --------------------------------------------------------- */
@@ -64,12 +64,12 @@
 @media (min-width: 768px) {
   .toolbar {
     position: sticky;
-    top: 40px;
+    top: 70px;
     z-index: 5;
     background: var(--bg-surface);
     border-radius: 0;
     border-bottom: 1px solid var(--border-subtle);
-    padding: 6px 8px;
+    padding: 11px 8px;
   }
 }
 
@@ -160,7 +160,7 @@
   align-items: start;
   gap: 6px 10px;
   min-height: 40px;
-  padding: 8px;
+  padding: 17px 8px;
   margin: 0 -8px;
   border-radius: 6px;
   min-width: 0;
@@ -172,6 +172,7 @@
   }
 }
 
+.row + .row { border-top: 1px solid var(--border-subtle); }
 .row:hover {
   background: var(--bg-hover);
 }
@@ -181,7 +182,7 @@
 }
 
 .row[data-selected='true']:hover {
-  background: rgba(76, 201, 162, 0.18);
+  background: color-mix(in srgb, var(--accent-primary) 13%, var(--bg-surface));
 }
 
 @media (max-width: 559px) {
@@ -235,9 +236,9 @@
 
 .title {
   margin: 0;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
   color: var(--text-primary);
   overflow-wrap: anywhere;
 }
@@ -267,8 +268,8 @@
 
 .body {
   margin: 0;
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 21px;
   color: var(--text-secondary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

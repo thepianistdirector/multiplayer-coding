@@ -69,9 +69,13 @@ export default async function ProjectSettings({
       subnav={<ProjectBar project={project} canManage={canConnect} />}
     >
       <Bar crumbs={[{ label: project.name, href: `/projects/${project.slug}` }, { label: 'Settings' }]} />
-      <main className="td-content td-content-narrow">
-        <ContentTitle title="Settings" sub={`What you can change in ${project.name}.`} />
-        <div className="mt-6 rounded-lg border border-[var(--border-subtle)] p-4">
+      <main className="td-content td-content-narrow td-settings">
+        <ContentTitle
+          title="Settings"
+          sub={project.name}
+          actions={<Link href={`/projects/${project.slug}`} className="td-btn">View project</Link>}
+        />
+        <div className="td-box mt-6">
           <GitHubRepositoryConnection
             key={project.slug}
             projectSlug={project.slug}
@@ -94,7 +98,7 @@ export default async function ProjectSettings({
               {editors.map((editor) => (
                 <li key={editor.href} className="td-row">
                   <div className="td-row-main">
-                    <Link href={editor.href} className="td-row-title">
+                    <Link href={editor.href} className="td-row-title td-editor-link">
                       {editor.label}
                     </Link>
                     <span className="td-row-sub">{editor.hint}</span>

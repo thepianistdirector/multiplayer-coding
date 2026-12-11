@@ -27,6 +27,7 @@ const render = () => renderToStaticMarkup(
   React.createElement(HumanRoadmap, {
     roadmap: null,
     projectSlug: 'demo',
+    available: new Set(['open']),
     plans: [{ header, quests: [quest('open', 'READY'), quest('claimed', 'CLAIMED'), quest('review', 'IN_REVIEW'), quest('done', 'DONE'), quest('closed', 'CANCELLED'), quest('unknown', null)] }],
   }),
 );
