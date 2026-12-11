@@ -50,6 +50,7 @@ describe('review page', () => {
 
     const shown = await page('usr_bob');
     expect(shown).toContain('href="https://github.com/octo/tide/pull/12/files"');
+    expect(shown).toContain('Review files');
     expect(shown).toContain('Correct the tide offsets');
     expect(shown).toContain(`href="/projects/neon-colony/quests/${quest.id}"`);
     expect(shown).toContain('@omar');

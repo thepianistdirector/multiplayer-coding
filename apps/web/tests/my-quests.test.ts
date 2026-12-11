@@ -58,6 +58,9 @@ describe('your quests on the home page', () => {
     const empty = renderToStaticMarkup(await Home());
     expect(empty).toContain('You hold no open quest.');
     expect(empty).toContain('href="/quests"');
+    const main = empty.split('<main')[1]?.split('</main>')[0];
+    expect(main).toContain('href="/me/settings"');
+    expect(main).toContain('href="/u/ana"');
 
     state.app = {
       inbox: async () => [],
@@ -66,6 +69,7 @@ describe('your quests on the home page', () => {
     };
     const html = renderToStaticMarkup(await Home());
     expect(html).toContain('href="/projects/demo/quests/tsk_a"');
+    expect(html).toContain('1 active claim');
     expect(html.indexOf('href="/projects/demo/quests/tsk_a"')).toBeLessThan(html.indexOf('id="inbox-title"'));
     expect(html.indexOf('id="inbox-title"')).toBeLessThan(html.indexOf('id="projects-title"'));
     expect(html).toContain('No pull request yet');

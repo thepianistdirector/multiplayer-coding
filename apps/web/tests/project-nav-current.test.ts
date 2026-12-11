@@ -1,7 +1,7 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { ViewBar } from '../components/tanduna/LocationBar';
+import { Bar, ViewBar } from '../components/tanduna/LocationBar';
 import { ProjectBar } from '../components/tanduna/ProjectNav';
 
 const route = vi.hoisted(() => ({ pathname: '/' }));
@@ -29,6 +29,8 @@ function current(pathname: string, canManage = true): string[] {
 }
 
 it('keeps the project’s name and the list filters inside named regions', () => {
+  const bar = renderToStaticMarkup(createElement(Bar, { crumbs: [{ label: 'Close quest' }], meta: 'Ready' }));
+  expect(bar).toMatch(/^<section [^>]*aria-label="Page context"[\s\S]*?class="td-bar-meta">Ready<\/[^>]+><\/section>$/);
   expect(render()).toMatch(/^<section [^>]*aria-label="Project"/);
   expect(renderToStaticMarkup(createElement(ViewBar, { label: 'Show', children: 'filters' }))).toMatch(/^<section [^>]*aria-label="List filters"/);
 });
