@@ -141,3 +141,13 @@ describe('MCP quest tools', () => {
     expect(markQuestDone).toHaveBeenCalledExactlyOnceWith('owner', 'tsk_done', 7);
   });
 });
+
+describe('what the tools say about finishing a quest', () => {
+  const description = (name: string) => TANDUNA_MCP_TOOLS.find((tool) => tool.name === name)!.description;
+
+  it('says a merge closes the quest, and done is only for one still open afterwards', () => {
+    expect(description('tanduna.quests.update')).toContain('still open after its work merged');
+    expect(description('tanduna.quests.update')).not.toContain('pull request that passed the Gauntlet)');
+    expect(description('tanduna.review.list')).toContain('merging one normally closes its quest');
+  });
+});

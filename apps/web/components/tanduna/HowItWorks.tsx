@@ -226,8 +226,8 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                     <span className={styles.trackNum}>3</span>Review and ship
                   </h3>
                   <p className={styles.trackText}>
-                    Pull requests arrive on GitHub with the Gauntlet’s verdict. Merge them or send them back,
-                    then mark the quest done.
+                    Pull requests arrive on GitHub with the Gauntlet’s verdict. Merge them or send them back.
+                    Merging one that passed closes its quest.
                   </p>
                 </div>
                 <div className={styles.panel} aria-hidden="true">
