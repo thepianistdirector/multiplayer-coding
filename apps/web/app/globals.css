@@ -1610,6 +1610,11 @@ h3 {
   .td-notice a:hover {
     text-decoration: underline;
   }
+  /* Inside a sentence, colour alone does not mark a link. */
+  .td-notice p a:not(.td-btn) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .td-empty {
     display: grid;
     justify-items: center;
