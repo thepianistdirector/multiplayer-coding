@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { roadmapPlanFragment } from '../../lib/published-task-plan-page';
 import type { CurrentPublishedTaskState, ProjectRoadmap, ProjectRoadmapQuarterStatus, PublishedTaskPlanHeader } from '@multiplayer/server';
 import { StatusTag } from './Tag';
 import { waveDateRange } from './wave-dates';
@@ -8,7 +7,7 @@ import styles from './HumanRoadmap.module.css';
 /** One published plan's quests, as plain lines grouped by wave. */
 export interface HumanRoadmapPlan {
   header: PublishedTaskPlanHeader;
-  /** The plan's first task page, in roadmap order; empty when the page shown below is a later one. */
+  /** The plan's first quests, in roadmap order. */
   /** title and goal are the reviewed text; editedTitle is the current title of a quest edited after review,
    * movedTo the newer plan a superseded quest moved to. */
   /** status is the quest's live status, shown with the quest page's tag; null or absent shows no mark. */
@@ -101,23 +100,18 @@ function Goals({ goals }: { goals: string[] }) {
 }
 
 /**
- * The roadmap a person reads first: vision, long-term horizons, quarters, then the published
- * waves with one line per quest. Everything here is saved project content; nothing is inferred.
+ * The roadmap on the project page: vision, long-term horizons, quarters, then the published
+ * waves with one line per quest. Everything here is saved project content; nothing is inferred,
+ * and a part the project has not saved is left out.
  */
 export function HumanRoadmap({
   roadmap,
   plans,
   projectSlug,
-  plansHref = `/projects/${projectSlug}/roadmap?plans=1`,
-  emptyNotice = 'No quests have been published yet.',
 }: {
   roadmap: ProjectRoadmap | null;
   plans: HumanRoadmapPlan[];
   projectSlug: string;
-  /** Where the full technical plan list opens, without a fragment; each plan's link adds its own. */
-  plansHref?: string;
-  /** What Next waves says with no wave to show; the page knows whether this is the first plan page. */
-  emptyNotice?: string;
 }) {
   const groups = plans.map(({ header, quests }) => {
     const waves = header.waves.map((wave) => ({
@@ -141,6 +135,8 @@ export function HumanRoadmap({
     // Frozen count: cancelled quests stay in the plan, so compare against taskCount, not progress.
     return { key: header.id, waves, hidden: Math.max(0, header.taskCount - quests.length) };
   });
+  const hasWaves = groups.some((group) => group.waves.length || group.hidden);
+  if (!roadmap && !hasWaves) return null;
   return (
     <div className={styles.root}>
       {roadmap ? (
@@ -187,14 +183,12 @@ export function HumanRoadmap({
             </section>
           ) : null}
         </>
-      ) : (
-        <p className="td-notice">This project has not published its long-term roadmap yet.</p>
-      )}
+      ) : null}
+      {hasWaves ? (
       <section aria-labelledby="roadmap-waves" className={styles.section}>
         <h2 id="roadmap-waves" className={styles.sectionTitle}>
           Next waves
         </h2>
-        {groups.some((group) => group.waves.length || group.hidden) ? (
           <ol className={styles.waves}>
             {groups.flatMap((group) => [
               ...group.waves.map((wave) => (
@@ -237,8 +231,8 @@ export function HumanRoadmap({
                 ? [
                     <li key={`${group.key}:hidden`} className={styles.hidden}>
                       {group.hidden} more {group.hidden === 1 ? 'quest is' : 'quests are'} in the{' '}
-                      <Link className="td-link" href={`${plansHref}#${roadmapPlanFragment(group.key)}`} prefetch={false}>
-                        full plan
+                      <Link className="td-link" href={`/projects/${projectSlug}/quests`} prefetch={false}>
+                        quest list
                       </Link>
                       .
                     </li>,
@@ -246,10 +240,8 @@ export function HumanRoadmap({
                 : []),
             ])}
           </ol>
-        ) : (
-          <p className="td-notice">{emptyNotice}</p>
-        )}
       </section>
+      ) : null}
     </div>
   );
 }

@@ -47,7 +47,7 @@ export function TaskSupersessionNotice({
         Replacement plan:{' '}
         <Link
           className="underline underline-offset-2 hover:text-[var(--accent-primary)]"
-          href={`/projects/${slug}/roadmap?plans=1`}
+          href={`/projects/${slug}#roadmap-waves`}
         >
           {supersession.replacementPlanTitle}
         </Link>

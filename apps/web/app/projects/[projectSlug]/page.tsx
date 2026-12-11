@@ -1,3 +1,4 @@
+import { loadHumanRoadmap } from '../../../lib/human-roadmap';
 import { projectProgressDisplay } from '../../../lib/project-progress';
 import { PublicProjectPresentation } from '../../../components/tanduna/PublicProjectPresentation';
 import { revalidatePath } from 'next/cache';
@@ -51,13 +52,11 @@ export default async function PublicProjectPage({
   // sections come from the existing scoped content read, with the same viewer and
   // not-found handling. The optional cover stays unrendered here. The independent
   // reads start together.
-  const { members, storySections, links, repository, images, projectProgress } =
-    await loadProjectPresentationReads({
-      app,
-      projectSlug,
-      viewerId,
-      guard: (fn) => loadOrNotFound(fn),
-    });
+  const [{ members, storySections, links, repository, images, projectProgress }, { roadmap, plans }] =
+    await Promise.all([
+      loadProjectPresentationReads({ app, projectSlug, viewerId, guard: (fn) => loadOrNotFound(fn) }),
+      loadHumanRoadmap(app, projectSlug, viewerId, (fn) => loadOrNotFound(fn)),
+    ]);
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   return <PublicProjectPresentation
@@ -68,6 +67,8 @@ export default async function PublicProjectPage({
     campaign={{
       publishedProgress: projectProgressDisplay(projectProgress),
       images,
+      roadmap,
+      plans,
       repository: repository ? { htmlUrl: repository.htmlUrl, fullName: repository.fullName, licenseSpdx: repository.licenseSpdx } : null,
       project, tasks, members, storySections, relatedLinks: links,
       membershipLabel: membership ? (membership.role === 'MEMBER' ? 'Member' : `Member · ${roleLabel(membership.role)}`) : null,

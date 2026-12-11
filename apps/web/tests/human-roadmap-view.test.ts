@@ -37,7 +37,7 @@ describe('human roadmap', () => {
           ],
         }],
     });
-    expect(html).toContain('This project has not published its long-term roadmap yet.');
+    expect(html).not.toContain('Long-term goals');
     expect(html).toContain('Wave 1 · Dec 8–21: fixtures');
     expect(html).toContain('1 of 2 done');
     expect(html).toContain('<a href="/projects/demo/quests/t1"');
@@ -87,13 +87,14 @@ describe('human roadmap', () => {
     expect(html).not.toContain('Reviewed goal.');
   });
 
-  it('counts quests beyond the first page, keeps an off-page unassigned group, and handles no plans', () => {
+  it('counts quests beyond the first page, keeps an off-page unassigned group, and shows nothing without content', () => {
     const partial = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w6', name: 'Wave 6', total: 3 }], 2), quests: [{ taskId: 'a', waveId: 'w6', title: 'A', goal: 'A.' }] }] });
     expect(partial).toContain('4 more quests are in the');
+    expect(partial).toContain('<a href="/projects/demo/quests">quest list</a>');
     expect(partial).toContain('More quests');
     const paged = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w1', name: 'Wave 1', total: 1 }]), quests: [] }] });
     expect(paged).toContain('1 more quest is in the');
-    expect(view({ roadmap: null, projectSlug: 'demo', plans: [] })).toContain('No quests have been published yet.');
+    expect(view({ roadmap: null, projectSlug: 'demo', plans: [] })).toBe('');
   });
 
   it('keeps a quest line to its first sentence and at most 200 characters', () => {

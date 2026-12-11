@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { useId } from 'react';
 import { plural } from './labels';
 import styles from './ProjectProgress.module.css';
-import { waveNameIsNumbered } from '../../lib/wave-label';
 
 /*
  * Project progress in the unit Tanduna has: published tasks.
@@ -256,57 +255,5 @@ export function ProjectProgress({
         </>
       )}
     </section>
-  );
-}
-
-/** A wave's state from its counts only. A wave whose tasks are all cancelled or replaced is removed scope, never complete. */
-export function waveState(counts: ProgressCounts): { label: string; tone: 'success' | 'accent' | 'warning' | 'neutral' | 'muted' } {
-  if (counts.total === 0) return counts.cancelled > 0 ? { label: 'Cancelled or replaced', tone: 'muted' } : { label: 'No current quests', tone: 'muted' };
-  if (counts.done === counts.total) return { label: 'Complete', tone: 'success' };
-  if (counts.active > 0) return { label: 'In progress', tone: 'accent' };
-  if (counts.blocked > 0) return { label: 'Blocked', tone: 'warning' };
-  if (counts.done > 0) return { label: 'Partly complete', tone: 'neutral' };
-  return { label: 'Not started', tone: 'muted' };
-}
-
-/**
- * One wave as a noninteractive summary card. The saved name is printed verbatim; the
- * ordinal is the wave's position inside its own plan and is only passed by a caller
- * that has that plan's full wave list.
- */
-export function WaveProgress({ name, counts, ordinal, note, dates }: { name: string; counts: ProgressCounts; ordinal?: number; note?: string; dates?: string | null }) {
-  const state = waveState(counts);
-  const percent = progressPercent(counts.done, counts.total);
-  return (
-    <article className={styles.wave} data-state={state.tone}>
-      <header className={styles.waveHead}>
-        <h3 className={styles.waveName}>
-          {ordinal !== undefined && !waveNameIsNumbered(name) ? <span className={styles.waveOrdinal}>Wave {ordinal}</span> : null}
-          <span>{name}</span>
-          {dates ? <span className={styles.waveDates}>{dates}</span> : null}
-        </h3>
-        <span className={styles.waveState} data-tone={state.tone}>
-          {state.label}
-        </span>
-      </header>
-      <p className={styles.waveFigure}>
-        <b>{percent !== null ? formatPercent(percent) : '—'}</b>
-        <span>
-          {counts.total > 0
-            ? `${counts.done} of ${plural(counts.total, 'quest')} completed`
-            : counts.cancelled > 0
-              ? `${plural(counts.cancelled, 'quest')} cancelled or replaced`
-              : 'No quests in the current scope'}
-        </span>
-      </p>
-      {counts.total > 0 ? (
-        <>
-          <ScopeTrack counts={counts} label={`${name} completion`} />
-          <ScopeLegend counts={counts} />
-        </>
-      ) : null}
-      {counts.total > 0 && counts.cancelled > 0 ? <p className={styles.waveNote}>Excluded: {plural(counts.cancelled, 'cancelled or replaced quest')}.</p> : null}
-      {note ? <p className={styles.waveNote}>{note}</p> : null}
-    </article>
   );
 }
