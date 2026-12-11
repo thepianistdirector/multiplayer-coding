@@ -80,7 +80,8 @@ describe.skipIf(!PG_ENABLED)('organization metadata guarded persistence', () => 
     expect(await savedName()).toBe('Original');
     await write('owner', 'Renamed', 'Original');
     expect(await savedName()).toBe('Renamed');
-    await expect(write('owner', 'Overwritten', 'Original')).rejects.toMatchObject({ code: '40001' });
+    // The function raises a serialization failure, which the connection layer reports as a conflict.
+    await expect(write('owner', 'Overwritten', 'Original')).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(await savedName()).toBe('Renamed');
   });
   it('upgrades populated organizations without changing identities, associations, helper contracts or grants', async () => {
