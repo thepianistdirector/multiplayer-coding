@@ -40,8 +40,26 @@ export function DiscoveryProjectCover({
 }) {
   const [failedId, setFailedId] = useState<string | null>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  const placeholder = useRef<HTMLSpanElement>(null);
+  const [requestedId, setRequestedId] = useState<string | null>(null);
+  const load = priority || requestedId === media.id;
   const failed = failedId === media.id;
   const src = mediaPreviewUrl(media.id);
+
+  // Browser lazy loading alone can start several rows of large originals.
+  // Keep the first cover eager. Start the others about one mobile card ahead.
+  useEffect(() => {
+    if (load || !placeholder.current) return;
+    if (typeof IntersectionObserver !== 'function') {
+      setRequestedId(media.id);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setRequestedId(media.id);
+    }, { rootMargin: '320px 0px' });
+    observer.observe(placeholder.current);
+    return () => observer.disconnect();
+  }, [load, media.id]);
 
   // Catch a failure that happened before hydration: the browser has already
   // finished with this source and got no picture. Read once per media id.
@@ -53,7 +71,7 @@ export function DiscoveryProjectCover({
     const current = image.currentSrc || image.src;
     if (current !== asked) return;
     setFailedId(media.id);
-  }, [media.id, src]);
+  }, [load, media.id, src]);
 
   if (failed) {
     return (
@@ -66,19 +84,26 @@ export function DiscoveryProjectCover({
     );
   }
   const caption = media.caption.trim();
+  const picture = (
+    <img
+      key={media.id}
+      ref={imageRef}
+      className={styles.coverImage}
+      src={src}
+      alt={media.altText}
+      loading={priority ? 'eager' : 'lazy'}
+      decoding="async"
+      draggable={false}
+      onError={() => setFailedId(media.id)}
+    />
+  );
   return (
     <>
-      <img
-        key={media.id}
-        ref={imageRef}
-        className={styles.coverImage}
-        src={src}
-        alt={media.altText}
-        loading={priority ? 'eager' : 'lazy'}
-        decoding="async"
-        draggable={false}
-        onError={() => setFailedId(media.id)}
-      />
+      {load ? picture : (
+        <span ref={placeholder} className={styles.coverImage} role="img" aria-label={media.altText}>
+          <noscript>{picture}</noscript>
+        </span>
+      )}
       {media.isReference ? <span className={styles.coverNote}>Concept reference</span> : null}
       {showCaption && caption ? <span className={styles.coverCaption}>{caption}</span> : null}
     </>
