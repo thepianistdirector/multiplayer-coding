@@ -2,9 +2,17 @@
 
 Decisions and actions only the owner (Lucas) can take. Each entry says what is blocked, why, and the exact action. Agents add entries here and remove them once resolved; history stays in git.
 
-Last updated: 2026-12-09 22:00 UTC (item 15 now covers TD-202, TD-203 and TD-204). Resolved 2026-12-09: the production Gauntlet is proven on real pull requests (see `docs/operations/gauntlet-prod-check-prompt.md`); Tanduna exists as its own project on tanduna.com with its roadmap and 52 published quests. Shipped later that night: contributors link GitHub from Profile settings (#141), and Record v1 shows merged quest pull requests that passed the Gauntlet on public profiles (#142, migration 0070).
+Last updated: 2026-12-10. Item 17 is first because it blocks deploying everything merged after slice A4. Item 18 is new.
 
 ## Open
+
+### 17. Database access, to ship the rework and then drop the old tables
+
+- **Blocked:** there is no connection string for the production database. Two things wait for it:
+  - Everything merged after slice A4 (one-step publishing, claims that end, co-maintainers, the review queue, the Gauntlet rules, short quest branches, the smaller MCP, the new design and the new page addresses) needs migrations 0077–0083 applied first. They drop no table or column. Until then no deploy can go out from `main`, and tanduna.com keeps the old pages, including a home page that takes about 4 s to start loading.
+  - Slice A5 drops the tables of the deleted features, after a full dump that is checked to restore.
+- **Why the owner:** it is your Neon account's owner credential.
+- **Action:** in the Neon console, open the production project, Connect, choose the owner role with pooling off, and copy the connection string. Then run in a Mac terminal: `pbpaste > ~/.config/tanduna/database_url && chmod 600 ~/.config/tanduna/database_url`
 
 ### 0. The repository's default branch is not `main`
 
@@ -82,15 +90,12 @@ Last updated: 2026-12-09 22:00 UTC (item 15 now covers TD-202, TD-203 and TD-204
 - **Blocked:** closing a quest is a write that needs the owner's agreement.
 - **Action:** say "close TD-202, TD-203 and TD-204", or paste into a Claude session connected to Tanduna's MCP: "For each of these quests in the project tanduna, in order, read it. Continue only if its title starts with the label shown, it is unclaimed and its revision is 1; otherwise report what you see and stop. Then close it with expected revision 1 and the reason shown. [TD-202] tsk_b0e10d9aaf81abf5a34c25d17033abd4, reason 'Built in #190 (maintainer PR: the fence lacked apps/web/lib/auth-return.ts).' [TD-203] tsk_ac737242fe9a6920d29fe0b4edae9a4e, reason 'Built in #198 (maintainer PR with migration 0076: the fence lacked apps/web/lib and packages).' [TD-204] tsk_d685cd2801784f1cac020f6ee5461401, reason 'Built in #199 (maintainer PR: the fence lacked packages/server).'"
 
-### 17. Database access, to ship one-step publishing and then drop the old tables
-
-- **Blocked:** there is no connection string for the production database. Two things wait for it:
-  - Everything merged after slice A4 (one-step publishing, claims that end, co-maintainers, the review queue, the Gauntlet rules, short quest branches and the smaller MCP) needs migrations 0077–0083 applied first. They drop no table or column. Until then no deploy can go out from `main`.
-  - Slice A5 drops the tables of the deleted features, after a full dump that is checked to restore.
-- **Why the owner:** it is your Neon account's owner credential.
-- **Action:** in the Neon console, open the production project, Connect, choose the owner role with pooling off, and copy the connection string. Then run in a Mac terminal: `pbpaste > ~/.config/tanduna/database_url && chmod 600 ~/.config/tanduna/database_url`
-
 ### 16. Project covers weigh 13 MB on Explore
 - **Note:** measured on 2026-12-09, the 22 covers linked from Explore and the landing add up to 13.0 MB; the largest is a 3.1 MB PNG. Covers load lazily, so a visit downloads the ones that scroll into view, but each is served whole from Postgres (#44 keeps media there), which is heavy on phones.
 - **Why the owner:** shrinking existing covers rewrites your projects' stored images. A code change that resizes new uploads in the browser is ordinary work and can go ahead without you.
 - **Action:** say "re-encode the covers" (an agent downloads each cover, re-encodes it to WebP at most 1600 px wide, shows you a before/after table and replaces it only after you approve the table), or "leave them".
+
+### 18. Close pull request #202
+
+- **Note:** #202 is an earlier review queue, built on the old Pulls page and the file backend, both deleted since. #224 replaced it and is merged. #202 is still open.
+- **Action:** say "close 202", or close it on GitHub.
