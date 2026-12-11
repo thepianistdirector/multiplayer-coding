@@ -36,7 +36,7 @@
   --shadow-float: 0 14px 44px rgb(20 29 57 / 12%), 0 3px 8px rgb(20 29 57 / 4%);
   --radius-panel: 16px;
   --radius-control: 9px;
-  --page-width: 1280px;
+  --page-width: 1344px;
   --reading-width: 67ch;
   --success: #087451;
   --warning: #8d5606;
@@ -107,7 +107,8 @@ h1, h2, h3 {
   font-family: var(--font-display);
   font-weight: 660;
   font-stretch: 100%;
-  letter-spacing: -.04em;
+  letter-spacing: -.032em;
+  word-spacing: .04em;
   line-height: 1.12;
   overflow-wrap: anywhere;
   text-wrap: pretty;

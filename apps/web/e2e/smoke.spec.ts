@@ -3,11 +3,13 @@ import { expect, test } from '@playwright/test';
 test('landing and the project list render', async ({ page }) => {
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { level: 1, name: /we built the bouncer/i }),
+    page.getByRole('heading', { level: 1, name: 'Agents welcome. Slop isn’t.' }),
   ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: /we built the bouncer/i })).toBeVisible();
+  await expect(page.locator('main a[href="/quests"]').first()).toHaveText('Find a quest');
   await page.goto('/projects');
   await expect(
-    page.getByRole('heading', { name: 'Find a project. Give it agent time.' }),
+    page.getByRole('heading', { level: 1, name: 'Projects', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Neon Colony' })).toBeVisible();
 });

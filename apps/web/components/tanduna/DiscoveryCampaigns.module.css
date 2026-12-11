@@ -1,137 +1,61 @@
-/*
- * Public discovery: one compact masthead row, one filter row, then every public
- * project as the same card. The small-screen masthead uses explicit grid areas
- * so the Start button never drops to a third row.
- */
-/* Same edges as the site header (.td-wrap): 1280px of content, 20px gutters, 32px from 768px. */
 .page {
   width: 100%;
-  max-width: 1344px;
-  margin: 0 auto;
-  padding: 16px 20px 80px;
-}
-
-@media (min-width: 768px) {
-  .page {
-    padding: 28px 32px 80px;
-  }
-}
-
-/* Masthead ---------------------------------------------------------------- */
-.masthead {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-  align-items: center;
-  padding: 6px 0 14px;
-}
-
-.mastheadCopy {
-  display: grid;
-  flex: 1 1 320px;
-  gap: 3px;
-  min-width: 0;
-}
-
-.masthead h1 {
-  margin: 0;
+  max-width: var(--page-width);
+  padding: clamp(36px,4.6vw,68px) 32px 86px;
+  margin-inline: auto;
   color: var(--text-primary);
-  font-size: clamp(30px, 3.6vw, 48px);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
-  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
-
-.search {
-  display: flex;
-  flex: 1 1 300px;
-  gap: 6px;
-  align-items: stretch;
-  max-width: 460px;
-  min-width: 0;
+.masthead { display: flex; align-items: center; flex-wrap: wrap; gap: 18px 22px; }
+.mastheadCopy { flex: 1 1 380px; min-width: 0; }
+.masthead h1 { font-size: clamp(34px,3.6vw,54px); line-height: 1.08; font-weight: 665; letter-spacing: -.042em; }
+.mastheadCopy p { color: var(--text-secondary); font-size: 16px; margin-top: 10px; }
+.search { display: flex; align-items: stretch; flex: .95 1 310px; max-width: 474px; gap: 8px; min-width: 0; }
+.searchField { min-width: 0; flex: 1; }
+.searchField > :global(.td-input) { min-height: 48px; padding-left: 38px; }
+.searchField svg { left: 13px; }
+.start { min-height: 48px; }
+.browse { margin-top: 30px; }
+.filterBar, .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; }
+.filterBar { gap: 8px 16px; font-size: 14px; color: var(--text-secondary); }
+.filterMenu { position: relative; }
+.filterMenu summary { list-style: none; }
+.filterMenu summary::-webkit-details-marker { display: none; }
+.filterMenu[open] summary svg { transform: rotate(180deg); }
+.filters {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: calc(100% + 8px);
+  width: min(430px,calc(100vw - 56px));
+  max-height: 52dvh;
+  overflow: auto;
+  padding: 16px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-float);
 }
-
-.searchField {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.searchField > :global(.td-input) {
-  min-height: 38px;
-}
-
-.search > button {
-  flex: none;
-  min-height: 38px;
-}
-
-.start {
-  flex: none;
-}
-
-/* Filter row ---------------------------------------------------------------- */
-.browse {
-  padding: 8px 0;
-  border-top: 1px solid var(--border-subtle);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.filterBar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  align-items: center;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-}
-
-.chips + .chips {
-  padding-left: 14px;
-  border-left: 1px solid var(--border-strong);
-}
-
-.chips a,
-.clear {
+.filters nav + nav { border-top: 1px solid var(--border-subtle); margin-top: 14px; padding-top: 14px; }
+.chips a, .clear {
   display: inline-flex;
   align-items: center;
-  min-height: 30px;
-  padding: 0 12px;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--bg-surface);
-  color: var(--text-body);
-  font-size: 12.5px;
-  font-weight: 600;
+  justify-content: center;
   text-decoration: none;
-  white-space: nowrap;
+  padding: 9px 14px;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 550;
+  min-height: 40px;
+  border: 1px solid var(--border-subtle);
 }
-
-/* Same chip as the quest board: ink outline on hover, ink fill when selected. */
-.chips a:hover {
-  border-color: var(--edge);
-  color: var(--text-primary);
-}
-
-.chips a[aria-current='page'] {
-  border-color: var(--edge);
-  background: var(--text-primary);
-  color: var(--bg-canvas);
-}
-
-.clear {
-  border-style: dashed;
-  color: var(--accent-secondary);
-}
-
-.clear:hover {
-  color: var(--text-primary);
-}
+.chips a:hover { background: var(--bg-hover); color: var(--text-primary); }
+.chips a[aria-current='page'] { background: var(--text-primary); color: var(--bg-surface); border-color: var(--text-primary); }
+.clear { border-color: transparent; color: var(--accent-primary); background: transparent; padding-inline: 2px; }
+.clear:hover, .cardBody h3 a:hover, .otherBody h3 a:hover, .questLink:hover { text-decoration: underline; text-underline-offset: 4px; color: var(--accent-primary); }
 
 .coverNote {
   position: absolute;
@@ -141,9 +65,9 @@
   padding: 3px 8px;
   border-radius: 999px;
   background: rgba(8, 9, 10, 0.72);
-  color: #f2efe6;
+  color: #fff;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -169,9 +93,9 @@
   padding: 3px 8px;
   border-radius: 999px;
   background: rgba(8, 9, 10, 0.72);
-  color: #f2efe6;
+  color: #fff;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -195,366 +119,68 @@
   white-space: nowrap;
 }
 
-/* Sections and grid ------------------------------------------------------- */
-.gridSection {
-  padding: 30px 0 54px;
-}
-
-.otherSection {
-  padding: 28px 0 54px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.sectionHead {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  align-items: end;
-}
-
-.sectionHead > div {
-  display: grid;
-  gap: 4px;
-}
-
-.sectionHead h2 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: clamp(22px, 2.4vw, 30px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-
-.sectionHead p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.sectionHead > span {
-  flex: none;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 18px;
-}
-
-.emptyResults {
-  margin-top: 18px;
-}
-
-.card {
+.gridSection { margin-top: 38px; }
+.otherSection { margin-top: 64px; padding-top: 32px; border-top: 1px solid var(--border-subtle); }
+.sectionHead { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
+.sectionHead h2 { font-size: clamp(21px,1.65vw,26px); font-weight: 640; letter-spacing: -.025em; }
+.sectionHead > span { color: var(--text-secondary); font-size: 14px; font-variant-numeric: tabular-nums; }
+.grid, .otherGrid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 24px 16px; }
+.emptyResults { padding-block: 20px; }
+.card, .otherCard {
   display: flex;
   flex-direction: column;
-  min-width: 0;
   overflow: hidden;
-  border: 1.5px solid var(--edge);
-  border-radius: 14px;
+  min-width: 0;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
-  box-shadow: 0 4px 0 var(--edge);
-  transition:
-    transform 160ms ease,
-    box-shadow 160ms ease;
+  box-shadow: var(--ticket-shadow);
+  transition: border-color .18s ease, box-shadow .18s ease;
 }
-
-.card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 7px 0 var(--edge);
-}
-
-.cardCover {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  aspect-ratio: 16 / 9;
-  border-bottom: 1px solid var(--border-strong);
-  container-type: inline-size;
-}
-
-.cardBody {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 14px 16px 16px;
-}
-
-.cardMeta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 10.5px;
-}
-
-.cardBody h3 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 800;
-  font-stretch: 112%;
-  letter-spacing: -0.012em;
-  line-height: 1.2;
-}
-
-.cardBody h3 a {
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-.cardBody h3 a:hover {
-  color: var(--accent-secondary);
-}
-
-.cardTagline {
-  display: -webkit-box;
-  overflow: hidden;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 12.5px;
-  line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-/* Progress line on a card: the small plan meter and the waves count.
-   Below identity; adds no link and no panel. */
-.cardProgress {
-  display: grid;
-  gap: 4px;
-  margin-top: 4px;
-  min-width: 0;
-}
-
-.cardWaves {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* The newest quest event, pinned to the card's foot so a row of cards lines up. */
-.cardActivity {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  margin: auto 0 0;
-  padding-top: 10px;
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.cardActivity strong {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.cardActivity span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Other project spaces ----------------------------------------------------- */
-.otherGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 18px;
-}
-
-.otherCard {
-  display: grid;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--bg-surface);
-}
-
-.otherCover {
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 21 / 9;
-  border-bottom: 1px solid var(--border-strong);
-  container-type: inline-size;
-}
-
-.otherBody {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  min-width: 0;
-  padding: 12px 14px 14px;
-}
-
-.otherTags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.otherBody h3,
-.otherBody p {
-  margin: 0;
-}
-
-.otherBody h3 {
-  font-size: 15px;
-  font-weight: 750;
-}
-
-.otherBody h3 a {
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-.otherBody h3 a:hover {
-  color: var(--accent-secondary);
-}
-
-.otherBody p {
-  color: var(--text-secondary);
-  font-size: 11.5px;
-}
-
-/* Responsive ---------------------------------------------------------------- */
+.card:hover, .card:focus-within, .otherCard:focus-within { border-color: var(--border-strong); box-shadow: var(--shadow-float); }
+.cardCover, .otherCover { position: relative; display: block; overflow: hidden; aspect-ratio: 16 / 9; border-bottom: 1px solid var(--border-subtle); container-type: inline-size; }
+.cardCover:focus-visible { outline-offset: -4px; }
+.cardBody, .otherBody { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 20px 22px 10px; }
+.cardMeta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); margin-bottom: 10px; }
+.cardMeta span + span { font: 500 11.5px/1.45 var(--font-mono); }
+.cardBody h3, .otherBody h3 { font-size: clamp(21px,1.65vw,26px); line-height: 1.16; font-weight: 655; letter-spacing: -.03em; }
+.cardBody h3 a, .otherBody h3 a { text-decoration: none; color: var(--text-primary); }
+.cardTagline, .otherBody p { margin: 9px 0 20px; font-size: 14.5px; line-height: 1.55; color: var(--text-secondary); }
+.cardTagline { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cardProgress { display: grid; gap: 4px; margin-top: auto; padding-top: 4px; }
+.cardWaves { color: var(--text-secondary); font-size: 12.5px; }
+.cardActivity { margin: 16px 0 0; padding: 14px 0 0; border-top: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 13px; }
+.cardActivity strong { font-weight: 590; color: var(--text-primary); }
+.cardActivity span { display: block; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.questLink { width: fit-content; display: inline-flex; min-height: 44px; margin-top: 6px; gap: 8px; align-items: center; font-size: 14px; color: var(--accent-primary); font-weight: 600; }
+.cardBody:not(:has(.cardProgress)) .cardActivity { margin-top: auto; }
+.otherGrid { column-gap: 12px; }
+.otherTags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.otherBody { padding-bottom: 20px; }
+.initials { position: absolute; inset: 0; display: grid; place-content: center; color: var(--accent-primary); background: var(--accent-soft); font: 600 clamp(28px,16cqw,80px)/1 var(--font-display); letter-spacing: -.04em; }
+.card:nth-child(3n + 2) .initials { color: var(--success); background: color-mix(in srgb,var(--success) 9%,var(--bg-surface)); }
+.card:nth-child(3n + 3) .initials { color: var(--stamp-ink); background: color-mix(in srgb,var(--stamp) 8%,var(--bg-surface)); }
 @media (max-width: 1024px) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .otherGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .grid, .otherGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
-
-@media (max-width: 680px) {
-  .page {
-    padding: 14px 20px 64px;
-  }
-
-  /*
-   * Explicit areas: copy and the optional Start button share row 1, search takes
-   * row 2. In R3 the search form (DOM-second, spanning both columns) advanced the
-   * auto-placement cursor, so Start fell onto a third row and the masthead grew
-   * to 175px. Areas make the placement independent of DOM order.
-   */
-  .masthead {
-    display: grid;
-    grid-template-areas:
-      'copy start'
-      'search search';
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px 10px;
-    align-items: start;
-    padding: 2px 0 10px;
-  }
-
-  .mastheadCopy {
-    grid-area: copy;
-    gap: 2px;
-  }
-
-  .masthead h1 {
-    font-size: 21px;
-  }
-
-  .start {
-    grid-area: start;
-    align-self: start;
-    min-height: 34px;
-    padding: 0 10px;
-    font-size: 12.5px;
-  }
-
-  .search {
-    grid-area: search;
-    max-width: none;
-  }
-
-  .browse {
-    padding: 6px 0;
-  }
-
-  /* One scrolling row keeps the first projects inside the first screen. */
-  /* overflow-x also clips vertically, so leave room for the 2px focus ring + offset. */
-  .filterBar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding: 6px;
-    scroll-padding-inline: 6px;
-    scrollbar-width: thin;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .chips {
-    flex: none;
-    flex-wrap: nowrap;
-  }
-
-  .clear {
-    flex: none;
-  }
-
-  .coverCaption {
-    padding: 6px 10px;
-    padding-right: 120px;
-    font-size: 11px;
-  }
-
-  .grid,
-  .otherGrid {
-    grid-template-columns: 1fr;
-  }
-
-  .sectionHead {
-    align-items: start;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    transition: none;
-  }
-}
-
-/* Keep primary discovery controls easy to reach on small screens. */
 @media (max-width: 767px) {
-  .start,
-  .chips a,
-  .clear,
-  .search > button,
-  .searchField > :global(.td-input) {
-    min-height: 44px;
-  }
-  .chips a,
-  .clear {
-    min-width: 44px;
-    justify-content: center;
-  }
+  .page { padding-inline: 20px; }
+  .masthead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 18px 10px; }
+  .mastheadCopy { grid-area: 1 / 1 / 2 / -1; }
+  .mastheadCopy:has(~ .start) { padding-top: 4px; }
+  .mastheadCopy p { margin-top: 16px; }
+  .start { grid-area: 1 / 2; align-self: start; padding-inline: 10px; min-height: 44px; }
+  .search { grid-column: 1 / -1; max-width: none; }
+  .chips a, .clear { min-height: 44px; }
+  .browse { margin-top: 20px; }
+  .gridSection { margin-top: 32px; }
+  .cardBody { padding: 18px 18px 10px; }
+  .coverCaption { padding-right: 124px; }
 }
-
-/* A project with no picture: its initials on the cover's paper. */
-.initials {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  background: var(--bg-rail);
-  color: var(--text-secondary);
-  font-family: var(--font-display);
-  font-size: clamp(28px, 18cqw, 96px);
-  font-stretch: 125%;
-  font-weight: 800;
+@media (max-width: 680px) {
+  .grid, .otherGrid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 359px) {
+  .start { grid-area: auto; grid-column: 1 / -1; }
+  .search > button { padding-inline: 12px; }
 }

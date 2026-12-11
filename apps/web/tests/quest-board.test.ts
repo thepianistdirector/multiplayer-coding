@@ -69,6 +69,17 @@ describe('quest board markup', () => {
     expect(html).toContain('Ready to claim');
   });
 
+  it('lets people inspect the saved criteria and proof before leaving their filtered results', () => {
+    const html = render({}, { ...none, size: 'S', q: 'timeline' });
+    expect(html).toContain('href="/quests?q=timeline&amp;open=1&amp;size=S"');
+    const preview = html.match(/<details[^>]*data-preview[^>]*>([\s\S]*?)<\/details>/)?.[1];
+    expect(preview).toContain('One');
+    expect(preview).toContain('Two');
+    expect(preview).toContain('pnpm test');
+    expect(preview).toContain('docs/**');
+    expect(preview).toContain('href="/projects/motion-foundry/quests/t1"');
+  });
+
   it('distinguishes two unclaimed tickets with the same saved READY status', () => {
     const waiting = { ...entries[0]!, task: { ...entries[0]!.task, available: false } };
     const html = render({ quests: [waiting, entries[1]!, entries[2]!] });
