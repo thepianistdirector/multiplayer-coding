@@ -2,23 +2,9 @@
 
 Decisions and actions only the owner (Lucas) can take. Each entry says what is blocked, why, and the exact action. Agents add entries here and remove them once resolved; history stays in git.
 
-Last updated: 2026-12-10. Item 17 is first because it blocks deploying everything merged after slice A4. Item 18 is new.
+Last updated: 2026-12-10.
 
 ## Open
-
-### 17. Database access, to ship the rework and then drop the old tables
-
-- **Blocked:** there is no connection string for the production database. Two things wait for it:
-  - Everything merged after slice A4 (one-step publishing, claims that end, co-maintainers, the review queue, the Gauntlet rules, short quest branches, the smaller MCP, the new design and the new page addresses) needs migrations 0077–0083 applied first. They drop no table or column. Until then no deploy can go out from `main`, and tanduna.com keeps the old pages, including a home page that takes about 4 s to start loading.
-  - Slice A5 drops the tables of the deleted features, after a full dump that is checked to restore.
-- **Why the owner:** it is your Neon account's owner credential.
-- **Action:** in the Neon console, open the production project, Connect, choose the owner role with pooling off, and copy the connection string. Then run in a Mac terminal: `pbpaste > ~/.config/tanduna/database_url && chmod 600 ~/.config/tanduna/database_url`
-
-### 0. The repository's default branch is not `main`
-
-- **Note:** GitHub reports `codex/tanduna-remote-20260905` as the default branch of `thepianistdirector/multiplayer-coding`. The Tanduna project on tanduna.com (`/projects/tanduna`, created 2026-12-09 with its roadmap and 52 published quests) pins every quest to `main`, which is where work lands, so nothing is blocked today. Tools that follow the default branch (new pull requests opened from GitHub's web page, some integrations) start from the old branch.
-- **Why the owner:** the default branch is a GitHub repository setting.
-- **Action:** in GitHub, Settings → General → Default branch, switch to `main` (or say to leave it).
 
 ### 1. Merge or close the Gauntlet proof pull request
 
