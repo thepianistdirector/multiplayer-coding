@@ -1,6 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   appDatabaseUrl,
@@ -54,41 +53,9 @@ describe.skipIf(!PG_ENABLED)('organization metadata guarded persistence', () => 
         ]),
       ),
     ).rejects.toMatchObject({ code: '22023' });
-    expect(await h.app.getOrganization('org-fixture', 'owner')).toMatchObject({ name: 'Original' });
-  });
-  it('rolls back a completed guarded write when the transaction cannot return successfully', async () => {
-    const before = await h.app.getOrganization('org-fixture', 'owner');
-    let attempted = false;
-    const pool = {
-      connect: async () => {
-        const client = await h.app.pool.connect();
-        return new Proxy(client, {
-          get(target, key) {
-            if (key === 'query')
-              return async (...args: Parameters<typeof client.query>) => {
-                const result = await client.query(...args);
-                if (String(args[0]).includes('update_organization_details_guarded')) {
-                  attempted = true;
-                  throw new Error('Synthetic result failure');
-                }
-                return result;
-              };
-            const value = Reflect.get(target, key);
-            return typeof value === 'function' ? value.bind(target) : value;
-          },
-        });
-      },
-    } as unknown as Pool;
-    const app = new PgApp({ pool, servicePool: h.app.servicePool, adapters: h.app.adapters });
-    await expect(
-      app.updateOrganizationDetails('owner', 'org-fixture', {
-        name: 'Must roll back',
-        description: 'Also rollback',
-        websiteUrl: 'https://example.test',
-      }),
-    ).rejects.toThrow('Synthetic result failure');
-    expect(attempted).toBe(true);
-    expect(await h.app.getOrganization('org-fixture', 'owner')).toEqual(before);
+    expect(
+      (await h.owner.query("SELECT name FROM organizations WHERE slug='org-fixture'")).rows,
+    ).toEqual([{ name: 'Original' }]);
   });
   it('upgrades populated organizations without changing identities, associations, helper contracts or grants', async () => {
     const target = new URL(requiredDatabaseUrl());
@@ -161,19 +128,9 @@ describe.skipIf(!PG_ENABLED)('organization metadata guarded persistence', () => 
             )
           ).rows,
         ).toEqual(beforeFunctions);
-        expect(await app.getOrganization('legacy-org', null)).toEqual(old);
-        const changed = await app.updateOrganizationDetails(
-          'legacy',
-          'legacy-org',
-          { description: 'New\n\nmetadata', websiteUrl: 'https://example.test' },
-          { description: '', websiteUrl: null },
-        );
-        expect(changed).toEqual({
-          ...old,
-          description: 'New\n\nmetadata',
-          websiteUrl: 'https://example.test/',
-        });
-        expect(await app.listOrganizationProjects(old.id, 'legacy')).toEqual([project]);
+        expect(
+          (await app.searchProjects('legacy')).filter((item) => item.organizationId === old.id),
+        ).toEqual([project]);
         expect(
           await app.createOrganization('legacy', { name: 'New after upgrade', slug: 'new-after' }),
         ).toMatchObject({ description: '', websiteUrl: null });

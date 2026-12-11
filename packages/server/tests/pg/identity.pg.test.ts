@@ -250,14 +250,6 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     await expect(harness.app.getPublicProject('project-aster', null)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
-    await expect(harness.app.getOrganization('aster-labs', null)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-    await expect(harness.app.getOrganization('aster-labs', 'usr_out')).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-    const visibleOrg = await harness.app.getOrganization('aster-labs', 'usr_founder');
-    expect(visibleOrg.slug).toBe('aster-labs');
   });
 
   it('grants the capabilities each role carries and adds platform and jam flags', async () => {

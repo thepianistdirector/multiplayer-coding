@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultAdapters } from '../src/app.js';
 import type { GitHubConnectionAdapter } from '../src/source-control.js';
-import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import { createTestApp, ownerTestPool, testQuery, type TestApp } from './helpers/test-app.js';
 
 const account = {
   id: 7,
@@ -115,59 +115,12 @@ const projectFields = {
   visibility: 'PUBLIC' as const,
   kind: 'OPEN_SOURCE' as const,
 };
+/** The organization's projects this person can find. */
+const orgProjects = async (app: TestApp, orgId: string, viewer: string) =>
+  (await app.searchProjects(viewer)).filter((project) => project.organizationId === orgId);
+const orgMembers = (orgId: string) =>
+  testQuery('SELECT user_id, role FROM org_members WHERE organization_id = $1 ORDER BY user_id', [orgId]);
 afterEach(() => vi.restoreAllMocks());
-
-describe('organization member public-profile projection', () => {
-  it('returns only exact public usernames and preserves authored names and roles for existing members', async () => {
-    const { app, org } = await fixture();
-    for (const viewer of ['owner', 'member', 'admin']) {
-      const view = await app.listOrganizationMembers(org.slug, viewer);
-      expect([...view.members].sort((a, b) => a.userId.localeCompare(b.userId))).toEqual([
-        {
-          userId: 'admin',
-          role: 'ORG_ADMIN',
-          displayName: 'Authored label admin',
-          username: 'verified_admin',
-        },
-        {
-          userId: 'member',
-          role: 'ORG_MEMBER',
-          displayName: 'Authored label member',
-          username: 'verified_member',
-        },
-        {
-          userId: 'owner',
-          role: 'ORG_OWNER',
-          displayName: 'Authored label owner',
-          username: 'verified_owner',
-        },
-      ]);
-      for (const row of view.members) {
-        const profile = await app.getPublicProfile(row.username!);
-        expect(profile.username).toBe(row.username);
-        expect(profile.displayName).toBe(row.displayName);
-        expect(Object.keys(row).sort()).toEqual(['displayName', 'role', 'userId', 'username']);
-      }
-    }
-  });
-  it('preserves hidden organization nonenumeration and each backend existing public member visibility', async () => {
-    const { app, org } = await fixture();
-    for (const viewer of ['other', null])
-      for (const slug of [org.slug, 'missing-organization'])
-        await expect(app.listOrganizationMembers(slug, viewer)).rejects.toMatchObject({
-          code: 'NOT_FOUND',
-        });
-    await app.createSeedProject('owner', { ...projectFields, organizationId: org.id });
-    for (const viewer of ['other', null]) {
-      const view = await app.listOrganizationMembers(org.slug, viewer);
-      expect(view.org.id).toBe(org.id);
-      // File fixture historically lists the public organization's members; PostgreSQL retains is_org_member RLS.
-      expect(view.members).toHaveLength(0);
-      for (const row of view.members)
-        expect((await app.getPublicProfile(row.username!)).username).toBe(row.username);
-    }
-  });
-});
 
 describe('fixed organization repository-first creation', () => {
   it.each(['owner', 'member', 'admin'])(
@@ -175,7 +128,7 @@ describe('fixed organization repository-first creation', () => {
     async (actor) => {
       const { app, fake, org } = await fixture();
       const choice = await candidate(app, actor);
-      const before = (await app.listOrganizationMembers(org.slug, 'owner')).members;
+      const before = await orgMembers(org.id);
       const input = {
         project: { ...projectFields, organizationId: org.id },
         repositoryCandidateId: choice.id,
@@ -184,14 +137,14 @@ describe('fixed organization repository-first creation', () => {
       expect(created.project.organizationId).toBe(org.id);
       expect(created.project.ownerUserId).toBe(actor);
       expect(created.repository.projectId).toBe(created.project.id);
-      expect(await app.listOrganizationProjects(org.id, actor)).toEqual([created.project]);
+      expect(await orgProjects(app, org.id, actor)).toEqual([created.project]);
       vi.spyOn(Date, 'now').mockReturnValue(choice.expiresAt + 1);
       expect(await app.createProjectWithRepository(actor, input)).toEqual(created);
       expect(fake.facts).toHaveBeenCalledTimes(1);
       expect(
         (await app.searchProjects(actor)).filter((p) => p.slug === projectFields.slug),
       ).toEqual([created.project]);
-      expect((await app.listOrganizationMembers(org.slug, 'owner')).members).toEqual(before);
+      expect(await orgMembers(org.id)).toEqual(before);
       for (const organizationId of [null, 'missing-org'])
         await expect(
           app.createProjectWithRepository(actor, {
@@ -199,7 +152,7 @@ describe('fixed organization repository-first creation', () => {
             project: { ...input.project, organizationId },
           }),
         ).rejects.toMatchObject({ code: 'CONFLICT' });
-      expect(await app.listOrganizationProjects(org.id, actor)).toEqual([created.project]);
+      expect(await orgProjects(app, org.id, actor)).toEqual([created.project]);
     },
   );
   it('keeps private organization work private and never falls back to a personal project', async () => {
@@ -217,15 +170,12 @@ describe('fixed organization repository-first creation', () => {
     });
     expect(created.project.organizationId).toBe(org.id);
     expect(created.repository.visibility).toBe('PRIVATE');
-    expect(await app.listOrganizationProjects(org.id, 'member')).toEqual([created.project]);
+    expect(await orgProjects(app, org.id, 'member')).toEqual([created.project]);
     for (const viewer of ['other', null]) {
       expect((await app.searchProjects(viewer)).some((p) => p.id === created.project.id)).toBe(
         false,
       );
       await expect(app.getProjectBySlug(created.project.slug, viewer)).rejects.toMatchObject({
-        code: 'NOT_FOUND',
-      });
-      await expect(app.getOrganization(org.slug, viewer)).rejects.toMatchObject({
         code: 'NOT_FOUND',
       });
     }
@@ -243,7 +193,7 @@ describe('fixed organization repository-first creation', () => {
     expect(
       (await app.searchProjects('other')).filter((p) => p.slug === projectFields.slug),
     ).toEqual([]);
-    expect(await app.listOrganizationProjects(org.id, 'owner')).toEqual([]);
+    expect(await orgProjects(app, org.id, 'owner')).toEqual([]);
     await membership(app, org.id, 'other', 'ORG_MEMBER');
     const created = await app.createProjectWithRepository('other', {
       project: { ...projectFields, organizationId: org.id },
@@ -262,13 +212,13 @@ describe('fixed organization repository-first creation', () => {
     await expect(app.createProjectWithRepository('member', input)).rejects.toThrow(
       'Synthetic provider unavailable',
     );
-    expect(await app.listOrganizationProjects(org.id, 'member')).toEqual([]);
+    expect(await orgProjects(app, org.id, 'member')).toEqual([]);
     expect(
       (await app.searchProjects('member')).filter((p) => p.slug === projectFields.slug),
     ).toEqual([]);
     const created = await app.createProjectWithRepository('member', input);
     expect(created.project.organizationId).toBe(org.id);
-    expect(await app.listOrganizationProjects(org.id, 'member')).toEqual([created.project]);
+    expect(await orgProjects(app, org.id, 'member')).toEqual([created.project]);
   });
   it('excludes a GitHub organization repository the person does not administer, even for a Tanduna organization member', async () => {
     const { app, fake, org } = await fixture();
@@ -316,7 +266,7 @@ describe('fixed organization repository-first creation', () => {
       }),
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
     expect(fake.facts).not.toHaveBeenCalled();
-    expect(await app.listOrganizationProjects(org.id, 'member')).toEqual([]);
+    expect(await orgProjects(app, org.id, 'member')).toEqual([]);
   });
   it('rejects repository owner changes after a personally owned candidate was selected', async () => {
     const { app, fake, org } = await fixture();
@@ -331,7 +281,7 @@ describe('fixed organization repository-first creation', () => {
         repositoryCandidateId: choice.id,
       }),
     ).rejects.toMatchObject({ code: 'CONFLICT' });
-    expect(await app.listOrganizationProjects(org.id, 'member')).toEqual([]);
+    expect(await orgProjects(app, org.id, 'member')).toEqual([]);
   });
   it('uses current affiliation after provider I/O, leaving media and the candidate retryable on denial', async () => {
     const { app, fake, org } = await fixture();

@@ -432,15 +432,6 @@ export async function findOrganizationById(
   return row ? mapOrganization(row) : null;
 }
 
-export async function findOrganizationBySlug(
-  tx: PoolClient,
-  slug: string,
-): Promise<Organization | null> {
-  const result = await tx.query('SELECT * FROM lookup_organization_by_slug($1)', [slug]);
-  const row = result.rows[0] as Record<string, unknown> | undefined;
-  return row ? mapOrganization(row) : null;
-}
-
 export async function viewerPg(tx: PoolClient, userId: string | null): Promise<ViewerContext> {
   const user = userId ? await findUser(tx, userId) : null;
   return { userId, isPlatformAdmin: user?.isPlatformAdmin === true };
@@ -640,25 +631,6 @@ async function hasLiveJam(tx: PoolClient, projectId: string, at: number): Promis
     [projectId, at],
   );
   return (result.rowCount ?? 0) > 0;
-}
-
-export async function canViewOrganizationPg(
-  tx: PoolClient,
-  orgId: string,
-  userId: string | null,
-): Promise<boolean> {
-  const viewer = await viewerPg(tx, userId);
-  if (viewer.isPlatformAdmin) return true;
-  if (userId) {
-    const orgRole = await findOrgMemberRole(tx, orgId, userId);
-    if (orgRole) return true;
-  }
-  const projects = await tx.query('SELECT * FROM projects WHERE organization_id = $1', [orgId]);
-  for (const raw of projects.rows as Record<string, unknown>[]) {
-    const project = mapProject(raw);
-    if (canViewProject(await projectAccessFor(tx, project), viewer)) return true;
-  }
-  return false;
 }
 
 export async function countOwnedActiveProjects(tx: PoolClient, userId: string): Promise<number> {

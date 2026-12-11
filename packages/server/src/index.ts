@@ -1,5 +1,3 @@
-export { ORGANIZATION_DETAILS_LIMITS, parseOrganizationDetailsPatch } from './organization-details.js';
-export type { OrganizationDetailsPatch } from './organization-details.js';
 export { PROFILE_DETAILS_LIMITS, parseProfileDetailsPatch } from './profile-details.js';
 export { isDefaultBio } from './default-bio.js';
 export type { ProfileDetailsPatch } from './profile-details.js';
@@ -61,8 +59,6 @@ export type {
   InboxQuery,
   InboxStateFilter,
   MemberSummary,
-  OrganizationMembersView,
-  OrgMemberSummary,
   PledgeSummary,
   ProjectHomeView,
   ProjectOverviewView,
