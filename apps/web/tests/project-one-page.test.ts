@@ -36,6 +36,7 @@ const render = (extra: Pick<Parameters<typeof CampaignProject>[0], 'roadmap' | '
   renderToStaticMarkup(
     createElement(CampaignProject, {
       project,
+      availableTaskIds: [],
       tasks: [task('waved', 'Waved quest'), task('loose', 'Loose quest')],
       members: [],
       storySections: null,
@@ -57,6 +58,21 @@ it('reads top to bottom: the story, where the project is going, its waves, then 
   expect(at).toEqual([...at].sort((a, b) => a - b));
   // A quest listed in its wave is not listed a second time.
   expect(html.match(/href="\/projects\/fixture\/quests\/waved"/g)).toHaveLength(1);
+});
+
+it('keeps the same waiting label in the roadmap and outside a wave, with direct routes to long sections', () => {
+  const html = render({
+    roadmap: saved,
+    plans: [{ header, quests: [{ taskId: 'waved', waveId: 'w1', title: 'Waved quest', goal: 'Goal.', status: 'READY' }] }],
+  });
+  expect(html.match(/>Waiting<\/span>/g)).toHaveLength(2);
+  expect(html).not.toContain('>Ready</span>');
+  expect(html).toContain('href="#roadmap-waves"');
+  expect(html).toContain('href="#roadmap-quarters"');
+  expect(html).toContain('href="#project-details"');
+  const bare = render({ roadmap: null, plans: [] });
+  expect(bare).not.toContain('href="#roadmap-waves"');
+  expect(bare).not.toContain('href="#roadmap-quarters"');
 });
 
 it('says nothing about a roadmap or waves the project does not have', () => {

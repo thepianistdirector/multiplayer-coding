@@ -11,7 +11,7 @@ import { type PgContext, type PoolClient, withActor } from './client.js';
  * A quest a contributor can claim now: published, unheld, every prerequisite done or cancelled.
  * Reads `tasks t` and `task_publication_entries e`.
  */
-const CLAIMABLE = `(t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.claim = 'null'::jsonb)
+export const CLAIMABLE = `(t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.claim = 'null'::jsonb)
   AND e.state IN ('PUBLISHED', 'LEGACY_UNREVIEWED')
   AND NOT EXISTS (
     SELECT 1 FROM task_publications tp

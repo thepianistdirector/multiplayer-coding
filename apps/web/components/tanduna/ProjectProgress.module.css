@@ -21,8 +21,8 @@
 .title {
   margin: 0;
   color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 18px;
+  font-weight: 630;
 }
 
 .link {
@@ -61,8 +61,8 @@
 
 .figure dt {
   color: var(--text-muted);
-  font-size: 11px;
-  white-space: nowrap;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 .figure dd {
@@ -90,7 +90,7 @@
 
 .figure span {
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -117,7 +117,7 @@
   gap: 2px 10px;
   margin: 0;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -177,7 +177,7 @@
   padding: 0;
   list-style: none;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .legend li {
@@ -210,8 +210,18 @@
 .caption {
   margin: 0;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
+}
+
+/* On an illustrated project the figures and their bars share the full width below the cover. */
+@container (min-width: 700px) {
+  .progress[data-compact='false']:has(.bars) {
+    grid-template-columns: minmax(320px, 0.9fr) minmax(0, 1.1fr);
+    column-gap: 42px;
+    align-items: center;
+  }
+  .head, .caption { grid-column: 1 / -1; }
 }
 
 /* Compact: for a page title row. Smaller figures, tighter gaps, everything still present. */

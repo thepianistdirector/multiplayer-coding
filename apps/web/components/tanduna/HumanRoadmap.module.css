@@ -1,10 +1,8 @@
-/*
- * The roadmap in the Ticket & Stamp language: horizons are tickets, quarters run down one
- * rail with the current one marked, and each wave is a ticket with its quests as rows.
- */
+/* The long-range plan, a quarterly timeline and the quests in each wave. */
 .root {
   display: grid;
-  gap: clamp(40px, 5vw, 64px);
+  gap: clamp(30px, 4vw, 48px);
+  overflow-wrap: anywhere;
   min-width: 0;
 }
 
@@ -16,14 +14,11 @@
 
 .sectionTitle {
   margin: 0;
-  /* The wave list is linked to by id; keep its title clear of the sticky header. */
-  scroll-margin-top: 80px;
   font-family: var(--font-display);
   font-size: clamp(22px, 2.4vw, 28px);
-  font-stretch: 112%;
-  font-weight: 800;
+  font-weight: 660;
   line-height: 1.1;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.033em;
 }
 
 .vision {
@@ -66,7 +61,7 @@
   gap: 12px;
   min-width: 0;
   padding: 20px;
-  border: 1.5px solid var(--edge);
+  border: 1px solid var(--border-subtle);
   border-radius: 14px;
   background: var(--bg-surface);
   box-shadow: var(--ticket-shadow);
@@ -100,7 +95,27 @@
   gap: 8px;
   min-width: 0;
   padding: 4px 0 28px 22px;
+  position: relative;
   border-left: 2px solid var(--border-strong);
+  margin-left: 5px;
+}
+
+.quarter::before {
+  position: absolute;
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bg-canvas);
+  border: 2px solid var(--border-strong);
+  top: 6px;
+  left: -6px;
+}
+
+.quarter[data-status='now']::before {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 5px var(--accent-soft);
 }
 
 .quarter:last-child {
@@ -112,7 +127,7 @@
 }
 
 .quarter[data-status='done'] {
-  border-left-color: var(--edge);
+  border-left-color: var(--success);
 }
 
 .quarterLabel {
@@ -131,8 +146,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-size: 19px;
-  font-stretch: 112%;
-  font-weight: 800;
+  font-weight: 660;
   line-height: 1.2;
 }
 
@@ -144,7 +158,7 @@
   color: var(--text-body);
 }
 
-/* Waves: a ticket per wave, its quests as rows under a dashed rule. */
+/* Open the first unfinished wave and let the reader compare any others. */
 .waves {
   display: grid;
   gap: 16px;
@@ -155,20 +169,46 @@
 
 .wave {
   min-width: 0;
-  border: 1.5px solid var(--edge);
+  border: 1px solid var(--border-subtle);
   border-radius: 14px;
   background: var(--bg-surface);
   box-shadow: var(--ticket-shadow);
 }
 
+.wave summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.wave summary::-webkit-details-marker { display: none; }
+
+.wave summary::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  flex: none;
+  margin: 0 3px 5px;
+  border: solid var(--text-secondary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.wave summary:hover { color: var(--accent-primary); }
+
+.wave details[open] > summary { border-radius: 14px 14px 0 0; border-bottom: 1px solid var(--border-subtle); }
+.wave details[open] > summary::after { transform: rotate(225deg); margin-block: 5px 0; }
+
 .waveName {
   margin: 0;
-  padding: 16px 18px 14px;
-  border-bottom: 1.5px dashed var(--border-strong);
   font-family: var(--font-display);
   font-size: 17px;
-  font-stretch: 112%;
-  font-weight: 800;
+  font-weight: 660;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -190,11 +230,19 @@
 
 .quest {
   min-width: 0;
-  padding: 10px 0;
-  font-size: 14.5px;
+  padding: 14px 0;
+  font-size: 15px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+
+.quest > a {
+  font-weight: 580;
+  text-decoration-color: transparent;
+}
+
+.quest > a:hover { text-decoration-color: currentColor; }
+.quest > :global(.td-tag) { margin: 2px 6px 2px 0; }
 
 .quest + .quest {
   border-top: 1px solid var(--border-subtle);
@@ -210,8 +258,8 @@
     padding: 16px;
   }
 
-  .waveName {
-    padding: 14px 14px 12px;
+  .wave summary {
+    padding: 16px 14px;
   }
 
   .quests {

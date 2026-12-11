@@ -39,6 +39,7 @@ it('says each thing once, in words a visitor knows', () => {
     createElement(CampaignProject, {
       project,
       tasks: [task],
+      availableTaskIds: [task.id],
       members,
       storySections: null,
       membershipLabel: null,

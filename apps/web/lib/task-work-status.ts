@@ -7,6 +7,11 @@ export interface TaskWorkPublication {
   reviewEvidenceKind: 'provider' | 'maintainer_agent' | 'fixture' | null;
 }
 
+/** The same saved status can be ready or waiting on another quest. */
+export function listedQuestStatus(status: string, available: boolean): string {
+  return !available && (status === 'READY' || status === 'BACKLOG') ? 'WAITING' : status;
+}
+
 /** Publication state takes precedence over an open task's saved work status. */
 export function taskWorkStatus(status: string, publication?: TaskWorkPublication | null): string {
   if (status === 'DONE' || status === 'CANCELLED') return status;

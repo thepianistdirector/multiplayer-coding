@@ -210,16 +210,18 @@ export function ProjectProgress({
               <dt>Current scope</dt>
               <dd>
                 {currentPercent !== null ? <b>{formatPercent(currentPercent)}</b> : <b className={styles.none}>—</b>}
-                <span>{progress.total > 0 ? `${progress.done} of ${progress.total} quests` : 'no quests in current scope'}</span>
+                <span>{progress.total > 0 ? `${progress.done} of ${plural(progress.total, 'quest')}` : 'no quests in current scope'}</span>
               </dd>
             </div>
-            <div className={styles.figure} data-kind="waves">
-              <dt>Waves</dt>
-              <dd>
-                <b>{waves.total > 0 ? `${waves.done}/${waves.total}` : '—'}</b>
-                <span>{waves.total > 0 ? 'complete' : 'no waves'}</span>
-              </dd>
-            </div>
+            {waves.total > 0 ? (
+              <div className={styles.figure} data-kind="waves">
+                <dt>Waves</dt>
+                <dd>
+                  <b>{waves.done}/{waves.total}</b>
+                  <span>complete</span>
+                </dd>
+              </div>
+            ) : null}
           </dl>
 
           <div className={styles.bars}>

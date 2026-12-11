@@ -49,6 +49,26 @@ describe('human roadmap', () => {
     expect(html).toContain('Loose quest');
   });
 
+  it('lets a reader open each wave, starting at the first unfinished one', () => {
+    const html = view({
+      roadmap: null,
+      projectSlug: 'demo',
+      plans: [{
+        header: header([
+          { id: 'w1', name: 'Done work', total: 1, done: 1 },
+          { id: 'w2', name: 'Current work', total: 1 },
+          { id: 'w3', name: 'Later work', total: 1 },
+        ]),
+        quests: ['w1', 'w2', 'w3'].map((waveId) => ({ taskId: waveId, waveId, title: waveId, goal: 'Review' })),
+      }],
+    });
+    const disclosures = [...html.matchAll(/<details([^>]*)><summary[^>]*>([\s\S]*?)<\/summary>/g)];
+    expect(disclosures).toHaveLength(3);
+    expect(disclosures.map(([, attributes]) => attributes!.includes('open'))).toEqual([false, true, false]);
+    expect(disclosures[1]![2]).toContain('Current work');
+    expect(html).toContain('href="/projects/demo/quests/w3"');
+  });
+
   it('shows an edited quest by its current title and a moved quest with a link to its new plan', () => {
     const html = view({
       roadmap: null,

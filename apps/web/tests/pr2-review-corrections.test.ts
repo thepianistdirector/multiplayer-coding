@@ -86,10 +86,10 @@ describe('PR #2 review corrections', () => {
   afterAll(() => vi.unstubAllGlobals());
 
   it('offers Take a quest to members only for published or legacy open work, never for unpublished drafts', () => {
-    const render = (tasks: TaskSummary[]) =>
+    const render = (tasks: TaskSummary[], availableTaskIds: string[] = []) =>
       renderToStaticMarkup(
         createElement(PublicProjectPresentation, {
-          campaign: { ...campaignBase, project: project('fixture', 'UNLISTED'), tasks },
+          campaign: { ...campaignBase, project: project('fixture', 'UNLISTED'), tasks, availableTaskIds },
           viewer: { displayName: 'Member', username: 'member' },
           isMember: true,
           join: async () => {},
@@ -100,10 +100,14 @@ describe('PR #2 review corrections', () => {
     expect(unpublished).not.toContain('Take a quest');
     // The quest list stays one tab away, drafts included for those who may see them.
     expect(unpublished).toContain('href="/projects/fixture/quests"');
-    const published = render([task('t-1', 'BACKLOG', 'DRAFT'), task('t-3', 'READY', 'PUBLISHED')]);
+    const published = render([task('t-1', 'BACKLOG', 'DRAFT'), task('t-3', 'READY', 'PUBLISHED')], ['t-3']);
     expect(published).toContain('Take a quest');
+    expect(published).toContain('href="/projects/fixture/quests?available=1"');
+    const heldUp = render([task('t-9', 'READY', 'PUBLISHED')]);
+    expect(heldUp).not.toContain('Take a quest');
+    expect(heldUp).toContain('Browse quests');
     expect(published).toContain('href="/projects/fixture/quests"');
-    const legacy = render([task('t-4', 'BACKLOG', 'LEGACY_UNREVIEWED')]);
+    const legacy = render([task('t-4', 'BACKLOG', 'LEGACY_UNREVIEWED')], ['t-4']);
     expect(legacy).toContain('Take a quest');
     const closed = render([task('t-5', 'DONE', 'PUBLISHED'), task('t-6', 'CANCELLED', null)]);
     expect(closed).not.toContain('Take a quest');
@@ -130,7 +134,7 @@ describe('PR #2 review corrections', () => {
     for (const [viewer, isMember] of [[null, false], [{ displayName: 'Visitor', username: 'visitor' }, false], [{ displayName: 'Member', username: 'member' }, true]] as const) {
       const html = renderToStaticMarkup(
         createElement(PublicProjectPresentation, {
-          campaign: { ...campaignBase, project: project('fixture', 'UNLISTED'), tasks: [task('t-1', 'READY', 'PUBLISHED')] },
+          campaign: { ...campaignBase, project: project('fixture', 'UNLISTED'), tasks: [task('t-1', 'READY', 'PUBLISHED')], availableTaskIds: ['t-1'] },
           viewer,
           isMember,
           join: async () => {},
@@ -140,6 +144,11 @@ describe('PR #2 review corrections', () => {
       expect(html).not.toContain('href="/projects/fixture/roadmap"');
       expect(html).not.toContain('Read the plan');
       expect(html.includes('Join for free')).toBe(!isMember);
+      if (!isMember) {
+        const hero = html.split('<main')[1]!.split('</header>')[0]!;
+        expect(hero).toMatch(/href="\/projects\/fixture\/quests\?available=1"[^>]*>Browse quests</);
+        expect(hero.indexOf('Browse quests')).toBeLessThan(hero.indexOf('Join for free'));
+      }
       expect(html).not.toContain('aria-label="Breadcrumb"');
       // The distinct task-list links inside the campaign body stay where they were.
       expect(html).toContain('href="/projects/fixture/quests"');

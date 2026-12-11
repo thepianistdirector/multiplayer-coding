@@ -205,6 +205,8 @@ export interface ScopedProposalView {
 export interface ProjectOverviewView {
   project: Project;
   tasks: TaskSummary[];
+  /** The same viewer-scoped subset the project list shows with its available filter. */
+  availableTaskIds: string[];
 }
 
 export interface ProjectCampaignContentView {
@@ -287,4 +289,3 @@ export function toProposalSummary(proposal: {
     voteSnapshot: proposal.voteSnapshot,
   };
 }
-

@@ -19,6 +19,7 @@ describe('published project progress presentation', () => {
     const html = renderToStaticMarkup(createElement(ProjectProgress, { summary: expanded }));
     expect(html).toContain('<dt>Original plan</dt>');
     expect(html).toContain('<b>120%</b>');
+    expect(html).toContain('>Waves</dt>');
     expect(html).toContain('<dt>Current scope</dt>');
     expect(html).toContain('<b>60%</b>');
     expect(html).toContain('12 of 10 planned');
@@ -29,6 +30,14 @@ describe('published project progress presentation', () => {
     expect(html).toContain('2 not started');
     expect(html).toContain('aria-valuemax="12" aria-valuenow="12"');
     expect(html).toContain('line marks 100% of the original plan');
+  });
+
+  it('omits a wave counter when there are no waves', () => {
+    const html = renderToStaticMarkup(createElement(ProjectProgress, {
+      summary: { progress: { ...empty, total: 1 }, waves: { total: 0, done: 0 }, originalTaskCount: null },
+    }));
+    expect(html).not.toContain('<dt>Waves</dt>');
+    expect(html).toContain('0 of 1 quest<');
   });
 
   it('names the current scope once when it is the only measure, and labels both bars when an original plan exists', () => {

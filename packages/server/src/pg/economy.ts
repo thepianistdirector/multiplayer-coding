@@ -7,6 +7,7 @@ import type { ProjectCampaignContentView, ProjectOverviewView } from '../query-t
 import { resolveProjectCampaignContent } from '../project-campaign.js';
 import { toTaskSummary } from '../query-types.js';
 import { mapTask } from './governance.js';
+import { CLAIMABLE } from './task-list-page.js';
 import { publicationSummaries } from './task-publications.js';
 import { findOrgMemberRole, insertGrantsFromPlan, loadPublicProfiles, loadUser, loadVisibleProjectBySlug, requireCapPg } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
@@ -96,12 +97,20 @@ export async function listPublicProjectOverview(
 ): Promise<ProjectOverviewView> {
   return withActor(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
-    const tasks = await tx.query('SELECT * FROM tasks WHERE project_id = $1', [project.id]);
-    const mappedTasks = (tasks.rows as Record<string, unknown>[]).map(mapTask);
+    // Reuse the board's condition in the same viewer-scoped read, including closed prerequisites.
+    const tasks = await tx.query(
+      `SELECT t.*, ${CLAIMABLE} AS quest_available
+       FROM tasks t LEFT JOIN task_publication_entries e ON e.task_id = t.id
+       WHERE t.project_id = $1`,
+      [project.id],
+    );
+    const rows = tasks.rows as Record<string, unknown>[];
+    const mappedTasks = rows.map(mapTask);
     const names = await loadPublicProfiles(tx, mappedTasks.flatMap((task) => task.claim ? [task.claim.userId] : []));
     const publications = await publicationSummaries(tx, project.id);
     return {
       project,
+      availableTaskIds: rows.filter((row) => row.quest_available === true).map((row) => String(row.id)),
       tasks: mappedTasks.map((task) => ({
         ...toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined),
         ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),

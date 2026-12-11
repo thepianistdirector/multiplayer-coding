@@ -1,4 +1,4 @@
-import { taskWorkStatus } from '../../lib/task-work-status';
+import { listedQuestStatus, taskWorkStatus } from '../../lib/task-work-status';
 import { TaskPublicationStatus } from './TaskPublicationStatus';
 import Link from 'next/link';
 import { Avatar } from './Avatar';
@@ -35,7 +35,7 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Pro
     <ul className="td-list">
       {tasks.map((task) => {
         const saved = taskWorkStatus(task.status, task.publication);
-        const workStatus = !task.available && (saved === 'READY' || saved === 'BACKLOG') ? 'WAITING' : saved;
+        const workStatus = listedQuestStatus(saved, task.available);
         return (
           <li key={task.id} className="td-row">
             <StatusDot kind="task" status={workStatus} />
