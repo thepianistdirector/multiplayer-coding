@@ -60,6 +60,18 @@ describe('onboarding username claim', () => {
     });
   });
 
+  it('refuses a signed-out session, and a user id in place of a session', async () => {
+    const app = await createTestApp();
+    const session = await app.completeClerkSignIn({ identity: clerkIdentity('signedout') });
+    await expect(app.claimUsername(session.user.id, 'byuserid')).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    await app.signOut(session.token);
+    await expect(app.claimUsername(session.token, 'aftersignout')).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+  });
+
   it('pre-claims local users', async () => {
     const app = await createTestApp();
     const user = await app.createLocalUser({

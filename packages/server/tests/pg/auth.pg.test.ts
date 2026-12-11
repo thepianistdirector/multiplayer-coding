@@ -962,6 +962,15 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
     expect(rows.rows).toHaveLength(0);
   });
 
+  it('reserves the service identity lookup for app_service', async () => {
+    const lookupGrant = await harness.owner.query<{ app_user: boolean; app_service: boolean }>(
+      `SELECT
+         has_function_privilege('app_user', 'lookup_oauth_identity_service(text,text)', 'EXECUTE') AS app_user,
+         has_function_privilege('app_service', 'lookup_oauth_identity_service(text,text)', 'EXECUTE') AS app_service`,
+    );
+    expect(lookupGrant.rows[0]).toEqual({ app_user: false, app_service: true });
+  });
+
   it('denies app_user the minting and mailbox surfaces outright', async () => {
     await seedAuthUsers();
     const at = Date.now();
