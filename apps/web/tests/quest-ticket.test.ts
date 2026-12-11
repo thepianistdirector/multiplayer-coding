@@ -44,10 +44,14 @@ describe('the quest page reads as a ticket', () => {
 
   it('draws a box to tick next to each criterion only while there is work left', () => {
     expect(render()).toContain('data-boxes="true"');
+    expect(render()).toMatch(/<label[^>]*><input[^>]*type="checkbox"[^>]*\/><span>Unit tests pass\.<\/span><\/label>/);
+    expect(render()).toContain('Checks stay on this page');
+    expect(render({ claimKind: 'waiting' })).not.toContain('type="checkbox"');
     for (const status of ['DONE', 'CANCELLED']) {
       const html = render({ task: { ...open, status } as SavedTask });
       expect(html).toContain('Unit tests pass.');
       expect(html).toContain('data-boxes="false"');
+      expect(html).not.toContain('type="checkbox"');
     }
   });
 

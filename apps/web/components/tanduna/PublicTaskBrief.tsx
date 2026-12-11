@@ -97,6 +97,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
     ? !task.claim && !hold && (task.status === 'READY' || task.status === 'BACKLOG')
     : claimKind === 'claim' || claimKind === 'join' || claimKind === 'sign-in';
   const canStart = holding || canClaim;
+  const showChecklist = canStart && !finished && !unpublished;
   // The details repeat the saved work status only when the stamp says something else.
   const workStatus = humanize(taskWorkStatus(task.status, publication));
   // One rule covering the repository makes the others moot; excluded paths still bind.
@@ -176,54 +177,62 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
       ) : null}
 
       <div className={styles.reading}>
-        <section aria-labelledby="criteria-title">
-          <h2 id="criteria-title">Done when</h2>
-          {criteria.length > 0 ? (
-            <ul className={styles.criteria} role="list" data-boxes={!finished}>
-              {criteria.map((criterion, index) => (
-                <li key={`${index}:${criterion}`}>
-                  <p>{criterion}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty title="No acceptance criteria saved." />
-          )}
-        </section>
-
-        <section aria-labelledby="instructions-title">
-          <h2 id="instructions-title">What to do</h2>
-          {body ? (
-            <div className={styles.prose}>
-              <PlainMarkdown source={body} />
-            </div>
-          ) : (
-            <p className={styles.emptyLine}>No work instructions saved.</p>
-          )}
-        </section>
-
-        {finished || unpublished ? null : (
-          <section aria-labelledby="ship-title">
-            <h2 id="ship-title">How to ship it</h2>
-            {canStart ? (
+        <div className={styles.instructions}>
+          <section aria-labelledby="criteria-title">
+            <h2 id="criteria-title">Done when</h2>
+            {criteria.length > 0 ? (
               <>
-                <ol className={styles.route}>
-                  <li><b>{holding ? 'You claimed it.' : 'Claim it.'}</b> It is yours for 48 hours, or as long as your pull request is open.</li>
-                  <li><b>Copy the brief into your coding agent</b>, or <a href={briefHref}>download it</a>.</li>
-                  <li><b>Open a pull request</b>{repositoryLink ? <> on {repositoryLink}</> : null} from the branch <code className={styles.term}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.</li>
-                </ol>
-                <p className={styles.setup}>First time? Connect your agent to Tanduna once and it can read and claim quests itself.</p>
-                <AgentSetupButton className="td-btn" />
+                {showChecklist ? <p className={styles.localNote}>Checks stay on this page. They don’t change the quest’s status.</p> : null}
+                <ul key={`${task.id}:${task.revision}`} className={styles.criteria} role="list" data-boxes={showChecklist}>
+                  {criteria.map((criterion, index) => (
+                    <li key={`${index}:${criterion}`}>
+                      {showChecklist ? (
+                        <label><input type="checkbox" autoComplete="off" /><span>{criterion}</span></label>
+                      ) : <p>{criterion}</p>}
+                    </li>
+                  ))}
+                </ul>
               </>
             ) : (
-              <p className={styles.setup}>You can <a href={briefHref}>read the brief</a> without claiming this quest.</p>
+              <Empty title="No acceptance criteria saved." />
             )}
           </section>
-        )}
 
-        {gauntlet ?? null}
+          <section aria-labelledby="instructions-title">
+            <h2 id="instructions-title">What to do</h2>
+            {body ? (
+              <div className={styles.prose}>
+                <PlainMarkdown source={body} />
+              </div>
+            ) : (
+              <p className={styles.emptyLine}>No work instructions saved.</p>
+            )}
+          </section>
+        </div>
+        <div className={styles.guidance}>
+          {finished || unpublished ? null : (
+            <section className={styles.ship} aria-labelledby="ship-title">
+              <h2 id="ship-title">How to ship it</h2>
+              {canStart ? (
+                <>
+                  <ol className={styles.route}>
+                    <li><b>{holding ? 'You claimed it.' : 'Claim it.'}</b> It is yours for 48 hours, or as long as your pull request is open.</li>
+                    <li><b>Copy the brief into your coding agent</b>, or <a href={briefHref}>download it</a>.</li>
+                    <li><b>Open a pull request</b>{repositoryLink ? <> on {repositoryLink}</> : null} from the branch <code className={styles.term}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.</li>
+                  </ol>
+                  <p className={styles.setup}>First time? Connect your agent to Tanduna once and it can read and claim quests itself.</p>
+                  <AgentSetupButton className="td-btn" />
+                </>
+              ) : (
+                <p className={styles.setup}>You can <a href={briefHref}>read the brief</a> without claiming this quest.</p>
+              )}
+            </section>
+          )}
 
-        {controls ?? null}
+          {gauntlet ?? null}
+        </div>
+
+        {controls ? <div className={styles.management}>{controls}</div> : null}
 
         <details className={styles.more} data-quest-details="">
           <summary>Quest details</summary>

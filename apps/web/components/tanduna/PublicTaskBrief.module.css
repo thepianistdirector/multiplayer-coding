@@ -1,27 +1,22 @@
-/*
- * Public task brief: one saved task, read by a potential supporter before they
- * download the Markdown brief for their own agent. Same page width as the
- * public campaign page. The composition is a compact detail
- * (identity, objective, one action; then instructions and criteria beside a
- * facts column), not a hero.
- */
+/* Put the action before the objective on phones. The desktop rail carries the same next steps. */
 .page {
-  width: min(1280px, 100%);
+  width: min(1264px, 100%);
   min-width: 0;
   margin: 0 auto;
-  padding: 26px 42px 88px;
+  padding: 26px 32px 88px;
+  overflow-wrap: anywhere;
 }
 
 /* The ticket: the work on its face, the stamp and the one action on its stub. */
 .ticket {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) minmax(309px, 32%);
   grid-template-rows: auto 1fr;
   grid-template-areas:
     'head stub'
     'face stub';
   margin-top: 14px;
-  border: 1.5px solid var(--edge);
+  border: 1px solid var(--border-strong);
   border-radius: 16px;
   background: var(--bg-surface);
   box-shadow: var(--ticket-shadow);
@@ -49,19 +44,20 @@
 }
 
 .from a {
-  color: var(--text-secondary);
+  color: var(--accent-primary);
+  font-weight: 600;
   text-underline-offset: 0.2em;
 }
 
 .title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(28px, 3.6vw, 44px);
-  font-stretch: 112%;
-  font-weight: 850;
-  letter-spacing: -0.02em;
-  line-height: 1.06;
-  text-wrap: balance;
+  font-size: clamp(28px, 3vw, 42px);
+  font-weight: 665;
+  letter-spacing: -.038em;
+  word-spacing: .05em;
+  line-height: 1.11;
+  text-wrap: pretty;
 }
 
 .objective {
@@ -95,8 +91,10 @@
 .terms {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 36px;
+  gap: 16px 32px;
   margin: 24px 0 0;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 20px;
 }
 
 .terms > div {
@@ -138,8 +136,10 @@
   align-items: stretch;
   gap: 12px;
   min-width: 0;
-  padding: 26px 26px 24px;
-  border-left: 2px dashed var(--border-strong);
+  padding: 26px 30px;
+  background: var(--bg-elevated);
+  border-radius: 0 16px 16px 0;
+  border-left: 1px dashed var(--border-strong);
 }
 
 .stub::before,
@@ -149,7 +149,7 @@
   left: -12px;
   width: 22px;
   height: 22px;
-  border: 1.5px solid var(--edge);
+  border: 1px solid var(--border-strong);
   border-radius: 50%;
   background: var(--bg-canvas);
 }
@@ -170,18 +170,17 @@
 
 .stamp {
   display: inline-block;
-  padding: 8px 12px 7px;
-  border: 3px solid currentColor;
+  padding: 7px 10px;
+  border: 2px solid currentColor;
   border-radius: 6px;
   color: var(--text-primary);
   font-family: var(--font-display);
-  font-size: 22px;
-  font-stretch: 120%;
-  font-weight: 850;
+  font-size: 17px;
+  font-weight: 735;
   letter-spacing: 0.04em;
   line-height: 1;
   text-transform: uppercase;
-  transform: rotate(-4deg);
+  transform: rotate(-2deg);
 }
 
 .stamp[data-stamp='open'] {
@@ -215,9 +214,21 @@
   text-underline-offset: 0.2em;
 }
 
-.status {
-  margin-top: 16px;
+.status { margin-top: 16px; }
+.page > .status {
+  border-radius: 12px;
+  padding: 18px clamp(17px,2vw,26px);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
 }
+.status section h3 { font-weight: 630; font-size: 16px; }
+.status section li { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; }
+.status section li > p { color: var(--text-secondary); font-size: 14px; }
+.status section a { color: var(--accent-primary); }
+.stub :global(.td-more) { font-size: 14px; line-height: 1.55; }
+.stub :global(.td-btn) { min-height: 45px; }
+.stubLine { font-size: 15px; }
+
 
 .hint {
   max-width: 64ch;
@@ -227,19 +238,23 @@
   line-height: 1.5;
 }
 
-/* One reading column ------------------------------------------------------- */
 .reading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 38px;
-  max-width: 640px;
-  margin-top: 28px;
+  grid-template-columns: minmax(0,1fr) minmax(309px,32%);
+  align-items: start;
+  gap: 24px clamp(36px,5vw,74px);
+  margin-top: 36px;
 }
-
-.reading > section > h2 {
-  margin: 0 0 12px;
-  font-size: 20px;
-}
+.reading h2 { font-size: 22px; line-height: 1.2; font-weight: 650; letter-spacing: -.027em; }
+.instructions, .guidance { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); }
+.instructions { gap: 36px; padding-inline-start: 12px; }
+.instructions h2, .ship h2 { margin: 0 0 14px; }
+.instructions .prose :global(.td-prose) { font-size: 16px; line-height: 1.68; }
+.guidance { gap: 20px; }
+.ship { padding: clamp(18px,2vw,25px); border: 1px solid var(--border-subtle); background: var(--bg-surface); border-radius: var(--radius-panel); }
+.management, .more { grid-column: 1 / -1; min-width: 0; }
+.management { border-top: 1px solid var(--border-subtle); padding-block: 24px 0; }
+.localNote { margin: -4px 0 16px; font-size: 14px; color: var(--text-secondary); line-height: 1.55; }
 
 .route {
   display: grid;
@@ -253,9 +268,10 @@
 .route li {
   position: relative;
   min-height: 26px;
-  padding-left: 40px;
-  font-size: 15px;
-  line-height: 1.7;
+  padding-left: 34px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-body);
   counter-increment: step;
 }
 
@@ -266,9 +282,10 @@
   left: 0;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 1.5px solid var(--edge);
+  width: 23px;
+  height: 23px;
+  color: var(--accent-primary);
+  background: var(--accent-soft);
   border-radius: 50%;
   font-family: var(--font-display);
   font-size: 13px;
@@ -284,6 +301,7 @@
 
 /* Links inside running text are underlined: colour alone does not mark them. */
 .route a,
+.setup a,
 .facts a,
 .hint a {
   color: var(--accent-primary);
@@ -292,9 +310,12 @@
 }
 
 .more {
-  border-top: 1.5px solid var(--edge);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  border-radius: 12px;
+  padding: 4px 20px;
 }
-
+.more[open] { padding-bottom: 16px; }
 .more > summary {
   min-height: 48px;
   align-content: center;
@@ -348,43 +369,25 @@
   list-style: none;
 }
 
-/* An empty box for each thing that has to be true; the Gauntlet and the reviewer tick them, not this page. */
-.criteria li {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
-  padding: 12px 0;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.criteria li::before {
-  content: '';
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
-  border: 1.5px solid var(--text-muted);
-  border-radius: 4px;
-}
-
-/* Finished work keeps the list without boxes: nothing records which ones were ticked. */
-.criteria[data-boxes='false'] li::before {
-  width: 6px;
-  height: 6px;
-  margin: 9px 6px 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--text-muted);
-}
-
-.criteria p {
+.criteria li { border-top: 1px solid var(--border-subtle); }
+.criteria label, .criteria p {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  min-height: 48px;
   margin: 0;
-  color: var(--text-primary);
-  font-size: 15px;
-  line-height: 1.55;
+  padding: 13px 0;
+  color: var(--text-body);
+  font-size: 15.5px;
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.criteria label { cursor: pointer; }
+.criteria label:hover { color: var(--text-primary); }
+.criteria input { width: 18px; height: 18px; flex: none; margin-top: 3px; cursor: pointer; }
+.criteria input:checked + span { text-decoration: line-through; color: var(--text-secondary); }
+.criteria p::before { content: ''; width: 6px; height: 6px; flex: none; margin: 9px 6px 0; border-radius: 50%; background: var(--text-muted); }
 
 .emptyLine {
   margin: 0;
@@ -479,9 +482,11 @@
 
 /* Small screens --------------------------------------------------------------- */
 @media (max-width: 900px) {
-  .page {
-    padding-inline: 24px;
-  }
+  .page { padding-inline: 24px; }
+  .reading { grid-template-columns: minmax(0,1fr); gap: 26px; margin-top: 26px; }
+  .instructions { gap: 26px; padding-inline-start: 0; }
+  .guidance { gap: 14px; }
+  .prose, .criteria { max-width: none; }
 }
 
 @media (max-width: 760px) {
@@ -510,8 +515,9 @@
 
   /* The tear line turns horizontal, so the notches move to the sides. */
   .stub {
-    padding: 20px;
-    border-top: 2px dashed var(--border-strong);
+    padding: 18px 20px;
+    border-radius: 0;
+    border-top: 1px dashed var(--border-strong);
     border-left: 0;
   }
 
@@ -536,7 +542,7 @@
   }
 
   .title {
-    font-size: clamp(26px, 8vw, 32px);
+    font-size: clamp(25px, 7.2vw, 32px);
   }
 
   .objective :global(.td-prose) {
