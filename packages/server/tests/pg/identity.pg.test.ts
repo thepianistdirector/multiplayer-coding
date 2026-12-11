@@ -192,7 +192,6 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     for (const table of [
       'projects',
       'project_members',
-      'channels',
       'credit_accounts',
       'audit_log',
     ]) {
