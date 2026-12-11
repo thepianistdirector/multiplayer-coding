@@ -76,6 +76,18 @@ describe('publishing a quest in one step', () => {
     expect(card?.progress.progress).toEqual(finished);
   });
 
+  it('tells the maintainer what to do with a quest left in an old plan that never finished review', async () => {
+    const task = await draft();
+    const poll = await app.createProposal('usr_bob', projectId, 'Plan poll', 'Choose.');
+    await app.submitTaskPublication('usr_bob', projectId, { proposalId: poll.id, optionKey: 'yes', taskIds: [task.id] });
+
+    // Nothing in the app can withdraw a plan any more, so the message must not ask for it.
+    await expect(app.publishQuest('usr_bob', task.id)).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+      message: 'This quest is in an old plan that never finished review, so it cannot be published. Create a new quest with the same text.',
+    });
+  });
+
   it('publishes once however often it is asked', async () => {
     const task = await draft();
     await app.publishQuest('usr_bob', task.id);
