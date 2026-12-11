@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DEMO_PASSWORD } from '@multiplayer/server';
-import { AuthShell, readAuthMode } from '../../../components/tanduna/AuthShell';
+import { AuthShell, accountContext, readAuthMode } from '../../../components/tanduna/AuthShell';
 import { AuthSignInForm, type DemoAccount } from '../../../components/tanduna/AuthSignInForm';
 import { afterAuthDestination, authReturnPath } from '../../../lib/auth-return';
 import { currentActor } from '../../../lib/actor';
@@ -63,7 +63,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
 
   if (mode === 'clerk') {
     return (
-      <AuthShell title="Sign in to Tanduna" lede="Welcome back.">
+      <AuthShell {...accountContext(next)}>
         {params.notice === 'signed-out' ? <p role="status" className="td-notice mb-5">You’re signed out.</p> : null}
         <ClerkAuthPanel
           publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? ''}

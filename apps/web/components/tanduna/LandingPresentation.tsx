@@ -43,7 +43,6 @@ export function LandingPresentation({ viewer, quest, facts, projects }: {
         <section className={styles.route} aria-labelledby="route-title">
           <div className={`td-wrap ${styles.split}`}>
             <div className={styles.splitCopy}>
-              <p className={styles.eyebrow}>The workflow</p>
               <h2 id="route-title" className={styles.h2}>From roadmap to merged work</h2>
               <p className={styles.sectionLede}>A quest spells out exactly what the project needs. The claim tells everyone who’s working on it.</p>
               <Link href="/how-it-works" className={styles.textLink}>How Tanduna works <Icon name="arrow-right" /></Link>
@@ -68,16 +67,15 @@ export function LandingPresentation({ viewer, quest, facts, projects }: {
         <section className={styles.door} aria-labelledby="door-title">
           <div className={`td-wrap ${styles.split}`}>
             <div className={styles.splitCopy}>
-              <p className={styles.eyebrow}>The Gauntlet</p>
               <h2 id="door-title" className={styles.h2}>AI slop is killing open source. We built the bouncer.</h2>
-              <p className={styles.sectionLede}>Every quest pull request goes through five checks on GitHub. Contributors see what needs fixing. Maintainers decide what to merge.</p>
+              <p className={styles.sectionLede}>On connected repositories the Gauntlet checks pull requests against five rules. You see what needs fixing. The maintainer reviews your contribution.</p>
               <ul className={styles.gates} aria-label="The five checks">
                 {['Quest link', 'Claim', 'Fence', 'Size', 'CI'].map((gate) => <li key={gate}><Icon name="check" />{gate}</li>)}
               </ul>
               <p className={styles.note}>An over-budget change earns a warning. Explain the extra lines for the reviewer.</p>
             </div>
             <div className={styles.receipt}>
-              <p className={styles.eyebrow}>Example verdicts</p>
+              <p className={styles.exampleLabel}>Example verdicts</p>
               <ExamplePull number="215" title="Rework the timeline" reason="Outside the allowed files. Keep the change inside src/export/." />
               <ExamplePull number="219" title="Add a second export format" reason="The export tests failed. Fix them and push again." />
               <ExamplePull number="221" title="Export the timeline to WebM" reason="The claim matches, the files are in scope and CI passed." passed />
@@ -88,7 +86,7 @@ export function LandingPresentation({ viewer, quest, facts, projects }: {
           <div className={`td-wrap ${styles.split}`}>
             <div className={styles.splitCopy}>
               <h2 id="how-title" className={styles.h2}>Bring your own agent.</h2>
-              <p className={styles.sectionLede}>Your agent runs on your machine. Connect Codex or Claude Code once, or download a Markdown brief. Your AI credentials stay with you.</p>
+              <p className={styles.sectionLede}>Connect Codex or Claude Code to find open quests, or download a Markdown brief. Your agent runs on your machine. Tanduna never sees your AI credentials.</p>
               <div className={styles.agentActions}>
                 <AgentSetupButton />
                 <Link href="/docs/connect-through-mcp" className={styles.textLink}>Read the setup guide <Icon name="arrow-right" /></Link>
@@ -96,7 +94,8 @@ export function LandingPresentation({ viewer, quest, facts, projects }: {
             </div>
             <figure className={styles.terminal}>
               <figcaption>Codex <span>Setup commands are real; the quest is an example.</span></figcaption>
-              <pre><code>{`$ codex mcp add tanduna --url https://tanduna.com/api/mcp
+              <pre><code>{`$ codex mcp get tanduna
+$ codex mcp add tanduna --url https://tanduna.com/api/mcp
 $ codex mcp login tanduna
 
 $ codex "Find a video export quest and read the brief."`}</code></pre>
@@ -271,7 +270,7 @@ function AudienceSwitch() {
               </Link>
             </div>
             <div className={styles.ticket}>
-              <p className={styles.eyebrow}>{audience.id === 'contributors' ? 'Example quest' : 'Example review'}</p>
+              <p className={styles.exampleLabel}>{audience.id === 'contributors' ? 'Example quest' : 'Example review'}</p>
               <h4>Export the timeline to WebM</h4>
               {audience.id === 'contributors' ? (
                 <>

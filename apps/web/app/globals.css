@@ -1693,10 +1693,10 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
   }
   .td-notfound-ticket {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 190px;
+    grid-template-columns: minmax(0, 1fr) 170px;
     width: 100%;
-    max-width: 700px;
-    border: 1.5px solid var(--edge);
+    max-width: 760px;
+    border: 1px solid var(--border-strong);
     border-radius: 18px;
     background: var(--bg-surface);
     box-shadow: var(--ticket-shadow);
@@ -1715,11 +1715,10 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
   .td-notfound-body h1 {
     margin: 0;
     font-family: var(--font-display);
-    font-size: clamp(30px, 4.4vw, 44px);
-    font-stretch: 100%;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: -0.025em;
+    font-size: clamp(29px, 4.2vw, 40px);
+    font-weight: 660;
+    line-height: 1.1;
+    letter-spacing: -.038em;
     color: var(--text-primary);
   }
   .td-notfound-kicker {
@@ -1738,7 +1737,9 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
     place-content: center;
     justify-items: center;
     gap: 6px;
-    border-left: 2px dashed var(--border-strong);
+    background: var(--bg-elevated);
+    border-radius: 0 18px 18px 0;
+    border-left: 1px dashed var(--border-strong);
   }
   .td-notfound-stub span {
     padding: 2px 8px;

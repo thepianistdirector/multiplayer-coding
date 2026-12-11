@@ -21,6 +21,15 @@ const APPEARANCE = {
     colorWarning: 'var(--warning)',
     colorRing: 'var(--focus-ring)',
     fontFamily: 'var(--font-sans)',
+    fontSize: '15px',
+    borderRadius: '10px',
+  },
+  elements: {
+    rootBox: { width: '100%' },
+    cardBox: { maxWidth: '100%', width: '100%', boxShadow: 'var(--ticket-shadow)', border: '1px solid var(--border-subtle)' },
+    formFieldInput: { minHeight: '44px', fontSize: '16px' },
+    formButtonPrimary: { minHeight: '44px' },
+    socialButtonsBlockButton: { minHeight: '44px' },
   },
 };
 
