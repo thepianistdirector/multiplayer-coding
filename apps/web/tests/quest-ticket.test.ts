@@ -42,6 +42,15 @@ describe('the quest page reads as a ticket', () => {
     expect(html.indexOf('Claim slot')).toBeLessThan(html.indexOf('Change only'));
   });
 
+  it('draws a box to tick next to each criterion only while there is work left', () => {
+    expect(render()).toContain('data-boxes="true"');
+    for (const status of ['DONE', 'CANCELLED']) {
+      const html = render({ task: { ...open, status } as SavedTask });
+      expect(html).toContain('Unit tests pass.');
+      expect(html).toContain('data-boxes="false"');
+    }
+  });
+
   it('states the three terms of the work in plain words', () => {
     const html = render();
     for (const term of ['Change only', 'src/flora/**', 'Must pass', 'pnpm test', 'Size', 'M, up to 600 lines']) expect(html).toContain(term);

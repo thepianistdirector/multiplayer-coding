@@ -95,6 +95,8 @@ export function listProjectTaskPage(
     const from =
       'FROM tasks t LEFT JOIN task_publication_entries e ON e.task_id = t.id WHERE t.project_id = $1';
     const values = [project.id, filters.q, filters.status, filters.available, filters.view];
+    // Closed work reads newest first. Open work, and the whole list, keep the order it was written in.
+    const newestFirst = filters.view === 'closed';
     const counts = await tx.query(
       `SELECT
       count(*) AS all, count(*) FILTER (WHERE NOT (${closed})) AS open, count(*) FILTER (WHERE ${closed}) AS closed,
@@ -105,8 +107,8 @@ export function listProjectTaskPage(
       count(*) FILTER (WHERE ${match}) AS filtered_all,
       count(*) FILTER (WHERE ${match} AND NOT (${closed})) AS filtered_open,
       count(*) FILTER (WHERE ${match} AND ${closed}) AS filtered_closed,
-      count(*) FILTER (WHERE ${match} AND ${view} AND (t.created_at, t.id COLLATE "C") <= ($6::bigint, $7::text COLLATE "C")) AS before_anchor,
-      count(*) FILTER (WHERE ${match} AND ${view} AND (t.created_at, t.id COLLATE "C") >= ($6::bigint, $7::text COLLATE "C")) AS after_anchor
+      count(*) FILTER (WHERE ${match} AND ${view} AND (t.created_at, t.id COLLATE "C") ${newestFirst ? '>=' : '<='} ($6::bigint, $7::text COLLATE "C")) AS before_anchor,
+      count(*) FILTER (WHERE ${match} AND ${view} AND (t.created_at, t.id COLLATE "C") ${newestFirst ? '<=' : '>='} ($6::bigint, $7::text COLLATE "C")) AS after_anchor
       ${from}`,
       [...values, cursor?.createdAt ?? null, cursor?.id ?? null],
     );
@@ -127,11 +129,12 @@ export function listProjectTaskPage(
     };
     const total = filteredCounts[filters.view];
     const select = async () => {
-      const before = cursor?.direction === 'before';
+      // The page before a cursor is read away from it, then turned round.
+      const descending = (cursor?.direction === 'before') !== newestFirst;
       const result = await tx.query(
         `SELECT ${TASK_SUMMARY_COLUMNS}, t.created_at ${from} AND ${match} AND ${view}
-        ${cursor ? `AND (t.created_at, t.id COLLATE "C") ${before ? '<' : '>'} ($6::bigint, $7::text COLLATE "C")` : ''}
-        ORDER BY t.created_at ${before ? 'DESC' : 'ASC'}, t.id COLLATE "C" ${before ? 'DESC' : 'ASC'}
+        ${cursor ? `AND (t.created_at, t.id COLLATE "C") ${descending ? '<' : '>'} ($6::bigint, $7::text COLLATE "C")` : ''}
+        ORDER BY t.created_at ${descending ? 'DESC' : 'ASC'}, t.id COLLATE "C" ${descending ? 'DESC' : 'ASC'}
         LIMIT $${cursor ? 8 : 6}`,
         [...values, ...(cursor ? [cursor.createdAt, cursor.id] : []), filters.pageSize + 1],
       );

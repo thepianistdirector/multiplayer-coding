@@ -62,6 +62,8 @@ function scope(projectId: string, filters: TaskPageFilters): string {
     filters.status,
     filters.available,
     filters.pageSize,
+    // Closed pages run newest first, so a cursor saved while they ran the other way starts over.
+    ...(filters.view === 'closed' ? ['newest-first'] : []),
   ]);
 }
 export function encodeTaskCursor(

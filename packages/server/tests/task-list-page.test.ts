@@ -76,6 +76,30 @@ describe('bounded task pagination', () => {
     expect(pages.at(-1)!.page.nextCursor).toBeNull();
   });
 
+  it('lists the newest closed tasks first, with exact Previous pages', async () => {
+    const closed = fixture.rows.filter((task) => ['DONE', 'CANCELLED'].includes(task.status));
+    const pages = await traverse({ view: 'closed', pageSize: 60 });
+    expect(pages.flatMap((page) => page.tasks.map((task) => task.id))).toEqual(closed.map((task) => task.id).reverse());
+    for (let i = pages.length - 1; i > 0; i--) {
+      const previous = await load({ view: 'closed', pageSize: 60, cursor: pages[i]!.page.previousCursor! });
+      expect(previous.tasks).toEqual(pages[i - 1]!.tasks);
+      expect(previous.page.previousCursor).toEqual(pages[i - 1]!.page.previousCursor);
+      expect(previous.page.nextCursor).toEqual(pages[i - 1]!.page.nextCursor);
+    }
+    expect(pages[0]!.page.previousCursor).toBeNull();
+    expect(pages.at(-1)!.page.nextCursor).toBeNull();
+  });
+
+  it('starts over from a closed cursor saved while the list ran oldest first', async () => {
+    const first = await load({ view: 'closed', pageSize: 60 });
+    const saved = JSON.parse(Buffer.from(first.page.nextCursor!, 'base64url').toString('utf8'));
+    const scope = JSON.stringify([fixture.project.id, 'closed', '', '', false, 60]);
+    const cursor = Buffer.from(JSON.stringify({ ...saved, scope })).toString('base64url');
+    const reset = await load({ view: 'closed', pageSize: 60, cursor });
+    expect(reset.tasks).toEqual(first.tasks);
+    expect(reset.page.reset).toBe(true);
+  });
+
   it('preserves current visible TaskSummary fields and publication scope in rows and totals', async () => {
     for (const viewer of ['qa22_owner', null]) {
       const legacy = await fixture.app.listProjectTasks(fixture.project.slug, viewer);
@@ -126,6 +150,7 @@ describe('bounded task pagination', () => {
             ['DONE', 'CANCELLED'].includes(task.status) === (input.view === 'closed'),
         )
         .sort((a, b) => (a.id < b.id ? -1 : 1));
+      if (input.view === 'closed') expected.reverse();
       expect(pages.flatMap((page) => page.tasks)).toEqual(expected);
       for (const page of pages) {
         expect(page.filteredCounts).toEqual(counts);
