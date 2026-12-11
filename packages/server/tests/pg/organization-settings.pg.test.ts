@@ -57,6 +57,32 @@ describe.skipIf(!PG_ENABLED)('organization metadata guarded persistence', () => 
       (await h.owner.query("SELECT name FROM organizations WHERE slug='org-fixture'")).rows,
     ).toEqual([{ name: 'Original' }]);
   });
+  it('lets only the owner write through the guarded function, and refuses a stale write', async () => {
+    const write = (actor: string, name: string, expected?: string) =>
+      withActor(h.app.pool, actor, (tx) =>
+        tx.query('SELECT * FROM update_organization_details_guarded($1,$2::jsonb,$3::jsonb)', [
+          'org-fixture',
+          JSON.stringify({ name }),
+          expected === undefined ? null : JSON.stringify({ name: expected }),
+        ]),
+      );
+    const savedName = async () =>
+      (await h.owner.query("SELECT name FROM organizations WHERE slug='org-fixture'")).rows[0].name;
+    for (const role of ['ORG_MEMBER', 'ORG_ADMIN']) {
+      const id = role.toLowerCase();
+      await insertUser(h.owner, { id, username: id, email: `${id}@org.test` });
+      await h.owner.query(
+        "INSERT INTO org_members (organization_id, user_id, role) SELECT id, $1, $2 FROM organizations WHERE slug='org-fixture'",
+        [id, role],
+      );
+      await expect(write(id, 'Taken over')).rejects.toMatchObject({ code: '42501' });
+    }
+    expect(await savedName()).toBe('Original');
+    await write('owner', 'Renamed', 'Original');
+    expect(await savedName()).toBe('Renamed');
+    await expect(write('owner', 'Overwritten', 'Original')).rejects.toMatchObject({ code: '40001' });
+    expect(await savedName()).toBe('Renamed');
+  });
   it('upgrades populated organizations without changing identities, associations, helper contracts or grants', async () => {
     const target = new URL(requiredDatabaseUrl());
     // Use the configured local PostgreSQL service, including GitHub's localhost:5432.
