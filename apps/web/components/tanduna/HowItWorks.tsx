@@ -299,7 +299,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
               <h2 className={styles.h2}>Pick a project you want to exist.</h2>
               <div className={styles.actions}>
                 <Link href="/projects" className="td-btn td-btn-hero">
-                  Explore campaigns
+                  Browse projects
                 </Link>
                 <Link href="/docs" className="td-btn td-btn-ghost td-btn-lg">
                   Read the docs

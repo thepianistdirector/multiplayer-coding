@@ -530,7 +530,7 @@ const tools: RegisteredTool[] = [
         category: { ...objectSchema({
           expected: { type: 'string', description: 'project.category from the latest read, byte for byte.' },
           content: stringSchema('New category.', PROJECT_CATEGORY_MAX),
-        }, ['expected', 'content']), description: 'The free-text category Explore and the quest board filter by. Short lowercase words read best, such as games or developer tools.' },
+        }, ['expected', 'content']), description: 'The free-text category the project list and the quest board filter by. Short lowercase words read best, such as games or developer tools.' },
         roadmap: { ...objectSchema({
           expectedUpdatedAt: { anyOf: [{ type: 'integer', minimum: 1 }, { type: 'null' }], description: 'roadmap.updatedAt from the latest read, or null when none is saved.' },
           content: roadmapSchema,

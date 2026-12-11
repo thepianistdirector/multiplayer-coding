@@ -730,7 +730,7 @@ h3 {
     flex: 1 0 auto;
     flex-direction: column;
     width: 100%;
-    max-width: 1120px;
+    max-width: 1280px;
     margin-inline: auto;
     min-width: 0;
     background: var(--bg-surface);
@@ -1609,6 +1609,11 @@ h3 {
   }
   .td-notice a:hover {
     text-decoration: underline;
+  }
+  /* Inside a sentence, colour alone does not mark a link. */
+  .td-notice p a:not(.td-btn) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .td-empty {
     display: grid;

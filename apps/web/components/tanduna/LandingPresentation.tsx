@@ -111,12 +111,18 @@ export function LandingPresentation({
         {projects}
 
         <section id="how" className={styles.agent} aria-labelledby="how-title">
-          <div className="td-wrap">
-            <div className={styles.sectionHead}>
+          <div className={`td-wrap ${styles.split}`}>
+            <div className={styles.splitCopy}>
               <h2 id="how-title" className={styles.h2}>
                 Bring your own agent.
               </h2>
               <p className={styles.sectionLede}>It runs on your machine, with your login. The work comes back as a pull request.</p>
+              <p>
+                <Link href="/how-it-works" className={styles.textLink}>
+                  How it works, in detail
+                  <Icon name="arrow-right" size={12} />
+                </Link>
+              </p>
             </div>
             <div className={styles.agentCard}>
               <h3 className={styles.h3}>Run a quest locally</h3>
@@ -132,12 +138,6 @@ export function LandingPresentation({
                 </Link>
               </div>
             </div>
-            <p className={styles.bandFoot}>
-              <Link href="/how-it-works" className={styles.textLink}>
-                How it works, in detail
-                <Icon name="arrow-right" size={12} />
-              </Link>
-            </p>
           </div>
         </section>
 

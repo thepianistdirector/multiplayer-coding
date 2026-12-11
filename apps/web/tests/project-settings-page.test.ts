@@ -22,6 +22,9 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('Not found');
   },
+  redirect: (url: string) => {
+    throw new Error(`Redirect to ${url}`);
+  },
 }));
 
 const project = { id: 'project', slug: 'fixture', name: 'Settings fixture', visibility: 'PUBLIC', status: 'ACTIVE' };
@@ -91,9 +94,9 @@ describe('project settings', () => {
     expect(await html('cancelled')).toContain('Authorization cancelled.');
   });
 
-  it('is not there for a visitor', async () => {
+  it('sends a visitor to sign in, and brings them back to settings', async () => {
     fixture.actor.mockResolvedValue(null);
-    await expect(page()).rejects.toThrow('Not found');
+    await expect(page()).rejects.toThrow('Redirect to /auth/sign-in?next=%2Fprojects%2Ffixture%2Fsettings');
     expect(fixture.app.getProjectRepositoryConnection).not.toHaveBeenCalled();
   });
 
