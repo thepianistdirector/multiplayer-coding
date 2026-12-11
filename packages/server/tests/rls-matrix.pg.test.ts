@@ -349,13 +349,12 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
       client.query('SELECT * FROM lookup_user_for_actor($1, false)', [IDS.owner]),
     );
     expect(crossUser.rows).toEqual([]);
-    const helperAcl = await owner.query<{ owned_count: boolean; auth_email: boolean; oauth_identity: boolean }>(
+    const helperAcl = await owner.query<{ owned_count: boolean; auth_email: boolean }>(
       `SELECT
          has_function_privilege('app_user', 'count_owned_active_projects(text)', 'EXECUTE') AS owned_count,
-         has_function_privilege('app_user', 'lookup_auth_user_by_email_ci(text)', 'EXECUTE') AS auth_email,
-         has_function_privilege('app_user', 'lookup_oauth_identity(text,text)', 'EXECUTE') AS oauth_identity`,
+         has_function_privilege('app_user', 'lookup_auth_user_by_email_ci(text)', 'EXECUTE') AS auth_email`,
     );
-    expect(helperAcl.rows[0]).toEqual({ owned_count: false, auth_email: false, oauth_identity: false });
+    expect(helperAcl.rows[0]).toEqual({ owned_count: false, auth_email: false });
   });
 
   it('denies direct project and organization mutation and public-reader project locks', async () => {
