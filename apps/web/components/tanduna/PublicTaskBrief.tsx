@@ -172,7 +172,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
       <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
       {dependencies.length > 0 ? (
         <div className={styles.status}>
-          <TaskPrerequisites taskIds={dependencies} prerequisites={prerequisites ?? []} taskHrefBase={`/projects/${project.slug}/quests`} showIds={false} />
+          <TaskPrerequisites heading="h2" taskIds={dependencies} prerequisites={prerequisites ?? []} taskHrefBase={`/projects/${project.slug}/quests`} showIds={false} />
         </div>
       ) : null}
 

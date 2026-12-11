@@ -2,17 +2,18 @@ import Link from 'next/link';
 import type { TaskPrerequisite } from '../../lib/task-prerequisites';
 import { humanize } from './labels';
 
-export function TaskPrerequisites({ taskIds, prerequisites, taskHrefBase, showIds = true }: {
+export function TaskPrerequisites({ taskIds, prerequisites, taskHrefBase, showIds = true, heading: Heading = 'h3' }: {
   taskIds: readonly string[];
   prerequisites: readonly TaskPrerequisite[];
   taskHrefBase: string;
   /** False where the page keeps ids folded away. */
   showIds?: boolean;
+  heading?: 'h2' | 'h3';
 }) {
   if (!taskIds.length) return null;
   const byId = new Map(prerequisites.map((item) => [item.taskId, item]));
   return <section className="min-w-0 space-y-2 break-words" aria-label="Prerequisites">
-    <h3 className="font-medium">Prerequisites</h3>
+    <Heading className="font-medium">Prerequisites</Heading>
     <ul className="space-y-3">
       {taskIds.map((taskId) => {
         const item = byId.get(taskId);

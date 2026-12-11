@@ -42,16 +42,16 @@ describe('recent activity on a public project card', () => {
   it('names the latest thing that happened to a published quest', async () => {
     const task = await app.createTask('usr_bob', projectId, fields);
     await app.publishQuest('usr_bob', task.id);
-    expect(await activity()).toEqual({ kind: 'added', questTitle: fields.title, at: START });
+    expect(await activity()).toEqual({ kind: 'added', taskId: task.id, questTitle: fields.title, at: START });
 
     vi.setSystemTime(START + HOUR);
     await app.claimTask('usr_alice', task.id);
-    expect(await activity()).toEqual({ kind: 'claimed', questTitle: fields.title, at: START + HOUR });
+    expect(await activity()).toEqual({ kind: 'claimed', taskId: task.id, questTitle: fields.title, at: START + HOUR });
 
     vi.setSystemTime(START + 2 * HOUR);
     await app.markQuestDone('usr_bob', task.id, 7);
-    // Marking done ends the claim, so the merge is both the newest and the last thing left.
-    expect(await activity()).toEqual({ kind: 'merged', questTitle: fields.title, at: START + 2 * HOUR });
+    // The maintainer can record an older merge today. Only a GitHub record identifies the merge time.
+    expect(await activity()).toEqual({ kind: 'completed', taskId: task.id, questTitle: fields.title, at: START + 2 * HOUR });
   });
 
   /** A published quest with one pull request on it, opened an hour in. */
@@ -75,15 +75,15 @@ describe('recent activity on a public project card', () => {
   }
 
   it('says a quest is in review only once its pull request leaves draft', async () => {
-    await questWithPull('open', true);
+    const task = await questWithPull('open', true);
     expect(await activity()).toMatchObject({ kind: 'added' });
 
     await testQuery("UPDATE gauntlet_pulls SET draft = false WHERE id = 'gpr_activity'");
-    expect(await activity()).toEqual({ kind: 'review', questTitle: fields.title, at: START + HOUR });
+    expect(await activity()).toEqual({ kind: 'review', taskId: task.id, questTitle: fields.title, at: START + HOUR });
 
     // Re-running the checks days later touches the row, but nothing new went to review.
     await testQuery("UPDATE gauntlet_pulls SET updated_at = $1 WHERE id = 'gpr_activity'", [START + 72 * HOUR]);
-    expect(await activity()).toEqual({ kind: 'review', questTitle: fields.title, at: START + HOUR });
+    expect(await activity()).toEqual({ kind: 'review', taskId: task.id, questTitle: fields.title, at: START + HOUR });
   });
 
   it('dates a merge from the quest record, whatever touches the pull request later', async () => {
@@ -95,6 +95,6 @@ describe('recent activity on a public project card', () => {
     );
     // Editing a merged pull request days later touches its row.
     await testQuery("UPDATE gauntlet_pulls SET updated_at = $1 WHERE id = 'gpr_activity'", [START + 72 * HOUR]);
-    expect(await activity()).toEqual({ kind: 'merged', questTitle: fields.title, at: START + 2 * HOUR });
+    expect(await activity()).toEqual({ kind: 'merged', taskId: task.id, questTitle: fields.title, at: START + 2 * HOUR });
   });
 });

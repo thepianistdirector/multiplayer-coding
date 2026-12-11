@@ -136,6 +136,7 @@ const ACTIVITY_LABELS: Record<ProjectActivity['kind'], string> = {
   claimed: 'Claimed',
   review: 'Pull request opened',
   merged: 'Merged',
+  completed: 'Marked done',
 };
 
 const relativeTime = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
@@ -149,12 +150,12 @@ function timeAgo(at: number, now: number): string {
 }
 
 /** The last thing that happened on one of the project's quests, or that nothing has yet. */
-function CardActivity({ activity, now }: { activity: ProjectActivity | null; now: number }) {
+function CardActivity({ slug, activity, now }: { slug: string; activity: ProjectActivity | null; now: number }) {
   if (!activity) return <p className={styles.cardActivity}>No activity yet</p>;
   return (
     <p className={styles.cardActivity}>
       <strong>{`${ACTIVITY_LABELS[activity.kind]} ${timeAgo(activity.at, now)}`}</strong>
-      <span>{activity.questTitle}</span>
+      <Link href={`/projects/${slug}/quests/${activity.taskId}`} prefetch={false}>{activity.questTitle}</Link>
     </p>
   );
 }
@@ -205,7 +206,7 @@ export function ProjectGrid({
             </h3>
             <p className={styles.cardTagline}>{project.tagline}</p>
             {progress && progress.progress.total > 0 ? <CardProgress summary={progress} size="sm" /> : null}
-            <CardActivity activity={activity} now={now} />
+            <CardActivity slug={project.slug} activity={activity} now={now} />
             <Link href={`/projects/${project.slug}/quests`} className={styles.questLink} aria-label={`View quests for ${project.name}`}>
               View quests <Icon name="arrow-right" size={15} />
             </Link>
