@@ -167,56 +167,10 @@ export interface AppContract {
     ip?: string | null;
     userAgent?: string | null;
   }): Promise<AuthSessionResult>;
-  beginGitHubOAuth(input: {
-    redirectTo?: string | null;
-    reauthSessionToken?: string | null;
-  }): Promise<{ state: string; authorizeUrl: string }>;
-  completeGitHubOAuth(input: {
-    state: string;
-    code: string;
-    ip?: string | null;
-    userAgent?: string | null;
-  }): Promise<AuthSessionResult>;
-  beginMagicLink(input: {
-    email: string;
-    redirectTo?: string | null;
-    reauthSessionToken?: string | null;
-  }): Promise<{ requested: true }>;
-  completeMagicLink(input: {
-    token: string;
-    ip?: string | null;
-    userAgent?: string | null;
-  }): Promise<AuthSessionResult>;
-  /**
-   * Sends a verification link for the signed-in account's own address.
-   *
-   * Session-gated rather than address-gated: an address parameter would let anyone
-   * mail anyone, and would answer whether an address is registered.
-   */
-  requestEmailVerification(sessionToken: string): Promise<{ requested: true }>;
-  /**
-   * Records mailbox proof for the account that requested the link.
-   *
-   * Deliberately requires a live session for the same account. Proof of the mailbox
-   * alone cannot be enough here: an attacker who registered somebody else's
-   * address would otherwise only need that person to click the link once, and the
-   * squat would become a proven account able to capture their provider sign-in.
-   * Requiring both means the same party demonstrated the mailbox and already held
-   * the account, which is exactly the claim being recorded — and unlike magic-link
-   * proof it does not retire the password, because there is nothing to transfer.
-   *
-   * Bound to the account rather than to the originating session id. Session identity
-   * buys nothing, since anyone holding any session for this account has already won,
-   * and requiring it would refuse the ordinary case of opening the link on a second
-   * signed-in device. This comment previously said "the same session", which the code
-   * has never done.
-   */
-  completeEmailVerification(input: { token: string; sessionToken: string }): Promise<User>;
   /**
    * Claims the onboarding username for the signed-in account.
    *
-   * Takes the session token, not a user id: an id is not a secret, and after a
-   * claim transfer the previous holder is precisely the party who knows it.
+   * Takes the session token, not a user id: an id is not a secret.
    */
   claimUsername(sessionToken: string, username: string): Promise<User>;
   listSessions(sessionToken: string): Promise<SessionSummary[]>;

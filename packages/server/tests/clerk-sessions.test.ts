@@ -149,6 +149,16 @@ describe('Clerk-backed app sessions', () => {
     ).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
+  it('two first sign-ins at once end up in one account', async () => {
+    const app = await createTestApp();
+    const [one, two] = await Promise.all([
+      app.completeClerkSignIn({ identity: identity('sess_one') }),
+      app.completeClerkSignIn({ identity: identity('sess_two') }),
+    ]);
+    expect(two.user.id).toBe(one.user.id);
+    expect([one.isNewUser, two.isNewUser].sort()).toEqual([false, true]);
+  });
+
   it('refuses a Clerk sign-in without the Clerk session it came from', async () => {
     const app = await createTestApp();
     await expect(app.completeClerkSignIn({ identity: identity('') })).rejects.toMatchObject({ code: 'UNAUTHORIZED' });

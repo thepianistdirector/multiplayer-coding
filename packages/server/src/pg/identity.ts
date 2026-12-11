@@ -270,9 +270,8 @@ export async function createLocalUser(ctx: PgContext, input: CreateLocalUserInpu
   if (!isValidUsername(input.username) || isReservedUsername(input.username)) {
     throw new DomainError('INVALID_STATE', 'Invalid username');
   }
-  // Wave-2 auth matches emails case-insensitively, so the stored form must be
-  // canonical: otherwise Alice@x and alice@x are two accounts sharing one
-  // mailbox and a later OAuth/magic-link sign-in binds to whichever sorts first.
+  // Sign-in matches emails case-insensitively, so the stored form must be
+  // canonical: otherwise Alice@x and alice@x are two accounts sharing one mailbox.
   const email = normalizeEmail(input.email);
   // Synthetic provider addresses are never user-registrable (see
   // isPlaceholderEmail): squatting one wedges the victim's provider sign-in.
@@ -303,16 +302,9 @@ export async function createLocalUser(ctx: PgContext, input: CreateLocalUserInpu
     emailVerifiedAt: null,
   };
   await withActor(ctx.pool, id, async (tx) => {
-    // Signup queues on the address key like every other writer of an address.
-    //
-    // adopt_user_email and insert_unclaimed_user both take it; this insert did not, so
-    // signup was the one path that could interleave with an OAuth adoption rather than
-    // wait for it. A reviewer's interleaving: the adoption reads "still a placeholder",
-    // signup commits the same address, and the adoption then finds it taken and leaves
-    // the GitHub account stranded on its synthetic address forever. Serializing does not
-    // decide the winner — whoever commits first keeps the address and the other gets an
-    // ordinary CONFLICT or a false from the adoption — but it does mean the outcome is
-    // one of those two rather than a torn read.
+    // Signup queues on the address key like every other writer of an address
+    // (insert_unclaimed_user takes it too), so a first Clerk sign-in and a local
+    // signup for one address cannot interleave.
     await tx.query('SELECT lock_email_key($1)', [user.email]);
     try {
       await tx.query(

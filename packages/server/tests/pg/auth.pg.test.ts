@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { hashToken } from '../../src/auth/tokens.js';
 import { withActor, withService } from '../../src/pg/client.js';
+import { clerkIdentity } from '../helpers/clerk.js';
 import { insertUser, openPgHarness, PG_ENABLED, resetHarness, type PgHarness } from './harness.js';
 
 describe('recoverable oauth migration source', () => {
@@ -573,128 +574,6 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
     expect(unmoved.rows[0]?.email_verified_at).toBeNull();
   });
 
-  it('refuses to redeem a magic link minted for a synthetic address', async () => {
-    await seedAuthUsers();
-    const at = Date.now();
-    // The contract-level pin next door asserts that beginMagicLink mints nothing for a
-    // synthetic address and that signup refuses to register one. It does not redeem
-    // anything, so the defence-in-depth check in completeMagicLink — for a token minted
-    // before the reservation existed, or by a path that skipped the check — was never
-    // observed. A reviewer was right that the title claimed the second half.
-    //
-    // Minting requires app_service (0013), so this is the only way to reach that guard.
-    const token = 'tok_synthetic_probe';
-    await withService(harness.app.servicePool, null, (tx) =>
-      tx.query('SELECT insert_magic_link_token($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
-        'mlt_probe',
-        'gh-probe@placeholder.invalid',
-        null,
-        'sign_in',
-        null,
-        '/',
-        hashToken(token),
-        at,
-        at + 600_000,
-      ]),
-    );
-    await expect(harness.app.completeMagicLink({ token })).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-    // The refusal is raised inside the transaction, so the consume rolls back and the row
-    // is left unspent — the same shape as the verify-purpose guard, and deliberate: a
-    // token that can never redeem is not worth burning, and rolling back keeps the two
-    // guards behaving identically. It stays unredeemable on the second attempt, which is
-    // the property that matters.
-    const consumed = await harness.owner.query<{ consumed_at: string | null }>(
-      "SELECT consumed_at FROM magic_link_tokens WHERE id = 'mlt_probe'",
-    );
-    expect(consumed.rows[0]?.consumed_at).toBeNull();
-    await expect(harness.app.completeMagicLink({ token })).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-    // And nothing was created on the way to the refusal. The rollback assertion above is
-    // what kills the mutant, but a reviewer noted this pin never checked the outcome it is
-    // named for: a synthetic address must not end up owning an account or a session.
-    const leftovers = await harness.owner.query<{ users: string; sessions: string }>(
-      `SELECT (SELECT count(*)::text FROM users WHERE email = 'gh-probe@placeholder.invalid') AS users,
-              (SELECT count(*)::text FROM sessions s JOIN users u ON u.id = s.user_id
-                WHERE u.email = 'gh-probe@placeholder.invalid') AS sessions`,
-    );
-    expect(leftovers.rows[0]).toEqual({ users: '0', sessions: '0' });
-  });
-
-  it('does not spend a step-up link when the stamp cannot be written', async () => {
-    const at = Date.now();
-    await insertUser(harness.owner, {
-      id: 'usr_step',
-      email: 'step@local.test',
-      username: 'stepuser',
-      password: 'password123',
-    });
-    // A step-up only resolves for a proven address, so prove it the way verification would.
-    await harness.owner.query('UPDATE users SET email_verified_at = $1 WHERE id = $2', [
-      at,
-      'usr_step',
-    ]);
-    const signedIn = await harness.app.signIn('step@local.test', 'password123');
-    const sessionRow = await harness.owner.query<{ id: string }>(
-      "SELECT id FROM sessions WHERE user_id = 'usr_step' AND revoked_at IS NULL",
-    );
-    const sessionId = sessionRow.rows[0]?.id;
-    expect(sessionId).toBeTruthy();
-    const token = 'tok_stepup_probe';
-    await withService(harness.app.servicePool, null, (tx) =>
-      tx.query('SELECT insert_magic_link_token($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
-        'mlt_stepup',
-        'step@local.test',
-        'usr_step',
-        'reauth',
-        sessionId,
-        '/',
-        hashToken(token),
-        at,
-        at + 600_000,
-      ]),
-    );
-    // Sign-in became one transaction in round 13; step-up did not, and a reviewer held a
-    // lock on sessions to show what that cost. The consume committed, the stamp timed out,
-    // and the user was left signed in, not stepped up, holding a link that was already
-    // spent — so their only route to a sensitive operation was to request another one.
-    const holder = await harness.owner.connect();
-    try {
-      await holder.query('BEGIN');
-      // This one row, not the table. Locking sessions outright reproduced the failure just
-      // as well and made everything else that touches the table queue behind it until the
-      // lock timeout, which turned one deliberate wait into a spray of unrelated failures.
-      // The stamp updates one row by id, so that is the smallest thing that blocks it.
-      await holder.query('SELECT id FROM sessions WHERE id = $1 FOR UPDATE', [sessionId]);
-      await expect(harness.app.completeMagicLink({ token })).rejects.toMatchObject({
-        code: 'CONFLICT',
-      });
-    } finally {
-      await holder.query('ROLLBACK');
-      holder.release();
-    }
-    const unspent = await harness.owner.query<{ consumed_at: string | null }>(
-      "SELECT consumed_at FROM magic_link_tokens WHERE id = 'mlt_stepup'",
-    );
-    expect(unspent.rows[0]?.consumed_at).toBeNull();
-    // And the same link works once the contention clears, which is the point of rolling
-    // the consume back rather than merely reporting the failure.
-    const stepped = await harness.app.completeMagicLink({ token });
-    // A step-up returns no new credential — it stamps the session the caller already has,
-    // which is why the token field is empty on this arm — so the session the sign-in
-    // handed out is the thing to check.
-    expect(stepped.token).toBe('');
-    expect(stepped.user.id).toBe('usr_step');
-    expect(await harness.app.sessionUser(signedIn.token)).toMatchObject({ id: 'usr_step' });
-    const stamped = await harness.owner.query<{ reauthenticated_at: string | null }>(
-      'SELECT reauthenticated_at FROM sessions WHERE id = $1',
-      [sessionId],
-    );
-    expect(stamped.rows[0]?.reauthenticated_at).not.toBeNull();
-  }, 20000);
-
   it('leaves no live credential behind after a transfer', async () => {
     await seedAuthUsers();
     const at = Date.now();
@@ -759,67 +638,6 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
     }
   });
 
-  it('lets two first-time clicks on one address queue instead of colliding', async () => {
-    // Both tabs consume their own token, both ask whether the address is taken, and both
-    // decide to create the account. insert_unclaimed_user takes the address key, so the
-    // writes were already serialized — but the *decision* was made before the key was
-    // held, so the loser woke up inside a unique-violation on users_email_idx and the
-    // caller got a raw 23505 with their own address in the DETAIL line. A reviewer
-    // reproduced it by holding the key while two links were redeemed; unforced, the
-    // synchronous key derivation usually serializes the two requests and hides it.
-    //
-    // The key is now taken before the lookup, so the second tab reads the account the
-    // first one committed and signs in as a returning user.
-    const at = Date.now();
-    const rawTokens = ['tok_two_tabs_a', 'tok_two_tabs_b'];
-    // Minted directly rather than through beginMagicLink, because the raw token only
-    // exists in the delivered mail and this harness has no capture. The rows are identical
-    // to what beginMagicLink writes; two live links for one address is ordinary (a second
-    // request, or the same mail opened twice).
-    await withService(harness.app.servicePool, null, async (tx) => {
-      for (const [index, token] of rawTokens.entries()) {
-        await tx.query('SELECT insert_magic_link_token($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
-          `mlt_two_tabs_${index}`,
-          'twotabs@example.com',
-          null,
-          'sign_in',
-          null,
-          '/',
-          hashToken(token),
-          at + index,
-          at + 600_000,
-        ]);
-      }
-    });
-    const holder = await harness.app.servicePool.connect();
-    let settled: Array<PromiseSettledResult<unknown>>;
-    try {
-      await holder.query('BEGIN');
-      await holder.query('SELECT lock_email_key($1)', ['twotabs@example.com']);
-      const inFlight = rawTokens.map((token) => harness.app.completeMagicLink({ token }));
-      // Long enough for both to reach the key and block on it, which is the interleaving
-      // being pinned; releasing before they block would test nothing.
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      await holder.query('ROLLBACK');
-      settled = await Promise.allSettled(inFlight);
-    } finally {
-      holder.release();
-    }
-    expect(settled.every((outcome) => outcome.status === 'fulfilled')).toBe(true);
-    const results = settled.flatMap((outcome) =>
-      outcome.status === 'fulfilled'
-        ? [outcome.value as { isNewUser: boolean; user: { id: string } }]
-        : [],
-    );
-    expect(results.map((result) => result.isNewUser).sort()).toEqual([false, true]);
-    expect(new Set(results.map((result) => result.user.id)).size).toBe(1);
-    // One account for one address, whichever way the two tabs interleaved.
-    const accounts = await harness.owner.query<{ count: string }>(
-      "SELECT count(*)::text AS count FROM users WHERE email = 'twotabs@example.com'",
-    );
-    expect(accounts.rows[0]?.count).toBe('1');
-  }, 20000);
-
   it('bounds lock waits on the role, not only on our pool, and reports contention as a domain error', async () => {
     await seedAuthUsers();
     // Round 11 set these as connection options in our pool and I then claimed a stuck
@@ -850,59 +668,6 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
       blocker.release();
     }
   }, 20_000);
-
-  it('never leaves an account holding a provider identity without mailbox proof', async () => {
-    // This is the invariant the whole transfer model rests on, and until now nothing
-    // stated it. A transfer retires the credentials of an *unproven* account; a
-    // reviewer's report about stale authorizations only becomes reachable if an
-    // account can hold a provider identity while still unproven, because that is the
-    // one combination where "transferable" and "has a live provider credential" would
-    // overlap. Every flow that links an identity either proves the address in the same
-    // statement or refuses — so the pair must be empty after exercising all of them.
-    const begun = await harness.app.beginGitHubOAuth({});
-    await harness.app.completeGitHubOAuth({ code: 'mock-code:inv1', state: begun.state });
-    const noEmail = await harness.app.beginGitHubOAuth({});
-    const placeholderUser = await harness.app.completeGitHubOAuth({
-      code: 'mock-code:inv2:noemail',
-      state: noEmail.state,
-    });
-    const adopting = await harness.app.beginGitHubOAuth({});
-    await harness.app.completeGitHubOAuth({ code: 'mock-code:inv2', state: adopting.state });
-    const stepUp = await harness.app.beginGitHubOAuth({
-      reauthSessionToken: placeholderUser.token,
-    });
-    await harness.app.completeGitHubOAuth({ code: 'mock-code:inv2', state: stepUp.state });
-    await harness.app.createLocalUser({
-      email: 'invlocal@example.com',
-      username: 'invlocal',
-      displayName: 'Local',
-      password: 'password123',
-    });
-    const linking = await harness.app.beginGitHubOAuth({});
-    // This one must be refused, and with NOT_FOUND. A bare .catch(() => null) here meant
-    // the pin passed whether the flow refused an unproven address (the property) or blew
-    // up on a typo in the mock code (nothing at all) — a reviewer's point, and the same
-    // mistake as a conditional assertion that silently skips.
-    // The provider reports the LOCAL account's address (`:as:`), which is the case that
-    // matters: an unproven address must not be handed a provider identity. My first
-    // attempt at this assertion used a plain mock code, whose address is derived from the
-    // login and therefore belongs to nobody — it created a fresh account and resolved,
-    // which is how I learned the bare .catch() had been hiding the wrong flow, not just
-    // an unasserted one.
-    await expect(
-      harness.app.completeGitHubOAuth({
-        code: 'mock-code:invlocal:as:invlocal@example.com',
-        state: linking.state,
-      }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
-
-    const violations = await harness.owner.query<{ id: string; email: string }>(
-      `SELECT u.id, u.email FROM users u
-         JOIN oauth_identities o ON o.user_id = u.id
-        WHERE u.email_verified_at IS NULL`,
-    );
-    expect(violations.rows).toEqual([]);
-  });
 
   it('hides oauth_states and magic_link_tokens from every app_user actor', async () => {
     await seedAuthUsers();
@@ -1090,80 +855,6 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
     expect(second.rows).toHaveLength(0);
   });
 
-  it('refuses a live OAuth claim and permits stale-lease takeover', async () => {
-    const started = await harness.app.beginGitHubOAuth({});
-    const stateHash = hashToken(started.state);
-    const firstClaim = 'claim_first';
-    const secondClaim = 'claim_second';
-    const first = await withService(harness.app.servicePool, null, (tx) =>
-      tx.query('SELECT phase FROM claim_oauth_state($1, $2)', [stateHash, firstClaim]),
-    );
-    expect(first.rows).toEqual([{ phase: 'pending' }]);
-    const live = await withService(harness.app.servicePool, null, (tx) =>
-      tx.query('SELECT phase FROM claim_oauth_state($1, $2)', [stateHash, secondClaim]),
-    );
-    expect(live.rows).toHaveLength(0);
-
-    await harness.owner.query(
-      'UPDATE oauth_states SET claim_expires_at=0 WHERE state_hash=$1',
-      [stateHash],
-    );
-    const taken = await withService(harness.app.servicePool, null, (tx) =>
-      tx.query('SELECT phase FROM claim_oauth_state($1, $2)', [stateHash, secondClaim]),
-    );
-    expect(taken.rows).toEqual([{ phase: 'pending' }]);
-    const durable = await harness.owner.query<{ claim_hash: string }>(
-      'SELECT claim_hash FROM oauth_states WHERE state_hash=$1',
-      [stateHash],
-    );
-    expect(durable.rows[0]?.claim_hash).toBe(hashToken(secondClaim));
-  });
-
-  it('persists the magic-link email row and stores only the token hash', async () => {
-    await seedAuthUsers();
-    // Known and unknown addresses must both leave the same observable trail:
-    // spec §9.2 requires the email row, and the raw token must never be at rest.
-    for (const address of ['Owner@Local.test', 'Nobody@Local.test']) {
-      await harness.app.beginMagicLink({ email: address });
-    }
-
-    const emails = await harness.owner.query<{
-      to_address: string;
-      body: string;
-      sent_at: string | null;
-    }>(
-      'SELECT to_address, body, sent_at FROM emails ORDER BY created_at, id',
-    );
-    expect(emails.rows.map((row) => row.to_address)).toEqual([
-      'owner@local.test',
-      'nobody@local.test',
-    ]);
-    expect(emails.rows.every((row) => row.sent_at != null)).toBe(true);
-
-    const tokens = await harness.owner.query<{ token_hash: string; email: string; user_id: string | null }>(
-      'SELECT token_hash, email, user_id FROM magic_link_tokens ORDER BY created_at, id',
-    );
-    expect(tokens.rows).toHaveLength(2);
-    // The unknown address still gets a row, with a null user_id, so the two
-    // cases are indistinguishable to the caller.
-    expect(tokens.rows.map((row) => row.email)).toEqual(['owner@local.test', 'nobody@local.test']);
-    expect(tokens.rows[0]?.user_id).toBe('usr_owner');
-    expect(tokens.rows[1]?.user_id).toBeNull();
-
-    for (const [index, row] of emails.rows.entries()) {
-      const raw = row.body.split('token=')[1];
-      expect(raw).toMatch(/^mlt_/);
-      // Hash at rest: the stored value is the hash of the token in the email,
-      // and the raw token appears nowhere in the table.
-      expect(tokens.rows[index]?.token_hash).toBe(hashToken(raw!));
-      const leaked = await harness.owner.query(
-        'SELECT id FROM magic_link_tokens WHERE token_hash = $1',
-        [raw],
-      );
-      expect(leaked.rows).toHaveLength(0);
-    }
-  });
-
   it('reserves oauth_link_identity for app_service even with a consumed state', async () => {
     await seedAuthUsers();
     const at = Date.now();
@@ -1269,6 +960,15 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
     }
     const rows = await harness.owner.query('SELECT id FROM oauth_identities');
     expect(rows.rows).toHaveLength(0);
+  });
+
+  it('reserves the service identity lookup for app_service', async () => {
+    const lookupGrant = await harness.owner.query<{ app_user: boolean; app_service: boolean }>(
+      `SELECT
+         has_function_privilege('app_user', 'lookup_oauth_identity_service(text,text)', 'EXECUTE') AS app_user,
+         has_function_privilege('app_service', 'lookup_oauth_identity_service(text,text)', 'EXECUTE') AS app_service`,
+    );
+    expect(lookupGrant.rows[0]).toEqual({ app_user: false, app_service: true });
   });
 
   it('denies app_user the minting and mailbox surfaces outright', async () => {
@@ -1391,9 +1091,12 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
       ),
     ).rejects.toThrow(/permission denied|42501/i);
 
-    // A hashed token table is pointless if the plaintext is one SELECT away:
-    // beginMagicLink renders the raw token into the delivered body.
-    await harness.app.beginMagicLink({ email: 'owner@local.test' });
+    // Mail the former sign-in sent still holds its raw tokens in the body.
+    await harness.owner.query(
+      `INSERT INTO emails (id, to_address, subject, body, created_at, sent_at)
+       VALUES ('eml_stored', 'owner@local.test', 'Sign in', 'token=raw', $1, NULL)`,
+      [at],
+    );
     const stored = await harness.owner.query<{ n: string }>(
       'SELECT count(*)::text AS n FROM emails',
     );
@@ -1621,48 +1324,6 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
     expect(minted.rows).toHaveLength(0);
   });
 
-  it('recovers a no-email sign-in whose identity link never committed', async () => {
-    const started = await harness.app.beginGitHubOAuth({});
-    // `mock-code:noemail` is login "noemail" *with* an email — the no-email form
-    // is `mock-code:<login>:noemail`. The original version of this pin used the
-    // former, so it healed through the verified-email arm and never exercised the
-    // synthetic-address recovery it is named for. Three review seats caught it by
-    // deleting the recovery lookup and watching this test stay green.
-    const first = await harness.app.completeGitHubOAuth({
-      state: started.state,
-      code: 'mock-code:ghosty:noemail',
-    });
-    expect(first.user.email).toMatch(/^gh-[0-9a-f]{32}@placeholder\.invalid$/);
-    expect(first.user.emailVerifiedAt ?? null).toBeNull();
-    // Simulate a legacy or externally damaged partial state: the row exists,
-    // the identity does not. Without the deterministic-address lookup
-    // this is a permanent lockout, and the previous pin could not see it because
-    // the second attempt matched on oauth_identities instead.
-    await harness.owner.query('DELETE FROM oauth_identities WHERE user_id = $1', [first.user.id]);
-    const retryStart = await harness.app.beginGitHubOAuth({});
-    const retry = await harness.app.completeGitHubOAuth({
-      state: retryStart.state,
-      code: 'mock-code:ghosty:noemail',
-    });
-    expect(retry.user.id).toBe(first.user.id);
-    const users = await harness.owner.query('SELECT id FROM users WHERE email = $1', [
-      first.user.email,
-    ]);
-    expect(users.rows).toHaveLength(1);
-  });
-
-  it('sanitizes a stored redirect at completion time, not just at begin', async () => {
-    const started = await harness.app.beginGitHubOAuth({ redirectTo: '/me' });
-    // Rewrite the stored target to something hostile. Sanitizing only at begin
-    // would hand this straight back; the complete-time pass is the layer that
-    // holds once a row can be tampered with.
-    await harness.owner.query('UPDATE oauth_states SET redirect_to = $1', ['//evil.test/steal']);
-    const completed = await harness.app.completeGitHubOAuth({
-      state: started.state,
-      code: 'mock-code:redirect',
-    });
-    expect(completed.redirectTo).toBe('/me');
-  });
   it('keeps the step-up flag unobtainable even if table privileges are restored', async () => {
     await seedAuthUsers();
     const at = Date.now();
@@ -1721,297 +1382,6 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
       );
     }
   });
-  it('retries staged identity after local completion rollback without another exchange', async () => {
-    const linkFn = 'oauth_link_identity(text, text, text, text, text, bigint, text, bigint)';
-    const originalProvider = harness.app.adapters.auth.github;
-    let exchanges = 0;
-    harness.app.adapters.auth.github = {
-      ...originalProvider,
-      async exchangeCode(input) {
-        exchanges += 1;
-        return originalProvider.exchangeCode(input);
-      },
-    };
-    const started = await harness.app.beginGitHubOAuth({});
-    try {
-      await harness.owner.query(`REVOKE EXECUTE ON FUNCTION ${linkFn} FROM app_service`);
-      await expect(
-        harness.app.completeGitHubOAuth({ state: started.state, code: 'mock-code:seamuser' }),
-      ).rejects.toThrow();
-      const leftover = await harness.owner.query(
-        `SELECT u.id
-           FROM users u
-          WHERE u.email = 'seamuser@users.github.mock.invalid'
-             OR EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id)`,
-      );
-      expect(leftover.rows).toHaveLength(0);
-      const staged = await harness.owner.query(
-        `SELECT consumed_at, code_verifier, claim_hash, staged_provider_user_id
-           FROM oauth_states WHERE state_hash=$1`,
-        [hashToken(started.state)],
-      );
-      expect(staged.rows[0]).toMatchObject({
-        consumed_at: null,
-        code_verifier: null,
-        claim_hash: null,
-        staged_provider_user_id: 'gh-mock-seamuser',
-      });
-    } finally {
-      await harness.owner.query(`GRANT EXECUTE ON FUNCTION ${linkFn} TO app_service`);
-    }
-
-    try {
-      const retry = await harness.app.completeGitHubOAuth({
-        state: started.state,
-        code: 'provider-code-is-not-used-for-staged-completion',
-      });
-      expect(retry.isNewUser).toBe(true);
-      expect(exchanges).toBe(1);
-      const identities = await harness.owner.query(
-        'SELECT id FROM oauth_identities WHERE user_id = $1',
-        [retry.user.id],
-      );
-      expect(identities.rows).toHaveLength(1);
-    } finally {
-      harness.app.adapters.auth.github = originalProvider;
-    }
-  });
-
-  it('maps reauth-start revocation races to stable public outcomes', async () => {
-    await insertUser(harness.owner, {
-      id: 'usr_start_race',
-      email: 'start-race@example.com',
-      username: 'startrace',
-      password: 'password123',
-    });
-    // Email step-up is intentionally minted only for an already-verified
-    // mailbox. Make this a valid reauth fixture before exercising the
-    // session-revocation race below.
-    await harness.owner.query('UPDATE users SET email_verified_at = $1 WHERE id = $2', [
-      Date.now(),
-      'usr_start_race',
-    ]);
-    const oauthSession = await harness.app.signIn('start-race@example.com', 'password123');
-    const magicSession = await harness.app.signIn('start-race@example.com', 'password123');
-
-    const oauthHolder = await harness.owner.connect();
-    try {
-      await oauthHolder.query('BEGIN');
-      await oauthHolder.query('SELECT id FROM sessions WHERE token=$1 FOR UPDATE', [
-        hashToken(oauthSession.token),
-      ]);
-      const starting = harness.app.beginGitHubOAuth({ reauthSessionToken: oauthSession.token });
-      await waitForBlockedBackend('insert_oauth_state');
-      await oauthHolder.query('UPDATE sessions SET revoked_at=$1 WHERE token=$2', [
-        Date.now(),
-        hashToken(oauthSession.token),
-      ]);
-      await oauthHolder.query('COMMIT');
-      await expect(starting).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'Not found' });
-    } finally {
-      await oauthHolder.query('ROLLBACK').catch(() => undefined);
-      oauthHolder.release();
-    }
-
-    const magicHolder = await harness.owner.connect();
-    try {
-      await magicHolder.query('BEGIN');
-      await magicHolder.query('SELECT id FROM sessions WHERE token=$1 FOR UPDATE', [
-        hashToken(magicSession.token),
-      ]);
-      const starting = harness.app.beginMagicLink({
-        email: 'start-race@example.com',
-        reauthSessionToken: magicSession.token,
-      });
-      await waitForBlockedBackend('insert_magic_link_token');
-      await magicHolder.query('UPDATE sessions SET revoked_at=$1 WHERE token=$2', [
-        Date.now(),
-        hashToken(magicSession.token),
-      ]);
-      await magicHolder.query('COMMIT');
-      await expect(starting).resolves.toEqual({ requested: true });
-    } finally {
-      await magicHolder.query('ROLLBACK').catch(() => undefined);
-      magicHolder.release();
-    }
-
-    const reauthProofs = await harness.owner.query<{ n: number }>(
-      `SELECT (
-         (SELECT count(*) FROM oauth_states WHERE purpose='reauth') +
-         (SELECT count(*) FROM magic_link_tokens WHERE purpose='reauth')
-       )::int AS n`,
-    );
-    expect(reauthProofs.rows[0]?.n).toBe(0);
-  }, 20000);
-
-  it('makes the losing first-time OAuth tab a returning sign-in for the same account', async () => {
-    const original = harness.app.adapters.auth.github;
-    let arrivals = 0;
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    harness.app.adapters.auth.github = {
-      mode: 'mock',
-      authorizeUrl: (input) => original.authorizeUrl(input),
-      async exchangeCode(input) {
-        arrivals += 1;
-        if (arrivals === 2) release();
-        await gate;
-        return original.exchangeCode(input);
-      },
-    };
-    try {
-      const states = await Promise.all([
-        harness.app.beginGitHubOAuth({}),
-        harness.app.beginGitHubOAuth({}),
-      ]);
-      const completed = await Promise.all(
-        states.map((state) =>
-          harness.app.completeGitHubOAuth({ state: state.state, code: 'mock-code:twotaboauth' }),
-        ),
-      );
-      expect(completed.map((result) => result.isNewUser).sort()).toEqual([false, true]);
-      expect(new Set(completed.map((result) => result.user.id)).size).toBe(1);
-      const identities = await harness.owner.query(
-        "SELECT id FROM oauth_identities WHERE provider_user_id = 'gh-mock-twotaboauth'",
-      );
-      expect(identities.rows).toHaveLength(1);
-    } finally {
-      harness.app.adapters.auth.github = original;
-    }
-  });
-
-  it('heals a verified-account OAuth link race through the service-only SAVEPOINT lookup', async () => {
-    const lookupGrant = await harness.owner.query<{ app_user: boolean; app_service: boolean }>(
-      `SELECT
-         has_function_privilege('app_user', 'lookup_oauth_identity_service(text,text)', 'EXECUTE') AS app_user,
-         has_function_privilege('app_service', 'lookup_oauth_identity_service(text,text)', 'EXECUTE') AS app_service`,
-    );
-    expect(lookupGrant.rows[0]).toEqual({ app_user: false, app_service: true });
-    await insertUser(harness.owner, {
-      id: 'usr_verified_race',
-      email: 'verifiedrace@users.github.mock.invalid',
-      username: 'verifiedrace',
-    });
-    await harness.owner.query('UPDATE users SET email_verified_at = $1 WHERE id = $2', [
-      Date.now(),
-      'usr_verified_race',
-    ]);
-    await harness.owner.query(`
-      CREATE FUNCTION oauth_identity_test_barrier() RETURNS trigger
-      LANGUAGE plpgsql AS $$
-      BEGIN
-        PERFORM pg_advisory_xact_lock(170025);
-        RETURN NEW;
-      END
-      $$;
-      CREATE TRIGGER oauth_identity_test_barrier
-        BEFORE INSERT ON oauth_identities
-        FOR EACH ROW EXECUTE FUNCTION oauth_identity_test_barrier();
-    `);
-    const holder = await harness.owner.connect();
-    try {
-      await holder.query('BEGIN');
-      await holder.query('SELECT pg_advisory_xact_lock(170025)');
-      const states = await Promise.all([
-        harness.app.beginGitHubOAuth({}),
-        harness.app.beginGitHubOAuth({}),
-      ]);
-      const completions = states.map((state) =>
-        harness.app.completeGitHubOAuth({ state: state.state, code: 'mock-code:verifiedrace' }),
-      );
-      let observed = false;
-      for (let attempt = 0; attempt < 100; attempt += 1) {
-        const waiting = await harness.owner.query<{ advisory_waiters: number; active_calls: number }>(
-          `SELECT
-             count(*) FILTER (
-               WHERE wait_event_type = 'Lock' AND wait_event = 'advisory'
-             )::int AS advisory_waiters,
-             count(*)::int AS active_calls
-           FROM pg_stat_activity
-            WHERE datname = current_database()
-              AND pid <> pg_backend_pid()
-              AND state = 'active'
-              AND query LIKE '%oauth_link_identity%'`,
-        );
-        // oauth_link_identity now locks the target user before INSERT. The
-        // first completion reaches the trigger's advisory barrier while the
-        // second queues on that user row; both calls must be active before the
-        // holder releases the barrier.
-        if (
-          (waiting.rows[0]?.advisory_waiters ?? 0) >= 1 &&
-          (waiting.rows[0]?.active_calls ?? 0) >= 2
-        ) {
-          observed = true;
-          break;
-        }
-        await new Promise<void>((resolve) => setTimeout(resolve, 10));
-      }
-      expect(observed).toBe(true);
-      await holder.query('COMMIT');
-      const completed = await Promise.all(completions);
-      expect(completed.map((result) => result.isNewUser)).toEqual([false, false]);
-      expect(completed.every((result) => result.user.id === 'usr_verified_race')).toBe(true);
-      const identities = await harness.owner.query(
-        `SELECT id FROM oauth_identities
-          WHERE provider = 'github' AND provider_user_id = 'gh-mock-verifiedrace'`,
-      );
-      expect(identities.rows).toHaveLength(1);
-      const sessions = await harness.owner.query(
-        `SELECT id FROM sessions WHERE user_id = 'usr_verified_race' AND revoked_at IS NULL`,
-      );
-      expect(sessions.rows).toHaveLength(2);
-    } finally {
-      await holder.query('ROLLBACK').catch(() => undefined);
-      holder.release();
-      await harness.owner.query('DROP TRIGGER IF EXISTS oauth_identity_test_barrier ON oauth_identities');
-      await harness.owner.query('DROP FUNCTION IF EXISTS oauth_identity_test_barrier()');
-    }
-  }, 20000);
-
-  it('rolls back a returning OAuth link and session when proof stamping fails', async () => {
-    await harness.app.createLocalUser({
-      email: 'proofrollback@users.github.mock.invalid',
-      username: 'proofrollback',
-      displayName: 'Proof rollback',
-      password: 'password123',
-    });
-    await harness.app.beginMagicLink({ email: 'proofrollback@users.github.mock.invalid' });
-    const mail = await harness.owner.query<{ body: string }>(
-      `SELECT body FROM emails
-        WHERE to_address = 'proofrollback@users.github.mock.invalid'
-        ORDER BY created_at DESC LIMIT 1`,
-    );
-    await harness.app.completeMagicLink({ token: (mail.rows[0]?.body ?? '').split('token=')[1] ?? '' });
-    const before = await harness.owner.query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM sessions
-        WHERE user_id = (SELECT id FROM users WHERE email = 'proofrollback@users.github.mock.invalid')`,
-    );
-    const stampFn = 'mark_email_verified(text, bigint)';
-    try {
-      await harness.owner.query(`REVOKE EXECUTE ON FUNCTION ${stampFn} FROM app_service`);
-      const started = await harness.app.beginGitHubOAuth({});
-      await expect(
-        harness.app.completeGitHubOAuth({
-          state: started.state,
-          code: 'mock-code:proofrollback',
-        }),
-      ).rejects.toThrow();
-    } finally {
-      await harness.owner.query(`GRANT EXECUTE ON FUNCTION ${stampFn} TO app_service`);
-    }
-    const after = await harness.owner.query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM sessions
-        WHERE user_id = (SELECT id FROM users WHERE email = 'proofrollback@users.github.mock.invalid')`,
-    );
-    expect(after.rows[0]?.n).toBe(before.rows[0]?.n);
-    const linked = await harness.owner.query(
-      "SELECT id FROM oauth_identities WHERE provider_user_id = 'gh-mock-proofrollback'",
-    );
-    expect(linked.rows).toHaveLength(0);
-  });
-
   it('treats a failed local personal grant as nonfatal and heals it on password sign-in', async () => {
     try {
       await harness.owner.query('REVOKE INSERT ON entitlement_grants FROM app_service');
@@ -2073,19 +1443,17 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
   it('creates the account and its mailbox proof in one write', async () => {
     // Four review seats reproduced the old shape by revoking this grant: the user
     // row committed unproven, so the retry was an unverified address match that the
-    // verified-claim guard refuses, and that GitHub account was locked out for good.
-    // Nothing on the sign-in path may depend on this function any more.
+    // verified-claim guard refuses, and that account was locked out for good.
+    // Creating an account may not depend on this function.
     const stampFn = 'mark_email_verified(text, bigint)';
     try {
       await harness.owner.query(`REVOKE EXECUTE ON FUNCTION ${stampFn} FROM app_service`);
-      const started = await harness.app.beginGitHubOAuth({});
-      const completed = await harness.app.completeGitHubOAuth({
-        state: started.state,
-        code: 'mock-code:atomicuser',
+      const completed = await harness.app.completeClerkSignIn({
+        identity: clerkIdentity('atomicuser'),
       });
       expect(typeof completed.user.emailVerifiedAt).toBe('number');
       const row = await harness.owner.query<{ email_verified_at: string | null }>(
-        "SELECT email_verified_at FROM users WHERE email = 'atomicuser@users.github.mock.invalid'",
+        "SELECT email_verified_at FROM users WHERE email = 'atomicuser@clerk.test'",
       );
       expect(row.rows[0]?.email_verified_at).not.toBeNull();
       expect(completed.user.emailVerifiedAt).toBe(Number(row.rows[0]?.email_verified_at));
@@ -2220,74 +1588,4 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
       await harness.owner.query(`REVOKE EXECUTE ON FUNCTION ${flagsFn} FROM app_user`);
     }
   });
-  it('holds the user row so a password sign-in cannot outrun the transfer', async () => {
-    // Deterministic version of the concurrency finding. Five seats reproduced it
-    // by widening the window inside the transfer; a plain Promise.all does not,
-    // which is why the contract-level pin passed while the lock was missing.
-    //
-    // The sleep goes *after* the lock, so the fix is what makes this pass: a
-    // sign-in that starts during the sleep must block on the row rather than read
-    // the old password hash and insert its session after the revoke. That session
-    // would survive on an account that is now proven, and a proven account can
-    // never be transferred again — so the two parties would share it permanently.
-    const original = await harness.owner.query<{ def: string }>(
-      "SELECT pg_get_functiondef(oid) AS def FROM pg_proc WHERE proname = 'claim_unverified_account'",
-    );
-    const definition = original.rows[0]?.def;
-    expect(definition).toBeTruthy();
-
-    await harness.app.createLocalUser({
-      email: 'locked@example.com',
-      username: 'lockeduser',
-      displayName: 'Locked',
-      password: 'password123',
-    });
-    await harness.app.beginMagicLink({ email: 'locked@example.com' });
-    const mail = await harness.owner.query<{ body: string }>(
-      "SELECT body FROM emails WHERE to_address = 'locked@example.com' ORDER BY created_at DESC LIMIT 1",
-    );
-    const token = (mail.rows[0]?.body ?? '').split('token=')[1] ?? '';
-    expect(token).toMatch(/^mlt_/);
-
-    const delayedDefinition = (definition ?? '').replace(
-      'PERFORM 1 FROM public.users u WHERE u.id=p_user_id FOR UPDATE;',
-      'PERFORM 1 FROM public.users u WHERE u.id=p_user_id FOR UPDATE; PERFORM pg_sleep(1.5);',
-    );
-    expect(delayedDefinition).not.toBe(definition);
-    await harness.owner.query(delayedDefinition);
-    try {
-      const transfer = harness.app.completeMagicLink({ token });
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      const raced = await harness.app.signIn('locked@example.com', 'password123').then(
-        (value) => ({ status: 'fulfilled' as const, value }),
-        (error: unknown) => ({ status: 'rejected' as const, error }),
-      );
-      const completed = await transfer;
-
-      expect(typeof completed.user.emailVerifiedAt).toBe('number');
-      // Stated as a count rather than as "if the sign-in happened, its token is
-      // dead". Both outcomes are correct — the sign-in may be refused under the lock,
-      // or issued and revoked — so a conditional assertion silently skips whenever
-      // the other branch is taken, which is how the dead `if (reauthToken)` arm hid
-      // for two rounds. What must never hold is a second live session.
-      const live = await harness.owner.query<{ token: string }>(
-        'SELECT token FROM sessions WHERE user_id = $1 AND revoked_at IS NULL',
-        [completed.user.id],
-      );
-      expect(live.rows).toHaveLength(1);
-      expect(live.rows[0]?.token).toBe(hashToken(completed.token));
-      // The count above is the assertion. This only records which branch ran, so the
-      // conditional cannot quietly become the whole check again.
-      if (raced.status === 'rejected') {
-        expect(['UNAUTHORIZED', 'CONFLICT']).toContain(
-          (raced.error as { code?: unknown } | null)?.code,
-        );
-      } else {
-        expect(await harness.app.sessionUser(raced.value.token)).toBeNull();
-      }
-      expect((await harness.app.sessionUser(completed.token))?.id).toBe(completed.user.id);
-    } finally {
-      await harness.owner.query(definition ?? '');
-    }
-  }, 20000);
 });

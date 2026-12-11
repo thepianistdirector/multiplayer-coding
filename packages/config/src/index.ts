@@ -27,11 +27,6 @@ export interface AppConfig {
   appEnv: string;
   authMode: 'local' | 'clerk';
   githubMode: 'mock' | 'live';
-  authGitHubMode: 'mock' | 'live';
-  authEmailMode: 'mock' | 'live';
-  githubOAuthClientId: string;
-  githubOAuthClientSecret: string;
-  authRedirectAllowlist: string[];
   storageMode: 'local' | 'r2';
   imageGenerationEnabled: boolean;
   localSessionSecret: string;
@@ -46,16 +41,7 @@ const UNSUPPORTED_LIVE_MODES: Array<{
 }> = [
   { label: 'GITHUB_MODE=live', isSet: (config) => config.githubMode === 'live' },
   { label: 'STORAGE_MODE=r2', isSet: (config) => config.storageMode === 'r2' },
-  { label: 'AUTH_EMAIL_MODE=live', isSet: (config) => config.authEmailMode === 'live' },
 ];
-
-function csvOrigins(value: string | undefined): string[] {
-  if (!value) return [];
-  return value
-    .split(',')
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
-}
 
 function requiredAnalyticsValue(
   env: NodeJS.Dict<string>,
@@ -113,11 +99,6 @@ export function loadConfig(env: NodeJS.Dict<string> = process.env): AppConfig {
     appEnv: env.APP_ENV ?? 'development',
     authMode: env.AUTH_MODE === 'clerk' ? 'clerk' : 'local',
     githubMode: env.GITHUB_MODE === 'live' ? 'live' : 'mock',
-    authGitHubMode: env.AUTH_GITHUB_MODE === 'live' ? 'live' : 'mock',
-    authEmailMode: env.AUTH_EMAIL_MODE === 'live' ? 'live' : 'mock',
-    githubOAuthClientId: env.GITHUB_OAUTH_CLIENT_ID ?? '',
-    githubOAuthClientSecret: env.GITHUB_OAUTH_CLIENT_SECRET ?? '',
-    authRedirectAllowlist: csvOrigins(env.AUTH_REDIRECT_ALLOWLIST),
     storageMode: env.STORAGE_MODE === 'r2' ? 'r2' : 'local',
     imageGenerationEnabled: env.IMAGE_GENERATION_ENABLED === 'true',
     localSessionSecret: env.LOCAL_SESSION_SECRET ?? 'dev-only-change-me-to-32-bytes-min!!',
@@ -131,17 +112,6 @@ export function unsupportedLiveModes(config: AppConfig): string[] {
   return UNSUPPORTED_LIVE_MODES.filter((mode) => mode.isSet(config)).map((mode) => mode.label);
 }
 
-function assertLiveGitHubSecrets(config: AppConfig): void {
-  if (config.authGitHubMode !== 'live') return;
-  if (config.githubOAuthClientId && config.githubOAuthClientSecret) return;
-  const message =
-    'AUTH_GITHUB_MODE=live requires GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET';
-  if (config.appEnv === 'production') {
-    throw new Error(message);
-  }
-  console.warn(message);
-}
-
 export function assertProductionConfig(config: AppConfig, env: NodeJS.Dict<string>): void {
   const unsupported = unsupportedLiveModes(config);
   if (unsupported.length > 0) {
@@ -151,8 +121,6 @@ export function assertProductionConfig(config: AppConfig, env: NodeJS.Dict<strin
     }
     console.warn(message);
   }
-
-  if (config.authMode === 'local') assertLiveGitHubSecrets(config);
 
   if (config.appEnv !== 'production') return;
 
@@ -167,24 +135,17 @@ export function assertProductionConfig(config: AppConfig, env: NodeJS.Dict<strin
     throw new Error(`Missing required production environment: ${missing.join(', ')}`);
   }
 
-  // Fail closed on a mock identity provider.
-  //
-  // The mock GitHub provider accepts `mock-code:<login>` as proof of identity, so
-  // a production deployment left on the default AUTH_GITHUB_MODE=mock hands a
-  // session to anyone who names a login. assertLiveGitHubSecrets only validated
-  // credentials once live was already selected, which is the wrong direction: the
-  // dangerous configuration is the default one.
-  if (config.authMode === 'clerk') {
-    // The keys live outside AppConfig: only the Clerk routes read them, and the secret never reaches a client.
-    for (const key of [
-      'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY',
-      'CLERK_SECRET_KEY',
-      'CLERK_WEBHOOK_SIGNING_SECRET',
-    ]) {
-      if (!env[key]) throw new Error(`AUTH_MODE=clerk requires ${key}`);
-    }
-  } else if (config.authGitHubMode === 'mock') {
-    throw new Error('Production requires AUTH_GITHUB_MODE=live');
+  // Fail closed without a real identity provider: the local password sign-in is for development.
+  if (config.authMode !== 'clerk') {
+    throw new Error('Production requires AUTH_MODE=clerk');
+  }
+  // The keys live outside AppConfig: only the Clerk routes read them, and the secret never reaches a client.
+  for (const key of [
+    'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY',
+    'CLERK_SECRET_KEY',
+    'CLERK_WEBHOOK_SIGNING_SECRET',
+  ]) {
+    if (!env[key]) throw new Error(`AUTH_MODE=clerk requires ${key}`);
   }
   if (config.localSessionSecret.startsWith('dev-')) {
     throw new Error('LOCAL_SESSION_SECRET must be rotated for production');
@@ -192,11 +153,5 @@ export function assertProductionConfig(config: AppConfig, env: NodeJS.Dict<strin
   // On Cloudflare Workers the connection strings come from Hyperdrive bindings at request time.
   if (!env.DATABASE_URL && env.DATABASE_HYPERDRIVE !== '1') {
     throw new Error('Production requires DATABASE_URL');
-  }
-  // A no-op transport cannot be treated as successful in production. Until a
-  // live provider is configured, refusing to boot is the only truthful behavior:
-  // otherwise auth requests appear successful while no link can be delivered.
-  if (config.authMode === 'local' && config.authEmailMode === 'mock') {
-    throw new Error('Production requires AUTH_EMAIL_MODE=live');
   }
 }
