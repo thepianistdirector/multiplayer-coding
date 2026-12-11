@@ -4,11 +4,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
 import type { AppContract, Project, ProjectProgress as BackendProgress } from '@multiplayer/server';
 import { PlanMeter } from '../components/tanduna/PlanMeter';
-import { ProjectProgress, WaveProgress, progressPercent, waveState, type ProgressSummary } from '../components/tanduna/ProjectProgress';
+import { ProjectProgress, progressPercent, type ProgressSummary } from '../components/tanduna/ProjectProgress';
 import { loadDiscoveryProgress, projectProgressDisplay } from '../lib/project-progress';
-import { publishedTaskPlanPageDisplay } from '../lib/published-task-plan-page';
-import { PublishedTaskPlanPageView } from '../components/tanduna/PublishedTaskPlanPageView';
-import { pageOf, thousand } from './published-task-plan-page-fixtures';
 
 beforeAll(() => vi.stubGlobal('React', React));
 afterAll(() => vi.unstubAllGlobals());
@@ -75,30 +72,7 @@ describe('published project progress presentation', () => {
     expect(over).toContain('style="width:100%"');
   });
 
-  it('does not call an empty or cancelled wave complete', () => {
-    expect(waveState(empty).label).toBe('No current quests');
-    expect(waveState({ ...empty, cancelled: 3 }).label).toBe('Cancelled or replaced');
-    expect(waveState({ ...empty, total: 2, done: 2 }).label).toBe('Complete');
-    const html = renderToStaticMarkup(createElement(WaveProgress, { name: 'Saved wave name', counts: { ...empty, cancelled: 3 } }));
-    expect(html).toContain('Saved wave name');
-    expect(html).not.toContain('%');
-    expect(html).not.toContain('role="meter"');
-  });
-
-  it('shows every saved wave even on a later task page, without inventing an original project baseline', () => {
-    const plan = publishedTaskPlanPageDisplay(pageOf(thousand, 950, 50));
-    const html = renderToStaticMarkup(createElement(PublishedTaskPlanPageView, { plan, optionLabel: 'Saved option' }));
-    for (const wave of ['Quarter 1', 'Quarter 2', 'Quarter 3', 'Quarter 4']) expect(html).toContain(wave);
-    expect(html).toContain('951–1000 / 1000');
-    expect(html).not.toContain('<dt>Original plan</dt>');
-    expect(plan.currentTasks).toHaveLength(50);
-  });
-
-  it('rejects missing, duplicate or reordered live metadata and drops extra data from the display', () => {
-    const page = pageOf(thousand, 0, 50);
-    expect(() => publishedTaskPlanPageDisplay({ ...page, currentTasks: [] })).toThrow('current task metadata');
-    expect(() => publishedTaskPlanPageDisplay({ ...page, currentTasks: [...page.currentTasks].reverse() })).toThrow('current task metadata');
-    expect(() => publishedTaskPlanPageDisplay({ ...page, currentTasks: page.currentTasks.map(() => page.currentTasks[0]!) })).toThrow('current task metadata');
+  it('drops extra data from the display and keeps its own copy of the counts', () => {
     const source = backend('one');
     const projected = projectProgressDisplay({ ...source, originalBaseline: { ...source.originalBaseline!, scope: 'private provenance' } } as BackendProgress);
     expect(projected).toEqual(expanded);

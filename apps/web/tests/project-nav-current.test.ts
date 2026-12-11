@@ -29,8 +29,7 @@ function current(pathname: string, canManage = true): string[] {
 
 it('offers the same sections on every project page, and settings only to maintainers', () => {
   const everyone: [string, string][] = [
-    ['Overview', '/projects/demo'],
-    ['Roadmap', '/projects/demo/roadmap'],
+    ['Roadmap', '/projects/demo'],
     ['Quests', '/projects/demo/quests'],
     ['Members', '/projects/demo/members'],
   ];
@@ -40,8 +39,7 @@ it('offers the same sections on every project page, and settings only to maintai
 
 it('marks the section you are on, on public and work pages alike', () => {
   for (const [path, tab] of [
-    ['/projects/demo', 'Overview'],
-    ['/projects/demo/roadmap', 'Roadmap'],
+    ['/projects/demo', 'Roadmap'],
     ['/projects/demo/quests/tsk_1', 'Quests'],
     ['/projects/demo/quests', 'Quests'],
     ['/projects/demo/quests/new', 'Quests'],
@@ -59,7 +57,7 @@ it('marks the section you are on, on public and work pages alike', () => {
 
 it('still says where a member without settings is on the project’s work pages', () => {
   for (const path of ['/projects/demo/settings', '/projects/demo/settings/images', '/projects/demo/settings/story', '/projects/demo/settings/details']) {
-    expect(current(path, false), path).toEqual(['Overview']);
+    expect(current(path, false), path).toEqual(['Roadmap']);
   }
 });
 

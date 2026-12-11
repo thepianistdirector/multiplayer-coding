@@ -29,14 +29,12 @@ describe('page titles', () => {
   afterAll(() => vi.unstubAllGlobals());
   beforeEach(() => reads.splice(0));
 
-  it('names the project, its roadmap, the quest and the person', async () => {
+  it('names the project, the quest and the person', async () => {
     const project = await import('../app/projects/[projectSlug]/page');
-    const roadmap = await import('../app/projects/[projectSlug]/roadmap/page');
     const quest = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
     const profile = await import('../app/u/[username]/page');
 
     expect(await project.generateMetadata(params({ projectSlug: 'demo' }))).toEqual({ title: 'Demo · Tanduna', description: 'A demo project.' });
-    expect(await roadmap.generateMetadata(params({ projectSlug: 'demo' }))).toEqual({ title: 'Demo roadmap · Tanduna', description: 'A demo project.' });
     expect(await quest.generateMetadata(params({ projectSlug: 'demo', taskId: 'tsk_1' }))).toEqual({
       title: 'Export to WebM · Demo · Tanduna',
       description: 'The timeline exports as WebM.',
@@ -44,7 +42,7 @@ describe('page titles', () => {
     expect(await profile.generateMetadata(params({ username: 'ada' }))).toEqual({ title: 'Ada (@ada) · Tanduna', description: 'I write compilers.' });
     // The bio an account starts with was not written by the person, so it describes nothing.
     expect(await profile.generateMetadata(params({ username: 'newcomer' }))).toEqual({ title: 'Ada (@newcomer) · Tanduna' });
-    expect(reads.map((read) => read.at(-1))).toEqual([null, null, null]);
+    expect(reads.map((read) => read.at(-1))).toEqual([null, null]);
   });
 
   it('leaves what the public cannot open unnamed', async () => {

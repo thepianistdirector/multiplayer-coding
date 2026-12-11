@@ -18,7 +18,7 @@ const superseded={...backlog,id:'task-3',supersession:{replacementProposalId:'po
 /** A genuinely bound publication: published, provider review passed, with the binding ID and hash. */
 const bound:TaskPublicationStatusData={state:'PUBLISHED',publicationId:'pub-1',reviewStatus:'PASSED',reviewEvidenceKind:'provider',snapshotHash:'hash',roadmapPosition:2,dependsOnTaskIds:['task-0'],wave:{id:'wave-1',name:'First wave',position:1}};
 
-const ROADMAP_HREF='/projects/project/roadmap';
+const ROADMAP_HREF='/projects/project';
 const PROJECT_HREF='/projects/project';
 
 function render(task:SavedTask,publication?:TaskPublicationStatusData|null){
@@ -29,7 +29,7 @@ interface Anchor{markup:string;href:string;text:string;index:number}
 function anchors(html:string):Anchor[]{
   return [...html.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m)=>({markup:m[0],href:/href="([^"]*)"/.exec(m[1]!)?.[1]??'',text:m[2]!,index:m.index!}));
 }
-function roadmapAnchors(html:string){return anchors(html).filter((a)=>a.href===ROADMAP_HREF||a.text==='Roadmap');}
+function roadmapAnchors(html:string){return anchors(html).filter((a)=>a.text==='Roadmap');}
 function one(html:string,href:string,text:string):Anchor{
   const found=anchors(html).filter((a)=>a.href===href&&a.text===text);
   expect(found,`${text} -> ${href}`).toHaveLength(1);
@@ -93,7 +93,7 @@ describe('public task brief roadmap navigation',()=>{
     expect(roadmapAnchors(old)).toHaveLength(1);
     expectExistingActions(old,superseded);
     // Supersession wording and the replacement-plan link stay as before; the roadmap link promises no older plan.
-    for(const text of ['Superseded. Unavailable to claim.','data-stamp="closed">Replaced<','Replacement plan','/projects/project/roadmap?plans=1','Plan replaced by vote.'])expect(old).toContain(text);
+    for(const text of ['Superseded. Unavailable to claim.','data-stamp="closed">Replaced<','Replacement plan','href="/projects/project#roadmap-waves"','Plan replaced by vote.'])expect(old).toContain(text);
     expect(old).not.toContain('How to ship it');
   });
 

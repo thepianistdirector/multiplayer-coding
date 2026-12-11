@@ -12,7 +12,6 @@ import {
   type SupersessionResult,
   type SupersessionTaskView,
 } from '../../lib/task-supersession-form';
-import { roadmapPlanFragment } from '../../lib/published-task-plan-page';
 import { ModelRequirementList } from './TaskModel';
 import { TaskSupersessionNotice } from './TaskSupersessionNotice';
 
@@ -250,11 +249,11 @@ export function TaskSupersessionForm({
                       </label>
                       <Link
                         className="inline-block py-2 underline underline-offset-2"
-                        href={`/projects/${slug}/roadmap?plans=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}#${roadmapPlanFragment(plan.id)}`}
+                        href={`/projects/${slug}#roadmap-waves`}
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Read published plan
+                        See the roadmap
                       </Link>
                     </div>
                   ))}

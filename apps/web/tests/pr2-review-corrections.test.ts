@@ -136,10 +136,9 @@ describe('PR #2 review corrections', () => {
           join: async () => {},
         }),
       );
-      expect(html).toContain('href="/projects/fixture/roadmap"');
-      expect(html).toMatch(/href="\/projects\/fixture\/roadmap"[^>]*>Roadmap</);
+      expect(html).toMatch(/href="\/projects\/fixture"[^>]*>Roadmap</);
+      expect(html).not.toContain('href="/projects/fixture/roadmap"');
       expect(html).not.toContain('Read the plan');
-      expect(html.match(/href="\/projects\/fixture\/roadmap"/g)).toHaveLength(1);
       expect(html.includes('Join for free')).toBe(!isMember);
       expect(html).not.toContain('aria-label="Breadcrumb"');
       // The distinct task-list links inside the campaign body stay where they were.
