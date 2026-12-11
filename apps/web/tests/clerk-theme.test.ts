@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { createElement } from 'react';
+import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ClerkAuthPanel } from '../components/tanduna/ClerkAuthPanel';
 
 const provided = vi.hoisted(() => [] as Array<{ appearance?: { variables?: Record<string, string> } }>);
@@ -21,6 +21,8 @@ const nightStart = css.indexOf('@media (prefers-color-scheme: dark)');
 const night = css.slice(nightStart, css.indexOf('\n}', nightStart));
 
 describe('the sign-in widget', () => {
+  beforeAll(() => vi.stubGlobal('React', React));
+
   it('takes every colour from a token that changes with the night theme', () => {
     renderToStaticMarkup(
       createElement(ClerkAuthPanel, { publishableKey: 'pk_test_x', mode: 'sign-in', next: null, signedOut: false }),
