@@ -109,6 +109,9 @@ describe('campaign discovery helpers', () => {
       expect(html).toContain('Community');
       expect(html).toContain('Commercial');
       expect(html).toContain('License not declared');
+      // A saved category reads as a label, on the card and on its filter.
+      expect(html).toContain('Community · Games');
+      expect(html).toContain('>Games</a>');
       expect(html).not.toContain('Fuel');
       // The kind label "Open source" never appears for a jam or a commercial project.
       expect(html).not.toContain('Open source');
