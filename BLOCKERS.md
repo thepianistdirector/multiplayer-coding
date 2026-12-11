@@ -2,7 +2,7 @@
 
 Decisions and actions only the owner (Lucas) can take. Each entry says what is blocked, why, and the exact action. Agents add entries here and remove them once resolved; history stays in git.
 
-Last updated: 2026-12-10.
+Last updated: 2026-12-11.
 
 ## Open
 
@@ -46,37 +46,22 @@ Last updated: 2026-12-10.
 
 ### 9. Record v1 has no way to hide it
 
-- **Note:** since #142 (live 2026-12-09), a public profile lists up to 50 of the person's earned records: quest pull requests merged after the Gauntlet passed on GitHub, while the project is public and the quest is published and not superseded. A record is earned only by someone whose GitHub account is linked when the pull request merges; linking later does not add earlier merges. There is no switch to hide the list.
+- **Note:** since #142 (live 2026-12-09), a public profile lists up to 50 of the person's earned records: quest pull requests merged after the Gauntlet passed on GitHub, while the project is public and the quest is published and not superseded. A record is earned only by someone whose GitHub account is linked when the pull request merges; linking later does not add earlier merges. There is no switch to hide the list, and since #274 a person's name on a quest or on Members links to it.
 - **Why the owner:** whether contribution history is opt-out is a product and privacy choice.
 - **Action:** say "keep it" or "add a hide switch" (a small, reviewed PR: one profile setting read by `public_quest_records`).
 
-### 10. Check the GitHub link button while signed in
-
-- **Note:** #141 added Settings → Profile → GitHub account → "Link GitHub account". Captures on the box show the section, but the box cannot run GitHub's authorization, and production pages need a sign-in, so the live button and its return were not exercised end to end.
-- **Action:** paste this into the Claude with access to your Chrome: "Open https://tanduna.com/app/settings/profile while signed in. In the GitHub account section, if it says Linked as @<login>, report the login and stop. If it says GitHub linking is not configured on this server, report that text and stop. Otherwise click Link GitHub account, approve the Tanduna authorization on GitHub, and report the text the section shows when you are back (expected: Linked as @<your login> and 'GitHub account linked.'), with a screenshot."
-
-
-### 11. Check the category setter through MCP once
-- **Note:** #163 shipped on 2026-12-09 (Worker 9d093fb7). It adds `tanduna.projects.set_category` and a Category form at `/p/<slug>/details`.
-  - Migration 0074 was checked in production as the owner inside a rolled-back transaction: a set works, a stale expected value conflicts, and nothing was kept.
-  - The agent's MCP client loaded its tool list before the deploy, so the authenticated MCP call was not exercised.
-- **Action:** paste this into a Claude session connected to Tanduna's MCP: "Using Tanduna's MCP tools, read the project `tanduna`. If its category is not exactly `tools`, report it and stop. Change the category from `tools` to `developer tools`, passing `tools` as the expected current value; on CONFLICT, report it and stop. Read the project again and report its category. Change it back from `developer tools` to `tools` and read again (expected: `tools`). Then repeat that last change once more, still expecting `developer tools`, and report the result (expected: CONFLICT). Finally read the project again and report its category (expected: `tools`, unchanged by the refused call)."
-
 ### 12. Choose categories for your 22 projects
-- **Note:** every production project was saved with the fallback category `tools`. Explore labels each card "Open source · tools", and card art leans toward the workshop picture. Since #163 an owner can change it at `/p/<slug>/details` or through the MCP.
+- **Note:** every production project was saved with the fallback category `tools`, so the Projects page labels each card "Open source · Tools". An owner can change it at `/projects/<slug>/settings/details` or through the MCP.
 - **Why the owner:** they are your projects' public labels. Design review #162 asked for bulk recategorization to be a separate, owner-approved data change.
 - **Action:** say "propose them". An agent then shows you a table of the 22 projects with each current category and a proposed one (such as games, science, climate or developer tools) and changes nothing yet. You approve or amend the table; only then does it apply the approved rows with compare-and-swap, using the current values shown in the table as the expected values, and list each change in the morning summary. Or set them yourself.
 
-### 15. Close TD-202, TD-203 and TD-204 as built
-- **Note:** all three merged as maintainer PRs on 2026-12-09 and were deployed, each with the public pages and /api/v1/health returning 200 afterwards. Each touched files outside its quest's fence, so none could be a quest pull request:
-  - TD-202, claim from the public quest page: #190 (fence lacks `apps/web/lib/auth-return.ts`), with follow-ups #192 and #194. Deployed as Worker 94d586c7.
-  - TD-203, release a claim from the quest page: #198, with migration 0076 (fence lacks `apps/web/lib/` and `packages/`). Deployed as Worker 79231d08.
-  - TD-204, My quests page: #199 (fence lacks `packages/server/`). Deployed as Worker f30b23b4; `/app/quests` returns 200.
-- At about 22:00 UTC on 2026-12-09 (tanduna.tasks.list) all three were Ready, unclaimed and at revision 1 on the board. TD-203 and TD-204 depend on TD-202, so close TD-202 first.
-- **Blocked:** closing a quest is a write that needs the owner's agreement.
-- **Action:** say "close TD-202, TD-203 and TD-204", or paste into a Claude session connected to Tanduna's MCP: "For each of these quests in the project tanduna, in order, read it. Continue only if its title starts with the label shown, it is unclaimed and its revision is 1; otherwise report what you see and stop. Then close it with expected revision 1 and the reason shown. [TD-202] tsk_b0e10d9aaf81abf5a34c25d17033abd4, reason 'Built in #190 (maintainer PR: the fence lacked apps/web/lib/auth-return.ts).' [TD-203] tsk_ac737242fe9a6920d29fe0b4edae9a4e, reason 'Built in #198 (maintainer PR with migration 0076: the fence lacked apps/web/lib and packages).' [TD-204] tsk_d685cd2801784f1cac020f6ee5461401, reason 'Built in #199 (maintainer PR: the fence lacked packages/server).'"
+### 15. Mark TD-202, TD-203 and TD-204 done
 
-### 16. Project covers weigh 13 MB on Explore
+- **Note:** all three were built as maintainer pull requests on 2026-12-09 and are live: TD-202 in #190 (with #192 and #194), TD-203 in #198 and TD-204 in #199. Each touched files outside its quest's fence, so the Gauntlet could not close them. On 2026-12-11 they still showed Open and Waiting on the board.
+- **Why the owner:** you have not asked for these three to be closed.
+- **Action:** say "mark TD-202, TD-203 and TD-204 done". An agent marks each one done with its pull request number.
+
+### 16. Project covers weigh 13 MB on the Projects page
 - **Note:** measured on 2026-12-09, the 22 covers linked from Explore and the landing add up to 13.0 MB; the largest is a 3.1 MB PNG. Covers load lazily, so a visit downloads the ones that scroll into view, but each is served whole from Postgres (#44 keeps media there), which is heavy on phones.
 - **Why the owner:** shrinking existing covers rewrites your projects' stored images. A code change that resizes new uploads in the browser is ordinary work and can go ahead without you.
 - **Action:** say "re-encode the covers" (an agent downloads each cover, re-encodes it to WebP at most 1600 px wide, shows you a before/after table and replaces it only after you approve the table), or "leave them".
