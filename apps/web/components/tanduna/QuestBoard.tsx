@@ -163,7 +163,7 @@ export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
       <ul className={styles.contract} aria-label="Contract">
         {sizeClass ? <li>Size {sizeClass}</li> : null}
         <li>{plural(task.acceptanceCriteria.length, 'criterion', 'criteria')}</li>
-        <li>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual proof'}</li>
+        <li>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual check'}</li>
         <li className={styles.fence} title={fence.join(', ') || 'Whole repository'}>
           {fence.length > 0 ? fence[0] + (fence.length > 1 ? ` +${fence.length - 1}` : '') : 'Whole repo'}
         </li>
