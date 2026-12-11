@@ -251,7 +251,7 @@ async function readPublicQuests(tx: PoolClient, rest: string, values: unknown[])
   const result = await tx.query(
     `SELECT ${TASK_SUMMARY_COLUMNS},
             p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category,
-            g.size_class AS quest_size_class
+            g.size_class AS quest_size_class, ${CLAIMABLE} AS quest_available
      FROM tasks t JOIN projects p ON p.id = t.project_id
      LEFT JOIN quest_gauntlet_settings g ON g.task_id = t.id
      ${rest}`,
@@ -261,6 +261,7 @@ async function readPublicQuests(tx: PoolClient, rest: string, values: unknown[])
   const names = await loadPublicProfiles(tx, rows.flatMap(({ task }) => (task.claim ? [task.claim.userId] : [])));
   const publications = await pagePublications(tx, null, rows.map(({ task }) => task.id));
   return rows.map(({ row, task }) => ({
+    available: row.quest_available === true,
     project: {
       slug: String(row.quest_project_slug),
       name: String(row.quest_project_name),

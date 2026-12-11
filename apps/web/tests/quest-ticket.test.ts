@@ -94,12 +94,17 @@ describe('the quest page reads as a ticket', () => {
   it('does not stamp a quest Open while the one before it is unfinished', () => {
     const waitingOn = (status: string) => render({ publication: publication('PUBLISHED', ['tsk_first']), prerequisites: [{ taskId: 'tsk_first', title: 'Plant the seeds', status, read: 'available' }] });
     expect(waitingOn('READY')).toContain('data-stamp="draft">Waiting<');
+    expect(waitingOn('READY')).not.toContain('<b>Claim it.</b>');
+    expect(waitingOn('READY')).toContain('href="/quests?open=1"');
+    expect(waitingOn('READY')).toContain('Plant the seeds');
     expect(waitingOn('DONE')).toContain('data-stamp="open">Open<');
+    expect(waitingOn('DONE')).toContain('<b>Claim it.</b>');
   });
 
   it('does not claim a quest is waiting when the one before it could not be read', () => {
     const html = render({ publication: publication('PUBLISHED', ['tsk_first']), prerequisites: [{ taskId: 'tsk_first', title: null, status: null, read: 'failed' }] });
     expect(html).toContain('data-stamp="draft">Unconfirmed<');
+    expect(html).not.toContain('<b>Claim it.</b>');
   });
 
   it('keeps the saved network and permission limits in the details', () => {
@@ -159,6 +164,9 @@ describe('the quest page reads as a ticket', () => {
     const mine = render({ task: taken, holding: true });
     expect(mine).toContain('<b>You claimed it.</b>');
     expect(mine).not.toContain('<b>Claim it.</b>');
+    const someoneElse = render({ task: taken });
+    expect(someoneElse).not.toContain('<b>Claim it.</b>');
+    expect(someoneElse).toContain('href="/quests?open=1"');
     expect(render()).toContain('<b>Claim it.</b>');
   });
 

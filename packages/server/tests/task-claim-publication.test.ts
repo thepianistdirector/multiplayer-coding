@@ -68,7 +68,7 @@ describe('ordinary task claim publication state', () => {
     expect((await app.getTaskPublication('claim-publication', publication.id, 'owner')).request).toEqual(publication.request);
   });
 
-  it('keeps a published quest unavailable until its prerequisites are closed', async () => {
+  it.each(['DONE', 'CANCELLED'])('keeps a published quest unavailable until its prerequisite is %s', async (closed) => {
     const first = await app.createTask('owner', projectId, { ...fields, title: 'Prerequisite quest' });
     const second = await app.createTask('owner', projectId, { ...fields, title: 'Dependent quest' });
     await preparePublicationReadFixture(app, { id: projectId }, [first, second]);
@@ -84,14 +84,21 @@ describe('ordinary task claim publication state', () => {
     await app.decideProposal('owner', poll.id, true, 'yes');
     const available = async () => (await app.listProjectTaskPage('claim-publication', 'member', { available: true })).tasks.map((task) => task.id);
     const everywhere = async () => (await app.searchPublicQuests({ q: '', available: true, limit: 25, offset: 0 })).quests.map((quest) => quest.task.id);
+    const board = async () => {
+      const result = await app.searchPublicQuests({ q: '', available: false, limit: 25, offset: 0 });
+      return Object.fromEntries(result.quests.map(({ task, available }) => [task.id, available]));
+    };
     expect(await available()).toEqual([first.id]);
     expect(await everywhere()).toEqual([first.id]);
+    expect(await board()).toEqual({ [first.id]: true, [second.id]: false });
     await expect(app.claimTask('member', second.id)).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining(first.id) });
     expect((await app.getScopedTask('claim-publication', second.id, 'owner')).task.claim).toBeNull();
-    await ownerTestPool()!.query("UPDATE tasks SET status = 'DONE' WHERE id = $1", [first.id]);
+    await ownerTestPool()!.query('UPDATE tasks SET status = $2 WHERE id = $1', [first.id, closed]);
     expect(await available()).toEqual([second.id]);
     expect(await everywhere()).toEqual([second.id]);
+    expect(await board()).toEqual({ [second.id]: true });
     expect((await app.claimTask('member', second.id)).status).toBe('CLAIMED');
+    expect(await board()).toEqual({ [second.id]: false });
   });
 
   it('preserves explicit legacy-unreviewed claim and release without a review', async () => {

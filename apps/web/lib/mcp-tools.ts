@@ -348,7 +348,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.quests.list',
       title: 'Find quests',
-      description: 'Without projectSlug: open quests across every public project, unclaimed first; filter with query and available. With projectSlug: that project’s quests, with view (open by default, closed or all) and status as well. Pass nextCursor (or page.nextCursor) back as cursor with the same filters for the next page.',
+      description: 'Without projectSlug: open quests across every public project, unclaimed first. Use available, not status alone, to find work with no holder or unfinished prerequisites. Filter with query and available. With projectSlug: that project’s quests, with view (open by default, closed or all) and status as well. Pass nextCursor (or page.nextCursor) back as cursor with the same filters for the next page.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), query: { type: 'string', maxLength: 200 }, available: { type: 'boolean', description: 'true keeps only quests you can claim now: nobody holds them and their prerequisites are finished.' }, limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 }, cursor: stringSchema('Cursor from the previous page.', 16000), view: { type: 'string', enum: ['open', 'closed', 'all'] }, status: { type: 'string', enum: TASK_STATUSES } }),
       annotations: readAnnotations,
     },
@@ -368,7 +368,7 @@ const tools: RegisteredTool[] = [
         const { total, quests } = await app.searchPublicQuests({ q: query.trim(), available: input.available === true, limit, offset });
         return {
           total,
-          quests: quests.map(({ project, task, sizeClass }) => ({ id: task.id, projectSlug: project.slug, projectName: project.name, title: task.title, goal: task.goal, status: task.status, size: sizeClass, claimedBy: task.claim?.displayName ?? null })),
+          quests: quests.map(({ project, task, sizeClass, available }) => ({ id: task.id, projectSlug: project.slug, projectName: project.name, title: task.title, goal: task.goal, status: task.status, available, size: sizeClass, claimedBy: task.claim?.displayName ?? null })),
           nextCursor: offset + limit < total ? String(offset + limit) : null,
         };
       }

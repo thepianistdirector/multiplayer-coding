@@ -65,7 +65,7 @@ describe('MCP quest tools', () => {
     const found = await newcomer('tanduna.quests.list', {});
     expect(found.structuredContent).toMatchObject({
       total: 1,
-      quests: [{ id: questId, projectSlug: 'parser', title: fields.title, claimedBy: null }],
+      quests: [{ id: questId, projectSlug: 'parser', title: fields.title, claimedBy: null, available: true }],
     });
 
     const claimed = await newcomer('tanduna.quests.claim', { projectSlug: 'parser', questId });
@@ -76,6 +76,7 @@ describe('MCP quest tools', () => {
     expect(claimed.structuredContent.nextStep).toContain('Link your GitHub account');
 
     expect((await newcomer('tanduna.quests.list', { available: true })).structuredContent.total).toBe(0);
+    expect((await owner('tanduna.quests.list', {})).structuredContent.quests).toMatchObject([{ id: questId, available: false }]);
     const released = await newcomer('tanduna.quests.release', { questId });
     expect(released.structuredContent.quest).toMatchObject({ id: questId, status: 'READY' });
   });

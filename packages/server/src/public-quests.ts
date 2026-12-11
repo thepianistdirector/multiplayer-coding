@@ -5,6 +5,8 @@ import type { TaskSummary } from './query-types.js';
 export interface PublicQuest {
   project: { slug: string; name: string; category: string };
   task: TaskSummary;
+  /** Matches the public available filter. The claim still checks the person's role and limit. */
+  available: boolean;
   /** The quest's saved Gauntlet size class, or null when no Gauntlet rules are saved. */
   sizeClass: GauntletSizeClass | null;
 }

@@ -92,6 +92,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   const loadedFirst = new Map((prerequisites ?? []).map((item) => [item.taskId, item]));
   const hold = prerequisiteHold(dependencies.map((id) => loadedFirst.get(id) ?? { taskId: id, title: null, status: null, read: 'not_loaded' }));
   const stamp = questStamp(task, publication ?? null, pulls, hold);
+  const canStart = holding || (!task.claim && !hold && (task.status === 'READY' || task.status === 'BACKLOG'));
   // The details repeat the saved work status only when the stamp says something else.
   const workStatus = humanize(taskWorkStatus(task.status, publication));
   // One rule covering the repository makes the others moot; excluded paths still bind.
@@ -124,6 +125,9 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           {closedLine ? <p className={styles.stubLine}>{closedLine}</p> : null}
           {publish ?? null}
           {claim ?? null}
+          {!finished && !unpublished && !canStart ? (
+            <Link href="/quests?open=1" className="td-btn td-btn-primary td-btn-lg">Find a ready quest</Link>
+          ) : null}
           {/* Claiming is the main action while the quest is free; once you hold it, handing it to your agent is. */}
           {finished ? null : <CopyForAgentButton briefHref={briefHref} className={`td-btn td-btn-lg ${holding ? 'td-btn-primary' : ''}`} />}
         </div>
@@ -197,13 +201,19 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
         {finished || unpublished ? null : (
           <section aria-labelledby="ship-title">
             <h2 id="ship-title">How to ship it</h2>
-            <ol className={styles.route}>
-              <li><b>{holding ? 'You claimed it.' : 'Claim it.'}</b> It is yours for 48 hours, or as long as your pull request is open.</li>
-              <li><b>Copy the brief into your coding agent</b>, or <a href={briefHref}>download it</a>.</li>
-              <li><b>Open a pull request</b>{repositoryLink ? <> on {repositoryLink}</> : null} from the branch <code className={styles.term}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.</li>
-            </ol>
-            <p className={styles.setup}>First time? Connect your agent to Tanduna once and it can read and claim quests itself.</p>
-            <AgentSetupButton className="td-btn" />
+            {canStart ? (
+              <>
+                <ol className={styles.route}>
+                  <li><b>{holding ? 'You claimed it.' : 'Claim it.'}</b> It is yours for 48 hours, or as long as your pull request is open.</li>
+                  <li><b>Copy the brief into your coding agent</b>, or <a href={briefHref}>download it</a>.</li>
+                  <li><b>Open a pull request</b>{repositoryLink ? <> on {repositoryLink}</> : null} from the branch <code className={styles.term}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.</li>
+                </ol>
+                <p className={styles.setup}>First time? Connect your agent to Tanduna once and it can read and claim quests itself.</p>
+                <AgentSetupButton className="td-btn" />
+              </>
+            ) : (
+              <p className={styles.setup}>Only the person who holds the claim can submit a pull request. You can still <a href={briefHref}>read the brief</a>.</p>
+            )}
           </section>
         )}
 
