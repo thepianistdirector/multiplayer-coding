@@ -4,7 +4,6 @@ import * as projectRoadmap from './project-roadmap.js';
 import type { UpdateProjectRoadmapInput } from '../project-roadmap.js';
 import * as feedback from '../feedback.js';
 import { pgFeedbackStore } from './feedback.js';
-import type { OrganizationDetailsPatch } from '../organization-details.js';
 import type { ProfileDetailsPatch } from '../profile-details.js';
 import * as taskPlanning from './task-planning-requirements.js';
 import type { TaskPlanningRequirements } from '../task-planning-requirements.js';
@@ -157,19 +156,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   projectEntitlements(projectId: string, at?: number) {
     return identity.projectEntitlements(this.ctx(), projectId, at);
-  }
-  canViewOrganization(orgId: string, userId: string | null) {
-    return identity.canViewOrganization(this.ctx(), orgId, userId);
-  }
-  updateOrganizationDetails(actorId: string, slug: string, input: OrganizationDetailsPatch, expected?: OrganizationDetailsPatch) {
-    return identity.updateOrganizationDetails(this.ctx(), actorId, slug, input, expected);
-  }
-
-  getOrganization(slug: string, userId: string | null) {
-    return identity.getOrganization(this.ctx(), slug, userId);
-  }
-  listOrganizationProjects(orgId: string, userId: string | null) {
-    return identity.listOrganizationProjects(this.ctx(), orgId, userId);
   }
   createOrganization(userId: string, input: { name: string; slug: string }) {
     return identity.createOrganization(this.ctx(), userId, input);
@@ -446,9 +432,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   listActorProjects(userId: string) {
     return identity.listActorProjects(this.ctx(), userId);
   }
-  listActorOrganizations(userId: string) {
-    return identity.listActorOrganizations(this.ctx(), userId);
-  }
   updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch) {
     return identity.updateProfile(this.ctx(), actorId, input, expected);
   }
@@ -510,8 +493,5 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   getProjectCampaignContent(projectSlug: string, viewerId: string | null) {
     return economy.getProjectCampaignContent(this.ctx(), projectSlug, viewerId);
-  }
-  listOrganizationMembers(orgSlug: string, viewerId: string | null) {
-    return identity.listOrganizationMembers(this.ctx(), orgSlug, viewerId);
   }
 }

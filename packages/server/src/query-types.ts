@@ -2,7 +2,7 @@ import type { TaskPlanningRequirements } from './task-planning-requirements.js';
 import type { TaskSupersession } from './task-supersession.js';
 import type { TaskPublicationSummary } from './task-publication-types.js';
 import type { PollAdvisoryInput, PollMode, PollVoterSnapshot, PollWeightPolicy } from '@multiplayer/domain';
-import type { ProfileSkill, ProfileLink, Notification, NotificationCategory, Organization, Project, ProjectCampaignLink, ProjectCampaignStorySection, TaskClaim, TaskModelRequirement, User } from './models.js';
+import type { ProfileSkill, ProfileLink, Notification, NotificationCategory, Project, ProjectCampaignLink, ProjectCampaignStorySection, TaskClaim, TaskModelRequirement, User } from './models.js';
 
 export interface AuthSessionResult {
   token: string;
@@ -75,14 +75,6 @@ export interface MemberSummary {
   displayName: string;
   /** Their public profile's address, when they have chosen one. */
   username?: string | null;
-}
-
-export interface OrgMemberSummary {
-  userId: string;
-  role: string;
-  displayName: string;
-  /** Exact public profile username, or null when no verified profile is available. */
-  username: string | null;
 }
 
 export interface TaskSummary {
@@ -223,11 +215,6 @@ export interface ProjectCampaignContentView {
   } | null;
   links: ProjectCampaignLink[] | null;
   storySections: ProjectCampaignStorySection[] | null;
-}
-
-export interface OrganizationMembersView {
-  org: Organization;
-  members: OrgMemberSummary[];
 }
 
 export function toTaskSummary(task: {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
-import { createSeededTestApp, createTestApp } from './helpers/test-app.js';
+import { createSeededTestApp, createTestApp, testQuery } from './helpers/test-app.js';
 import { seedJamGrant } from './helpers/legacy-history.js';
 
 describe('acceptance scenarios', () => {
@@ -20,9 +20,11 @@ describe('acceptance scenarios', () => {
     );
     await app.acceptInvite('usr_private-member', invite.token);
     expect((await app.getPublicProject('project-aster', 'usr_private-member')).id).toBe(aster.id);
-    const org = await app.getOrganization('aster-labs', 'usr_founder');
     await app.applyPlan('usr_founder', 'project', aster.id, 'project_scale');
-    expect(org.billingAccountId).toBeTruthy();
+    const [org] = await testQuery<{ billing_account_id: string | null }>(
+      "SELECT billing_account_id FROM organizations WHERE slug = 'aster-labs'",
+    );
+    expect(org!.billing_account_id).toBeTruthy();
   });
 
   it('D: public beta creation is free while other capacity limits and social join remain distinct', async () => {

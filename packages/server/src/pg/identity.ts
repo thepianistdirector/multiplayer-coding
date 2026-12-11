@@ -1,4 +1,3 @@
-import { parseOrganizationDetailsPatch, parseExpectedOrganizationFields, type OrganizationDetailsPatch } from '../organization-details.js';
 import { parseProfileDetailsPatch, parseExpectedProfileFields, requireExpectedProfileFields, type ProfileDetailsPatch } from '../profile-details.js';
 import {
   assertCapability,
@@ -22,14 +21,10 @@ import { publicUser, type ProfileSkill, type ProfileLink, type Organization, typ
 import type {
   CreateLocalUserInput,
   SeedUserInput,
-  OrganizationMembersView,
   ProjectWorkspaceView,
   PublicProfileView,
 } from '../query-types.js';
 import {
-  canViewOrganizationPg,
-  findOrganizationBySlug,
-  findUser,
   mapOrganization,
   insertGrantsFromPlan,
   isUniqueViolation,
@@ -122,50 +117,6 @@ export async function projectEntitlements(
   at?: number,
 ): Promise<EffectiveEntitlements> {
   return withService(ctx.servicePool, null, (tx) => projectEntitlementsPg(tx, projectId, at));
-}
-
-export async function canViewOrganization(
-  ctx: PgContext,
-  orgId: string,
-  userId: string | null,
-): Promise<boolean> {
-  return withActor(ctx.pool, userId, (tx) => canViewOrganizationPg(tx, orgId, userId));
-}
-
-export async function getOrganization(
-  ctx: PgContext,
-  slug: string,
-  userId: string | null,
-): Promise<Organization> {
-  return withActor(ctx.pool, userId, async (tx) => {
-    const org = await findOrganizationBySlug(tx, slug);
-    if (!org || !(await canViewOrganizationPg(tx, org.id, userId))) {
-      throw new DomainError('NOT_FOUND', 'Organization not found');
-    }
-    return org;
-  });
-}
-
-export async function listOrganizationProjects(
-  ctx: PgContext,
-  orgId: string,
-  userId: string | null,
-): Promise<Project[]> {
-  return withActor(ctx.pool, userId, async (tx) => {
-    const viewer = await viewerPg(tx, userId);
-    const result = await tx.query(
-      'SELECT * FROM projects WHERE organization_id = $1 ORDER BY created_at ASC, id ASC',
-      [orgId],
-    );
-    const visible: Project[] = [];
-    for (const raw of result.rows as Record<string, unknown>[]) {
-      const project = mapProject(raw);
-      if (canEnumerateInSearch(await projectAccessFor(tx, project), viewer)) {
-        visible.push(project);
-      }
-    }
-    return visible;
-  });
 }
 
 export async function createOrganization(
@@ -423,18 +374,6 @@ export async function listActorProjects(ctx: PgContext, userId: string): Promise
   });
 }
 
-export async function listActorOrganizations(ctx: PgContext, userId: string): Promise<Array<Pick<Organization, 'id' | 'slug' | 'name'>>> {
-  return withActor(ctx.pool, userId, async (tx) => {
-    const result = await tx.query<Pick<Organization, 'id' | 'slug' | 'name'>>(
-      `SELECT o.id, o.slug, o.name FROM organizations o
-       INNER JOIN org_members m ON m.organization_id = o.id
-       WHERE m.user_id = $1`,
-      [userId],
-    );
-    return result.rows.sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
-  });
-}
-
 export async function getPublicProfile(
   ctx: PgContext,
   username: string,
@@ -592,51 +531,3 @@ export async function listProjectMembers(
   return loadProjectWorkspace(ctx, projectSlug, viewerId);
 }
 
-export async function listOrganizationMembers(
-  ctx: PgContext,
-  orgSlug: string,
-  viewerId: string | null,
-): Promise<OrganizationMembersView> {
-  return withActor(ctx.pool, viewerId, async (tx) => {
-    const org = await findOrganizationBySlug(tx, orgSlug);
-    if (!org || !(await canViewOrganizationPg(tx, org.id, viewerId))) {
-      throw new DomainError('NOT_FOUND', 'Organization not found');
-    }
-    const memberRows = await tx.query<{ user_id: string; role: string }>(
-      'SELECT user_id, role FROM org_members WHERE organization_id = $1',
-      [org.id],
-    );
-    const profiles = await loadPublicProfileSummaries(
-      tx,
-      memberRows.rows.map((row) => row.user_id),
-    );
-    return {
-      org,
-      members: memberRows.rows.map((row) => ({
-        userId: row.user_id,
-        role: row.role,
-        displayName: profiles.get(row.user_id)?.displayName ?? row.user_id,
-        username: profiles.get(row.user_id)?.username ?? null,
-      })),
-    };
-  });
-}
-
-export async function updateOrganizationDetails(ctx: PgContext, actorId: string, slug: string, input: OrganizationDetailsPatch, expectedInput?: OrganizationDetailsPatch): Promise<Organization> {
-  const patch = parseOrganizationDetailsPatch(input), expected = parseExpectedOrganizationFields(patch, expectedInput);
-  return withActor(ctx.pool, actorId, async tx => {
-    if (!(await findUser(tx, actorId))) throw new DomainError('UNAUTHORIZED', 'Sign in to edit organization details');
-    try {
-      const result = await tx.query('SELECT * FROM update_organization_details_guarded($1,$2::jsonb,$3::jsonb)', [slug, JSON.stringify(patch), expected === undefined ? null : JSON.stringify(expected)]);
-      if (!result.rows[0]) throw new DomainError('NOT_FOUND', 'Organization not found');
-      return mapOrganization(result.rows[0]);
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code === 'P0002') throw new DomainError('NOT_FOUND', 'Organization not found');
-      if (code === '42501') throw new DomainError('FORBIDDEN', 'Only the organization owner can edit these details');
-      if (code === '22023') throw new DomainError('INVALID_INPUT', 'Invalid organization metadata');
-      if (code === '40001') throw new DomainError('CONFLICT', 'Organization details changed. Reload before retrying these fields.');
-      throw error;
-    }
-  });
-}

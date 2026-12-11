@@ -1,6 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   appDatabaseUrl,
@@ -54,41 +53,36 @@ describe.skipIf(!PG_ENABLED)('organization metadata guarded persistence', () => 
         ]),
       ),
     ).rejects.toMatchObject({ code: '22023' });
-    expect(await h.app.getOrganization('org-fixture', 'owner')).toMatchObject({ name: 'Original' });
+    expect(
+      (await h.owner.query("SELECT name FROM organizations WHERE slug='org-fixture'")).rows,
+    ).toEqual([{ name: 'Original' }]);
   });
-  it('rolls back a completed guarded write when the transaction cannot return successfully', async () => {
-    const before = await h.app.getOrganization('org-fixture', 'owner');
-    let attempted = false;
-    const pool = {
-      connect: async () => {
-        const client = await h.app.pool.connect();
-        return new Proxy(client, {
-          get(target, key) {
-            if (key === 'query')
-              return async (...args: Parameters<typeof client.query>) => {
-                const result = await client.query(...args);
-                if (String(args[0]).includes('update_organization_details_guarded')) {
-                  attempted = true;
-                  throw new Error('Synthetic result failure');
-                }
-                return result;
-              };
-            const value = Reflect.get(target, key);
-            return typeof value === 'function' ? value.bind(target) : value;
-          },
-        });
-      },
-    } as unknown as Pool;
-    const app = new PgApp({ pool, servicePool: h.app.servicePool, adapters: h.app.adapters });
-    await expect(
-      app.updateOrganizationDetails('owner', 'org-fixture', {
-        name: 'Must roll back',
-        description: 'Also rollback',
-        websiteUrl: 'https://example.test',
-      }),
-    ).rejects.toThrow('Synthetic result failure');
-    expect(attempted).toBe(true);
-    expect(await h.app.getOrganization('org-fixture', 'owner')).toEqual(before);
+  it('lets only the owner write through the guarded function, and refuses a stale write', async () => {
+    const write = (actor: string, name: string, expected?: string) =>
+      withActor(h.app.pool, actor, (tx) =>
+        tx.query('SELECT * FROM update_organization_details_guarded($1,$2::jsonb,$3::jsonb)', [
+          'org-fixture',
+          JSON.stringify({ name }),
+          expected === undefined ? null : JSON.stringify({ name: expected }),
+        ]),
+      );
+    const savedName = async () =>
+      (await h.owner.query("SELECT name FROM organizations WHERE slug='org-fixture'")).rows[0].name;
+    for (const role of ['ORG_MEMBER', 'ORG_ADMIN']) {
+      const id = role.toLowerCase();
+      await insertUser(h.owner, { id, username: id, email: `${id}@org.test` });
+      await h.owner.query(
+        "INSERT INTO org_members (organization_id, user_id, role) SELECT id, $1, $2 FROM organizations WHERE slug='org-fixture'",
+        [id, role],
+      );
+      await expect(write(id, 'Taken over')).rejects.toMatchObject({ code: '42501' });
+    }
+    expect(await savedName()).toBe('Original');
+    await write('owner', 'Renamed', 'Original');
+    expect(await savedName()).toBe('Renamed');
+    // The function raises a serialization failure, which the connection layer reports as a conflict.
+    await expect(write('owner', 'Overwritten', 'Original')).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(await savedName()).toBe('Renamed');
   });
   it('upgrades populated organizations without changing identities, associations, helper contracts or grants', async () => {
     const target = new URL(requiredDatabaseUrl());
@@ -161,19 +155,9 @@ describe.skipIf(!PG_ENABLED)('organization metadata guarded persistence', () => 
             )
           ).rows,
         ).toEqual(beforeFunctions);
-        expect(await app.getOrganization('legacy-org', null)).toEqual(old);
-        const changed = await app.updateOrganizationDetails(
-          'legacy',
-          'legacy-org',
-          { description: 'New\n\nmetadata', websiteUrl: 'https://example.test' },
-          { description: '', websiteUrl: null },
-        );
-        expect(changed).toEqual({
-          ...old,
-          description: 'New\n\nmetadata',
-          websiteUrl: 'https://example.test/',
-        });
-        expect(await app.listOrganizationProjects(old.id, 'legacy')).toEqual([project]);
+        expect(
+          (await app.searchProjects('legacy')).filter((item) => item.organizationId === old.id),
+        ).toEqual([project]);
         expect(
           await app.createOrganization('legacy', { name: 'New after upgrade', slug: 'new-after' }),
         ).toMatchObject({ description: '', websiteUrl: null });

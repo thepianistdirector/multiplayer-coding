@@ -41,25 +41,16 @@ test('anonymous can read a public project and is denied a private one', async ()
   expect(isCollapsibleAuthError(missingErr)).toBe(true);
 });
 
-test('anonymous cannot see Aster org or a private workspace', async () => {
+test('anonymous cannot see a private workspace', async () => {
   const app = await createSeededTestApp();
-  const orgErr = await thrown(() => app.listOrganizationMembers('aster-labs', null));
-  const missingOrg = await thrown(() => app.listOrganizationMembers('aster-dynamics', null));
-  expect(isCollapsibleAuthError(orgErr)).toBe(true);
-  expect(isCollapsibleAuthError(missingOrg)).toBe(true);
-
   const privateWorkspace = await thrown(() => loadProjectWorkspace(app, 'project-aster', null));
   const missingWorkspace = await thrown(() => loadProjectWorkspace(app, 'no-such-project', null));
   expect(isCollapsibleAuthError(privateWorkspace)).toBe(true);
   expect(isCollapsibleAuthError(missingWorkspace)).toBe(true);
 });
 
-test('member can load the org, and anyone a public workspace', async () => {
+test('anyone can load a public workspace', async () => {
   const app = await createSeededTestApp();
-  const org = await app.listOrganizationMembers('aster-labs', 'usr_founder');
-  expect(org.org.slug).toBe('aster-labs');
-  expect(org.members.length).toBeGreaterThan(0);
-
   const neon = await loadProjectWorkspace(app, 'neon-colony', null);
   expect(neon.project.slug).toBe('neon-colony');
 });

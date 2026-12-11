@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
-import { createSeededTestApp, createTestApp } from './helpers/test-app.js';
+import { createSeededTestApp, createTestApp, testQuery } from './helpers/test-app.js';
 
 async function expectForbidden(run: () => Promise<unknown>): Promise<void> {
   try {
@@ -14,15 +14,12 @@ async function expectForbidden(run: () => Promise<unknown>): Promise<void> {
 }
 
 describe('authorization and org billing', () => {
-  it('does not enumerate a private org or its projects to strangers', async () => {
+  it('does not enumerate a private org’s projects to strangers', async () => {
     const app = await createSeededTestApp();
-    await expect(app.getOrganization('aster-labs', null)).rejects.toThrow(DomainError);
-    await expect(app.getOrganization('aster-labs', 'usr_alice')).rejects.toThrow(DomainError);
-    const org = await app.getOrganization('aster-labs', 'usr_founder');
-    const visibleToStranger = await app.listOrganizationProjects(org.id, null);
-    expect(visibleToStranger.map((p) => p.name).join(',')).not.toMatch(/Aster/);
-    const visibleToOwner = await app.listOrganizationProjects(org.id, 'usr_founder');
-    expect(visibleToOwner.some((p) => p.slug === 'project-aster')).toBe(true);
+    for (const viewer of [null, 'usr_alice']) {
+      expect((await app.searchProjects(viewer)).map((p) => p.slug)).not.toContain('project-aster');
+    }
+    expect((await app.searchProjects('usr_founder')).map((p) => p.slug)).toContain('project-aster');
   });
 
   it('refuses a private-project task id when opened under a public slug', async () => {
@@ -70,11 +67,11 @@ describe('authorization and org billing', () => {
   it('requires plan.apply to apply a plan', async () => {
     const app = await createSeededTestApp();
     const neon = await app.getPublicProject('neon-colony', 'usr_bob');
-    const org = await app.getOrganization('aster-labs', 'usr_founder');
+    const [org] = await testQuery<{ id: string }>("SELECT id FROM organizations WHERE slug = 'aster-labs'");
 
     await expectForbidden(() => app.applyPlan('usr_alice', 'project', neon.id, 'project_boost'));
     await expectForbidden(() => app.applyPlan('usr_alice', 'user', 'usr_bob', 'builder_plus'));
-    await expectForbidden(() => app.applyPlan('usr_alice', 'organization', org.id, 'project_scale'));
+    await expectForbidden(() => app.applyPlan('usr_alice', 'organization', org!.id, 'project_scale'));
     await app.applyPlan('usr_alice', 'user', 'usr_alice', 'builder_plus');
     expect((await app.userEntitlements('usr_alice')).numeric.max_personal_runners).toBe(5);
     await app.applyPlan('usr_bob', 'project', neon.id, 'project_boost');
@@ -134,7 +131,7 @@ describe('authorization and org billing', () => {
     project.name = 'mutated';
     membership.role = 'OWNER';
 
-    expect((await app.getOrganization('detached-org', owner.id)).name).toBe('Detached Org');
+    expect(await testQuery("SELECT name FROM organizations WHERE slug = 'detached-org'")).toEqual([{ name: 'Detached Org' }]);
     expect((await app.getPublicProject('detached-project', owner.id)).name).toBe('Detached Project');
     expect((await app.joinCommunity(member.id, project.id))?.role).toBe('MEMBER');
   });

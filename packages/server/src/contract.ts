@@ -2,7 +2,6 @@ import type { ProjectProgress, ConfirmProjectProgressBaselineResult, PublicProje
 import type { ProjectRoadmapView, UpdateProjectRoadmapInput } from './project-roadmap.js';
 import type { ContactEmailService } from './contact-email.js';
 import type { FeedbackInput, FeedbackContext, FeedbackResult } from './feedback.js';
-import type { OrganizationDetailsPatch } from './organization-details.js';
 import type { ProfileDetailsPatch } from './profile-details.js';
 import type { TaskPlanningRequirements, TaskPlanningCompleteness } from './task-planning-requirements.js';
 import type { CreateStagedProjectMediaInput, ProjectMedia, ProjectMediaSelection, StagedProjectMedia, UpdateProjectMediaInput } from './project-media.js';
@@ -37,7 +36,6 @@ import type {
   InboxNotification,
   InboxPage,
   InboxQuery,
-  OrganizationMembersView,
   ProjectHomeView,
   ProjectCampaignContentView,
   ProjectOverviewView,
@@ -109,10 +107,6 @@ export interface AppContract {
   requireCap(userId: string, project: Project, cap: Capability): Promise<void>;
   userEntitlements(userId: string, at?: number): Promise<EffectiveEntitlements>;
   projectEntitlements(projectId: string, at?: number): Promise<EffectiveEntitlements>;
-  canViewOrganization(orgId: string, userId: string | null): Promise<boolean>;
-  updateOrganizationDetails(actorId: string, slug: string, input: OrganizationDetailsPatch, expected?: OrganizationDetailsPatch): Promise<Organization>;
-  getOrganization(slug: string, userId: string | null): Promise<Organization>;
-  listOrganizationProjects(orgId: string, userId: string | null): Promise<Project[]>;
   getScopedTask(
     projectSlug: string,
     taskId: string,
@@ -331,7 +325,6 @@ export interface AppContract {
   archiveNotifications(userId: string, notificationIds: readonly string[]): Promise<InboxNotification[]>;
   createLocalUser(input: CreateLocalUserInput): Promise<User>;
   listActorProjects(userId: string): Promise<Project[]>;
-  listActorOrganizations(userId: string): Promise<Array<Pick<Organization, 'id' | 'slug' | 'name'>>>;
   getPublicProfile(username: string, expectedUserId?: string): Promise<PublicProfileView>;
   updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch): Promise<PublicProfileView>;
   loadProjectWorkspace(projectSlug: string, viewerId: string | null): Promise<ProjectWorkspaceView>;
@@ -389,17 +382,12 @@ export interface AppContract {
     projectSlug: string,
     viewerId: string | null,
   ): Promise<ProjectCampaignContentView>;
-  listOrganizationMembers(
-    orgSlug: string,
-    viewerId: string | null,
-  ): Promise<OrganizationMembersView>;
 }
 
 export type { ExecutionManifest };
 export type {
   AuthSessionResult,
   CreateLocalUserInput,
-  OrganizationMembersView,
   ProjectHomeView,
   ProjectOverviewView,
   ProjectProposalListView,
