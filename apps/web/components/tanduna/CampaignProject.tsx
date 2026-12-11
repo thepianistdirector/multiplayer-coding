@@ -239,14 +239,13 @@ export function CampaignProject({
           <section className={styles.activity} aria-labelledby="activity-title">
             <div className={styles.sectionHeading}>
               <div>
-                <h2 id="activity-title">Activity</h2>
+                <h2 id="activity-title">{inWaves.size > 0 ? 'Other open quests' : 'Open quests'}</h2>
               </div>
             </div>
 
             <div className={styles.activityBlock}>
               <div className={styles.blockHead}>
-                <h3>{inWaves.size > 0 ? 'Other open quests' : 'Open quests'}</h3>
-                <span>{otherTasks.length}</span>
+                <span>{plural(otherTasks.length, 'quest')}</span>
                 <Link href={tasksHref}>All quests</Link>
               </div>
               {otherTasks.length > 0 ? (
