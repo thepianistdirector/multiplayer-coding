@@ -54,16 +54,17 @@ describe('your quests on the home page', () => {
 
   it('come first, point to the board when nothing is held, and keep closed ones apart', async () => {
     state.actor = { id: 'usr_a', displayName: 'Ana', username: 'ana', isJamHost: false };
-    state.app = { inbox: async () => [], listClaimedQuests: async () => [], getQuestGauntlet: async () => ({ pulls: [] }) };
+    state.app = { inbox: async () => [], countReviewQueue: async () => 0, listClaimedQuests: async () => [], getQuestGauntlet: async () => ({ pulls: [] }) };
     const empty = renderToStaticMarkup(await Home());
     expect(empty).toContain('You hold no open quest.');
     expect(empty).toContain('href="/quests"');
     const main = empty.split('<main')[1]?.split('</main>')[0];
     expect(main).toContain('href="/me/settings"');
     expect(main).toContain('href="/u/ana"');
+    expect(main).not.toContain('href="/review"');
 
     state.app = {
-      inbox: async () => [],
+      inbox: async () => [], countReviewQueue: async () => 0,
       listClaimedQuests: async () => [quest('tsk_a', 'CLAIMED'), quest('tsk_d', 'DONE')],
       getQuestGauntlet: async (_slug: string, taskId: string) => ({ pulls: taskId === 'tsk_d' ? [pull(9, 1, 'PASSED', 'merged')] : [] }),
     };
@@ -80,7 +81,7 @@ describe('your quests on the home page', () => {
   it('keeps the newest PR visible and lets the contributor check the verdict of every earlier PR', async () => {
     state.actor = { id: 'usr_a', displayName: 'Ana', username: 'ana', isJamHost: false };
     state.app = {
-      inbox: async () => [],
+      inbox: async () => [], countReviewQueue: async () => 0,
       listClaimedQuests: async () => [quest('tsk_a', 'IN_REVIEW'), { ...quest('tsk_b', 'CLAIMED'), projectSlug: 'maps' }],
       getQuestGauntlet: async (slug: string) => ({
         pulls: slug === 'maps' ? [] : [pull(3, 900, 'BOUNCED', 'closed'), pull(5, 100, 'PASSED'), pull(4, 600, null)],
@@ -91,6 +92,20 @@ describe('your quests on the home page', () => {
     expect(html).toMatch(/PR #5[\s\S]*?Gauntlet passed[\s\S]*?<details[\s\S]*?<summary[^>]*>2 earlier pull requests<\/summary>/);
     const earlier = html.split('2 earlier pull requests')[1]?.split('</details>')[0];
     expect(earlier).toMatch(/pull\/4"[\s\S]*?PR #4[\s\S]*?Gauntlet checking[\s\S]*?pull\/3"[\s\S]*?PR #3 · closed[\s\S]*?Bounced/);
+  });
+
+  it('links to the exact total awaiting review and keeps Home usable when the count is unavailable', async () => {
+    state.actor = { id: 'usr_a', displayName: 'Ana', username: 'ana' };
+    const countReviewQueue = vi.fn().mockResolvedValueOnce(107).mockRejectedValueOnce(new Error('Read failed'));
+    state.app = { inbox: async () => [], listClaimedQuests: async () => [], countReviewQueue };
+    const home = renderToStaticMarkup(await Home()).split('<main')[1];
+    expect(home).toContain('href="/review"');
+    expect(home).toContain('Review 107 pull requests');
+    expect(countReviewQueue).toHaveBeenCalledWith('usr_a');
+    const fallback = renderToStaticMarkup(await Home());
+    expect(fallback).toContain('You hold no open quest.');
+    expect(fallback).not.toContain('Review 0 pull requests');
+    expect(fallback).not.toContain('Read failed');
   });
 
   it('asks a signed-out visitor to sign in', async () => {

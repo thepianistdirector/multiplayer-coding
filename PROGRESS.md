@@ -6,9 +6,11 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
 
 - [#281](https://github.com/thepianistdirector/multiplayer-coding/pull/281) made long code examples keyboard accessible. On the live ML-Q66 ticket a keyboard could reach both ends of a 920 px example and leave it at 390 and 1440 px.
 - [#280](https://github.com/thepianistdirector/multiplayer-coding/pull/280) aligned the board, project quest lists and MCP. At verification time all 899 public results across 19 pages agreed with the available filter. That was 282 available, 616 waiting and one held.
-- The owner approved recording only verified work. TD-202 and TD-203 now link to merged PRs #190 and #198 in production. TD-204 remains open until the earlier pull request verdicts ship and the criteria are verified. Skip the update if its revision or claim changes.
+- The three approved completion receipts are live. TD-202, TD-203 and TD-204 link to #190, #198 and #199. Each was still unclaimed and unchanged. The earlier pull verdicts for TD-204 shipped in #282 before its completion was recorded.
 - The obsolete GitHub review queue PR #202 was closed. Its branch remains. #224 provides review in production.
-- The root owns the interface redesign. The [release checklist](https://github.com/thepianistdirector/multiplayer-coding/issues/203#issuecomment-7633022092) tracks the reviewed revision, deployment and production evidence.
+- [#282](https://github.com/thepianistdirector/multiplayer-coding/pull/282) shipped the redesigned public and signed-in journeys. All 896 open quests on the live board agreed with the available filter, with 281 available, 614 waiting and one held. Each project's ready count agreed with its public listing. The deployed bundle also passed multi-project, multi-pull, empty-state and claim journeys on isolated data. A new external sign-up through merge still needs a live walkthrough.
+- [#283](https://github.com/thepianistdirector/multiplayer-coding/pull/283) deferred distant saved covers. On two fresh Chromium visits at each width, the initial same-origin transfer for Projects fell from 7.26 to 1.73 MB at 1440 px and 1.28 to 1.08 MB at 390 px. All 22 covers loaded on scroll. Stored files were unchanged.
+- The [release checklist](https://github.com/thepianistdirector/multiplayer-coding/issues/203#issuecomment-7633022092) tracks the reviewed revisions, deployments and production evidence.
 
 ## A. Delete
 

@@ -16,7 +16,10 @@ function sections(slug: string, canManage: boolean): { label: string; href: stri
     { label: 'Roadmap', href: overview, exact: true, also: canManage ? [] : [settings, ...editing] },
     { label: 'Quests', href: `${overview}/quests`, exact: false, also: [] },
     { label: 'Members', href: `${overview}/members`, exact: false, also: [] },
-    ...(canManage ? [{ label: 'Settings', href: settings, exact: false, also: [] }] : []),
+    ...(canManage ? [
+      { label: 'Review', href: `${overview}/review`, exact: true, also: [] },
+      { label: 'Settings', href: settings, exact: false, also: [] },
+    ] : []),
   ];
 }
 
