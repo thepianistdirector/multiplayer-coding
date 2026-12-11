@@ -90,6 +90,16 @@ describe('bounded task pagination', () => {
     expect(pages.at(-1)!.page.nextCursor).toBeNull();
   });
 
+  it('starts over from a closed cursor saved while the list ran oldest first', async () => {
+    const first = await load({ view: 'closed', pageSize: 60 });
+    const saved = JSON.parse(Buffer.from(first.page.nextCursor!, 'base64url').toString('utf8'));
+    const scope = JSON.stringify([fixture.project.id, 'closed', '', '', false, 60]);
+    const cursor = Buffer.from(JSON.stringify({ ...saved, scope })).toString('base64url');
+    const reset = await load({ view: 'closed', pageSize: 60, cursor });
+    expect(reset.tasks).toEqual(first.tasks);
+    expect(reset.page.reset).toBe(true);
+  });
+
   it('preserves current visible TaskSummary fields and publication scope in rows and totals', async () => {
     for (const viewer of ['qa22_owner', null]) {
       const legacy = await fixture.app.listProjectTasks(fixture.project.slug, viewer);
