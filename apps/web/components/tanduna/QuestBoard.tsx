@@ -162,10 +162,12 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
 
 /** One quest as a ticket. The title is the keyboard route; the brief is a secondary link. */
 export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
-  const { project, task, sizeClass } = entry;
+  const { project, task, sizeClass, prohibitedPaths } = entry;
   const href = `/projects/${project.slug}/quests/${task.id}`;
   const wave = task.publication?.wave ?? null;
   const fence = task.allowedPaths.includes('**') ? [] : task.allowedPaths;
+  const exclusions = prohibitedPaths.length ? plural(prohibitedPaths.length, 'exclusion') : '';
+  const scope = fence.length ? fence[0] + (fence.length > 1 ? ` +${fence.length - 1}` : '') : exclusions ? null : 'Whole repo';
   return (
     <li className={styles.ticket} data-claimed={task.claim ? 'true' : undefined}>
       <p className={styles.kicker}>
@@ -181,9 +183,8 @@ export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
           {sizeClass ? <li>Size {sizeClass}</li> : null}
           <li>{plural(task.acceptanceCriteria.length, 'criterion', 'criteria')}</li>
           <li>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual check'}</li>
-          <li className={styles.fence} title={fence.join(', ') || 'Whole repository'}>
-            {fence.length > 0 ? fence[0] + (fence.length > 1 ? ` +${fence.length - 1}` : '') : 'Whole repo'}
-          </li>
+          {scope ? <li className={styles.fence} title={fence.join(', ') || undefined}>{scope}</li> : null}
+          {exclusions ? <li>{exclusions}</li> : null}
         </ul>
       </div>
       <div className={styles.stub}>
@@ -215,7 +216,13 @@ export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
           </div>
           <div>
             <h3>Allowed files</h3>
-            <code>{fence.length ? fence.join(', ') : 'Whole repo'}</code>
+            <code>{fence.length ? fence.join(', ') : exclusions ? 'Any file except those listed below' : 'Whole repo'}</code>
+            {exclusions ? (
+              <>
+                <h3>Excluded files</h3>
+                <code>{prohibitedPaths.join(', ')}</code>
+              </>
+            ) : null}
             <h3>Proof</h3>
             {task.requiredCommands.length ? task.requiredCommands.map((command, i) => <code key={i}>{command}</code>) : <p>Manual check</p>}
           </div>

@@ -20,7 +20,7 @@ function task(over: Partial<TaskSummary> & { id: string; title: string }): TaskS
     ...over,
   };
 }
-const entry = (slug: string, name: string, category: string, t: TaskSummary): QuestBoardEntry => ({ project: { slug, name, category }, task: { ...t, available: !t.claim }, sizeClass: null });
+const entry = (slug: string, name: string, category: string, t: TaskSummary): QuestBoardEntry => ({ project: { slug, name, category }, task: { ...t, available: !t.claim }, prohibitedPaths: [], sizeClass: null });
 
 const entries = [
   entry('motion-foundry', 'Motion Foundry', 'creative-tools', task({ id: 't1', title: 'Export the timeline to WebM', requiredCommands: ['pnpm test'], allowedPaths: ['src/export/**', 'docs/**'] })),
