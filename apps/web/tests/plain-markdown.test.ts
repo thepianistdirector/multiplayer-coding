@@ -126,7 +126,8 @@ describe('inline Markdown in saved prose', () => {
       { kind: 'paragraph', text: '```sh\nnever closed' },
     ]);
     const html = renderToStaticMarkup(createElement(PlainMarkdown, { source: '```\n<b>x</b> & **y**\n```' }));
-    expect(html).toBe('<div class="td-prose"><pre><code>&lt;b&gt;x&lt;/b&gt; &amp; **y**</code></pre></div>');
+    // The pre is the horizontal scroller. Its text must stay literal and keyboard reachable.
+    expect(html).toBe('<div class="td-prose"><pre tabindex="0"><code>&lt;b&gt;x&lt;/b&gt; &amp; **y**</code></pre></div>');
   });
 
   it('shows backslash-escaped characters without the backslash', () => {
