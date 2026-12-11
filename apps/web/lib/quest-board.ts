@@ -102,5 +102,5 @@ export async function loadQuestBoard(app: AppContract, filters: QuestBoardFilter
 /** "creative-tools" → "Creative tools". */
 export function categoryLabel(category: string): string {
   const words = category.replace(/[-_]+/g, ' ').trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : category;
 }
