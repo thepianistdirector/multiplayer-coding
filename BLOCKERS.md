@@ -2,7 +2,7 @@
 
 Decisions and actions only the owner (Lucas) can take. Each entry says what is blocked, why, and the exact action. Agents add entries here and remove them once resolved; history stays in git.
 
-Last updated: 2026-12-10. Item 17 is first because everything merged in the rework waits for it. Item 18 is new.
+Last updated: 2026-12-10. Item 17 is first because it blocks deploying everything merged after slice A4. Item 18 is new.
 
 ## Open
 
@@ -97,5 +97,5 @@ Last updated: 2026-12-10. Item 17 is first because everything merged in the rewo
 
 ### 18. Close pull request #202
 
-- **Note:** #202 is the first review queue, written for runner pull requests before runners were deleted. #224 rebuilt it and is merged. #202 is still open.
+- **Note:** #202 is an earlier review queue, built on the old Pulls page and the file backend, both deleted since. #224 replaced it and is merged. #202 is still open.
 - **Action:** say "close 202", or close it on GitHub.

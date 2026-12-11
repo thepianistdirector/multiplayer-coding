@@ -54,4 +54,6 @@ Merged, not deployed: it waits for the same migrations as B.
   - [x] Home page, signed-in home and Record (#240, #243, #244)
   - [ ] Sign-in: the Clerk widget has no theme of its own, so it stays light in the night theme
   - [ ] Landing first byte under 1 s: measure after the deploy (4.3 s on tanduna.com on 2026-12-10, still the old build)
-- [x] C4 Docs, page titles, redirects (#242, #245, #246, #250, #254, #256, #259, #261)
+- [x] C4 Docs, page titles, redirects (#242, #245, #246, #256, #259)
+
+Also merged: the browser tests run again in CI (#250), web functions nothing called are deleted (#254), and rough edges on settings, docs and the home page are fixed (#261).
