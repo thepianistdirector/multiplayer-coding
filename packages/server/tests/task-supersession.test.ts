@@ -165,7 +165,6 @@ describe('ordinary legacy task supersession', () => {
 
   it('rejects historical pledges and runs through inert stored fixtures', async () => {
     // No runner, pledge acceptance, lease or execution entry point is exercised.
-    await ownerTestPool()!.query("INSERT INTO runners(id,ownership,owner_user_id,name,status,public_key,created_at) VALUES('history-runner','PERSONAL','owner','Inert fixture','REVOKED','fixture',1)");
       await ownerTestPool()!.query("INSERT INTO pledges(id,project_id,task_id,task_revision_hash,runner_id,contributor_id,adapter,capability_label,max_duration_ms,max_attempts,network_policy,status,signature,expires_at,created_at) VALUES('old-pledge',$1,$2,$3,'history-runner','owner','simulated','Inert fixture',1,1,'none','COMPLETED','fixture',1,1)", [projectId, old.id, old.revisionHash]);
     await expect(app.supersedeLegacyTask('owner', slug, input)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     await ownerTestPool()!.query("INSERT INTO runs(id,project_id,task_id,pledge_id,runner_id,status,created_at) VALUES('old-run',$1,$2,'old-pledge','history-runner','COMPLETED',1)", [projectId, old.id]);

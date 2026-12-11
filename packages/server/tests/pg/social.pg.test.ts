@@ -143,7 +143,6 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
       user_mint: boolean;
       user_consume: boolean;
       user_community_join: boolean;
-      user_link_join: boolean;
       user_decide_request: boolean;
       user_generic_notification: boolean;
       service_generic_notification: boolean;
@@ -166,7 +165,6 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
          has_function_privilege('app_user', 'mint_project_invite(text,text,text,text,text,bigint,bigint)', 'EXECUTE') AS user_mint,
          has_function_privilege('app_user', 'consume_project_invite(text,text)', 'EXECUTE') AS user_consume,
          has_function_privilege('app_user', 'join_project_community(text,text,bigint)', 'EXECUTE') AS user_community_join,
-         has_function_privilege('app_user', 'join_project_by_link(text,text,bigint,bigint)', 'EXECUTE') AS user_link_join,
          has_function_privilege('app_user', 'decide_join_request_guarded(text,text,text)', 'EXECUTE') AS user_decide_request,
          has_function_privilege('app_user', 'insert_user_notification(text,text,text,text,bigint)', 'EXECUTE') AS user_generic_notification,
          has_function_privilege('app_service', 'insert_user_notification(text,text,text,text,bigint)', 'EXECUTE') AS service_generic_notification,
@@ -179,7 +177,7 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
       mint: expect.any(String),
       consume: expect.any(String),
       community_join: expect.any(String),
-      link_join: expect.any(String),
+      link_join: null,
       decide_request: expect.any(String),
       generic_notification: expect.any(String),
       builder_request_notification: null,
@@ -189,7 +187,6 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
       user_mint: true,
       user_consume: true,
       user_community_join: true,
-      user_link_join: true,
       user_decide_request: true,
       user_generic_notification: false,
       service_generic_notification: true,

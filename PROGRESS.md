@@ -11,18 +11,20 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
   - [x] Billing and `/pricing` (#207)
   - [x] Supabase sign-in (#208)
   - [x] Needs (#209)
-  - [x] Organizations (#210; pages only, server methods go with the tables in A5)
-  - [x] Join links, join requests and builder slots: the server methods nothing called (#262; tables go in A5)
+  - [x] Organizations (#210; pages only, the permission functions still read the tables, see A5)
+  - [x] Join links, join requests and builder slots: the server methods nothing called (#262; the link table is dropped by A5, the request tables remain)
 - [x] A3 Conversation features
-  - [x] Quest questions (#211; tables go in A5)
-  - [x] Project follows (#212; tables go in A5)
+  - [x] Quest questions (#211; tables dropped by A5)
+  - [x] Project follows (#212; table dropped by A5)
   - [x] Channels and threads: web app and MCP (#213)
-  - [x] Channels and threads: server and the realtime package (#214; tables go in A5)
+  - [x] Channels and threads: server and the realtime package (#214; tables dropped by A5)
 - [x] A4 One backend
   - [x] Web tests run on PostgreSQL
   - [x] Server tests run on PostgreSQL
   - [x] File backend deleted; local development on PostgreSQL
 - [ ] A5 Drop dormant tables
+  - [x] Migration 0084 drops 24 tables, 3 columns and 48 functions nothing reads. Apply it after deploying the code it ships with.
+  - [ ] Still read by live code or permission functions: organizations and their members; invites, join and builder requests; runs, pledges, leases, manifests and build slots; jams and jam teams; the pre-Clerk sign-in tables
 
 ## B. The loop
 

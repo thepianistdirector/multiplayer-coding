@@ -16,10 +16,6 @@ const IDS = {
   unlisted: 'prj_unlisted',
   unlistedOrg: 'prj_unlisted_org',
   ownerGrant: 'grn_owner',
-  asterChannel: 'chn_aster',
-  publicChannel: 'chn_public',
-  asterMessage: 'msg_aster',
-  publicMessage: 'msg_public',
   asterTask: 'tsk_aster',
   publicTask: 'tsk_public',
   asterDraft: 'tsk_aster_draft',
@@ -97,28 +93,6 @@ async function seedMatrix(owner: Pool): Promise<void> {
        id, source, plan_key, key, value, subject_type, subject_id, starts_at, expires_at, priority
      ) VALUES ($1, 'personal_plan', 'personal_free', 'max_personal_runners', '1'::jsonb, 'user', $2, 0, null, 0)`,
     [IDS.ownerGrant, IDS.owner],
-  );
-  await owner.query(
-    `INSERT INTO channels (id, project_id, name, topic, kind) VALUES
-       ($1, $3, 'general', 'aster', 'text'),
-       ($2, $4, 'general', 'public', 'text')`,
-    [IDS.asterChannel, IDS.publicChannel, IDS.aster, IDS.public],
-  );
-  await owner.query(
-    `INSERT INTO messages (id, project_id, channel_id, author_user_id, author_type, body, created_at, deleted_at, nonce)
-     VALUES
-       ($1, $3, $5, $7, 'HUMAN', 'aster secret', $8, null, 'n1'),
-       ($2, $4, $6, $7, 'HUMAN', 'public hello', $8, null, 'n2')`,
-    [
-      IDS.asterMessage,
-      IDS.publicMessage,
-      IDS.aster,
-      IDS.public,
-      IDS.asterChannel,
-      IDS.publicChannel,
-      IDS.owner,
-      now,
-    ],
   );
   await owner.query(
     `INSERT INTO tasks (id, project_id, title, status, revision, revision_id, revision_hash, fields, created_at)
@@ -203,8 +177,6 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
 
   it('anon sees only PUBLIC projects and their content', async () => {
     expect(await projectIds(null)).toEqual([IDS.public]);
-    expect(await ids(null, 'SELECT id FROM channels ORDER BY id')).toEqual([IDS.publicChannel]);
-    expect(await ids(null, 'SELECT id FROM messages ORDER BY id')).toEqual([IDS.publicMessage]);
     expect(await ids(null, 'SELECT id FROM tasks ORDER BY id')).toEqual([IDS.publicTask]);
     const orgMembers = await asUser(app, null, (client) =>
       client.query('SELECT user_id FROM org_members'),
@@ -217,8 +189,6 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
     expect(projects).toEqual([IDS.public]);
     expect(projects).not.toContain(IDS.unlisted);
     expect(projects).not.toContain(IDS.aster);
-    expect(await ids(IDS.outsider, 'SELECT id FROM channels ORDER BY id')).toEqual([IDS.publicChannel]);
-    expect(await ids(IDS.outsider, 'SELECT id FROM messages ORDER BY id')).toEqual([IDS.publicMessage]);
     expect(await ids(IDS.outsider, 'SELECT id FROM tasks ORDER BY id')).toEqual([IDS.publicTask]);
     const orgMembers = await asUser(app, IDS.outsider, (client) =>
       client.query('SELECT user_id FROM org_members'),
@@ -229,12 +199,6 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
   it('member sees Aster content and still cannot enumerate UNLISTED', async () => {
     const projects = await projectIds(IDS.member);
     expect(projects).toEqual([IDS.aster, IDS.public].sort());
-    expect(await ids(IDS.member, 'SELECT id FROM channels ORDER BY id')).toEqual(
-      [IDS.asterChannel, IDS.publicChannel].sort(),
-    );
-    expect(await ids(IDS.member, 'SELECT id FROM messages ORDER BY id')).toEqual(
-      [IDS.asterMessage, IDS.publicMessage].sort(),
-    );
     expect(await ids(IDS.member, 'SELECT id FROM tasks ORDER BY id')).toEqual(
       [IDS.asterTask, IDS.publicTask].sort(),
     );
@@ -244,11 +208,9 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
     expect(orgMembers.rows).toHaveLength(0);
   });
 
-  it('org billing-admin can see Aster project but not channels, messages, or tasks', async () => {
+  it('org billing-admin can see Aster project but not its tasks', async () => {
     const projects = await projectIds(IDS.billing);
     expect(projects).toEqual([IDS.aster, IDS.public].sort());
-    expect(await ids(IDS.billing, 'SELECT id FROM channels ORDER BY id')).toEqual([IDS.publicChannel]);
-    expect(await ids(IDS.billing, 'SELECT id FROM messages ORDER BY id')).toEqual([IDS.publicMessage]);
     expect(await ids(IDS.billing, 'SELECT id FROM tasks ORDER BY id')).toEqual([IDS.publicTask]);
     const orgMembers = await asUser(app, IDS.billing, (client) =>
       client.query<{ user_id: string }>('SELECT user_id FROM org_members ORDER BY user_id'),
@@ -271,20 +233,6 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
     expect(await ids(IDS.owner, 'SELECT id FROM tasks ORDER BY id')).toEqual(
       [IDS.asterTask, IDS.publicTask, ...drafts].sort(),
     );
-  });
-
-  it('denies INSERT into Aster channels for outsiders and anon', async () => {
-    const insert = `INSERT INTO channels (id, project_id, name, topic, kind)
-                    VALUES ('chn_hack', $1, 'hack', 'nope', 'text')`;
-    await expect(
-      asUser(app, null, (client) => client.query(insert, [IDS.aster])),
-    ).rejects.toThrow(/permission denied|row-level security/i);
-    await expect(
-      asUser(app, IDS.outsider, (client) => client.query(insert, [IDS.aster])),
-    ).rejects.toThrow(/permission denied|row-level security/i);
-    await expect(
-      asUser(app, IDS.billing, (client) => client.query(insert, [IDS.aster])),
-    ).rejects.toThrow(/row-level security/i);
   });
 
   it('UNLISTED is absent from enumeration except for its project member', async () => {
@@ -458,12 +406,6 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
   it('denies outsider invalidate_pledge_revision and lock_project_build_slot_quota', async () => {
     const now = Date.now();
     await owner.query(
-      `INSERT INTO runners (
-         id, ownership, owner_user_id, project_id, name, status, public_key, pairing_code_hash, created_at
-       ) VALUES ('rnr_aster', 'PERSONAL', $1, $2, 'box', 'ONLINE', 'pk', null, $3)`,
-      [IDS.owner, IDS.aster, now],
-    );
-    await owner.query(
       `INSERT INTO pledges (
          id, project_id, task_id, task_revision_hash, runner_id, contributor_id, adapter,
          capability_label, max_duration_ms, max_attempts, auto_start, workspace_write,
@@ -510,7 +452,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
     expect(locked.rows[0]?.lock_project_build_slot_quota).not.toBeNull();
   });
 
-  it('DEFINER project/channel/task lookups return no private existence stubs', async () => {
+  it('DEFINER project/task lookups return no private existence stubs', async () => {
     for (const userId of [null, IDS.outsider]) {
       const project = await asUser(app, userId, (client) =>
         client.query<{ name: string | null; visibility: string; description_markdown: string | null }>(
@@ -519,14 +461,6 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
         ),
       );
       expect(project.rows).toEqual([]);
-
-      const channel = await asUser(app, userId, (client) =>
-        client.query<{ name: string | null; project_id: string }>(
-          'SELECT name, project_id FROM lookup_channel_by_id($1)',
-          [IDS.asterChannel],
-        ),
-      );
-      expect(channel.rows).toEqual([]);
 
       const task = await asUser(app, userId, (client) =>
         client.query<{ title: string | null; project_id: string }>(
@@ -587,12 +521,6 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
   it('denies outsider/anon runner writers after a lease is claimed without the token', async () => {
     const now = Date.now();
     await owner.query(
-      `INSERT INTO runners (
-         id, ownership, owner_user_id, project_id, name, status, public_key, pairing_code_hash, created_at
-       ) VALUES ('rnr_matrix', 'PERSONAL', $1, $2, 'box', 'ONLINE', 'pk', null, $3)`,
-      [IDS.owner, IDS.aster, now],
-    );
-    await owner.query(
       `INSERT INTO pledges (
          id, project_id, task_id, task_revision_hash, runner_id, contributor_id, adapter,
          capability_label, max_duration_ms, max_attempts, auto_start, workspace_write,
@@ -631,27 +559,11 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
       client.query('SELECT * FROM lookup_pledge_by_id($1)', ['plg_matrix']),
     );
     expect(hiddenPledge.rows).toEqual([]);
-    const hiddenRunner = await asUser(app, IDS.outsider, (client) =>
-      client.query('SELECT * FROM lookup_runner_by_id($1)', ['rnr_matrix']),
-    );
-    expect(hiddenRunner.rows).toEqual([]);
 
     for (const userId of [null, IDS.outsider]) {
       await expect(
         asUser(app, userId, (client) =>
           client.query('SELECT runner_set_run_status($1, $2, $3)', ['run_aster', 'RUNNING', 'wrong']),
-        ),
-      ).rejects.toThrow(/runner write denied|42501/i);
-      await expect(
-        asUser(app, userId, (client) =>
-          client.query('SELECT runner_append_run_event($1, $2, $3, $4, $5, $6)', [
-            'evt_hack',
-            'run_aster',
-            'log',
-            'nope',
-            now,
-            '',
-          ]),
         ),
       ).rejects.toThrow(/runner write denied|42501/i);
     }
@@ -725,7 +637,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
     ).rejects.toThrow(/permission denied|row-level security/i);
   });
 
-  it('limits PUBLIC DEFINER execute to the two current-access thread policy predicates', async () => {
+  it('leaves no DEFINER function open to PUBLIC', async () => {
     const open = await owner.query<{ signature: string; result_type: string }>(
       `SELECT p.oid::regprocedure::text AS signature, p.prorettype::regtype::text AS result_type
        FROM pg_proc p
@@ -742,14 +654,8 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
          )
        ORDER BY signature`,
     );
-    // PUBLIC reader policies must evaluate these predicates for non-app_user roles.
-    // Require their exact signatures and Boolean results; every other DEFINER,
-    // including all mutation helpers and any overload, must remain closed.
-    expect(open.rows).toEqual([
-      { signature: 'live_thread_root(text,text,text)', result_type: 'boolean' },
-      { signature: 'readable_mention_notification(text)', result_type: 'boolean' },
-      { signature: 'readable_reply_notification(text)', result_type: 'boolean' },
-    ]);
+    // The only ones that were open served chat visibility policies, which went with chat.
+    expect(open.rows).toEqual([]);
   });
 
   it('pins every public DEFINER to trusted schemas and denies schema creation', async () => {

@@ -241,8 +241,6 @@ export type NotificationCategory =
   | 'JAM';
 
 export interface Notification {
-  mentionMessageId?: string | null;
-  replyMessageId?: string | null;
   id: string;
   userId: string;
   title: string;

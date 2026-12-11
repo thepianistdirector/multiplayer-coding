@@ -747,10 +747,10 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
       { proname: 'insert_unclaimed_user', inlined: false },
       { proname: 'lock_email_key', inlined: true },
     ]);
-    // And a grant nothing uses is gone. Both tables refuse a DELETE under FORCE ROW LEVEL
-    // SECURITY today because neither has a DELETE policy, so this was inert — the cost
+    // And a grant nothing uses is gone. The table refuses a DELETE under FORCE ROW LEVEL
+    // SECURITY today because it has no DELETE policy, so this was inert — the cost
     // lands the day someone adds a policy for a good reason and inherits the grant.
-    for (const table of ['join_requests', 'project_join_links'] as const) {
+    for (const table of ['join_requests'] as const) {
       const granted = await harness.owner.query<{ ok: boolean }>(
         'SELECT has_table_privilege($1, $2, $3) AS ok',
         ['app_user', table, 'DELETE'],

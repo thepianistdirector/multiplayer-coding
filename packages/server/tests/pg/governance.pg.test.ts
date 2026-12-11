@@ -196,12 +196,6 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
 
     const at = Date.now();
     await harness.owner.query(
-      `INSERT INTO runners (
-         id, ownership, owner_user_id, project_id, name, status, public_key, pairing_code_hash, created_at
-       ) VALUES ('rnr_1', 'PERSONAL', 'usr_member', $1, 'laptop', 'ONLINE', 'pk', null, $2)`,
-      [project.id, at],
-    );
-    await harness.owner.query(
       `INSERT INTO pledges (
          id, project_id, task_id, task_revision_hash, runner_id, contributor_id, adapter,
          capability_label, max_duration_ms, max_attempts, auto_start, workspace_write,

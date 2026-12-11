@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { insertUser, openPgHarness, projectInput, resetHarness, type PgHarness } from './harness.js';
+import { insertUser, openPgHarness, resetHarness, type PgHarness } from './harness.js';
 
 describe.runIf(process.env.TEST_PG === '1')('postgres notification triage', () => {
   let harness: PgHarness;
@@ -128,51 +128,5 @@ describe.runIf(process.env.TEST_PG === '1')('postgres notification triage', () =
     await expect(
       harness.app.archiveNotifications('usr_alice', Array.from({ length: 101 }, (_, index) => `ntf_${index}`)),
     ).rejects.toMatchObject(invalid);
-  });
-});
-
-// Chat is gone, but its rows and their row-level security stay until the tables are dropped.
-describe.runIf(process.env.TEST_PG === '1')('postgres saved chat notices', () => {
-  let harness: PgHarness;
-
-  beforeAll(async () => {
-    harness = await openPgHarness();
-    await resetHarness(harness);
-  });
-
-  afterAll(async () => {
-    await harness.close();
-  });
-
-  it('hides a reply notice once the reader leaves the project, and keeps ordinary notices', async () => {
-    for (const id of ['usr_owner', 'usr_alice'])
-      await insertUser(harness.owner, { id, email: `${id}@chat-notices.test`, username: id.replace('_', '') });
-    const project = await harness.app.createSeedProject('usr_owner', projectInput('chat-notices'));
-    await harness.app.joinCommunity('usr_alice', project.id);
-    const message = (id: string, root: string | null) =>
-      harness.owner.query(
-        `INSERT INTO messages (id, project_id, channel_id, thread_root_id, author_user_id, author_type, body, nonce, created_at)
-         SELECT $1, project_id, id, $2, 'usr_owner', 'HUMAN', 'Hello', $1, 1 FROM channels WHERE project_id = $3 ORDER BY id LIMIT 1`,
-        [id, root, project.id],
-      );
-    await message('msg_root', null);
-    await message('msg_reply', 'msg_root');
-    await harness.owner.query(
-      `INSERT INTO notifications (id, user_id, title, body, read, category, reply_message_id, created_at)
-       VALUES ('ntf_ordinary', 'usr_alice', 'Ordinary', 'Body', false, NULL, NULL, 100),
-              ('ntf_reply', 'usr_alice', 'Reply', 'Body', false, 'REPLY', 'msg_reply', 200)`,
-    );
-    const listed = async () => (await harness.app.queryInbox('usr_alice')).items.map((item) => item.id);
-    expect(await listed()).toEqual(['ntf_reply', 'ntf_ordinary']);
-
-    await harness.owner.query("DELETE FROM project_members WHERE project_id = $1 AND user_id = 'usr_alice'", [
-      project.id,
-    ]);
-
-    expect(await listed()).toEqual(['ntf_ordinary']);
-    await expect(harness.app.markNotificationRead('usr_alice', 'ntf_reply', true)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-    expect(await harness.app.archiveNotifications('usr_alice', ['ntf_reply'])).toEqual([]);
   });
 });
