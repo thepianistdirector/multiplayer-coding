@@ -60,8 +60,8 @@ type ProjectAction = (state: ProjectFormState, formData: FormData) => Promise<Pr
 
 const VISIBILITY_HELP: Record<string, string> = {
   PUBLIC:
-    'Listed in Explore. Anyone can read it and join for free. Needs a public repository.',
-  UNLISTED: 'Not listed in Explore. Members and invited people can open it.',
+    'Listed on the Projects page. Anyone can read it and join for free. Needs a public repository.',
+  UNLISTED: 'Not listed on the Projects page. Members and invited people can open it.',
   PRIVATE: 'Members and invited people only.',
 };
 
@@ -636,7 +636,7 @@ export function ProjectCreateForm({
             <Field
               field="tagline"
               label="Tagline"
-              hint="One line, shown in Explore."
+              hint="One line, shown in the project list."
               value={values.tagline}
               onChange={(value) => setField('tagline', value)}
               error={errorFor('tagline')}

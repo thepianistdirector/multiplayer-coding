@@ -89,7 +89,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
       {glossary.length > 0 ? (
         <section id="glossary" className={styles.section} aria-labelledby="glossary-title">
           <h2 id="glossary-title">Glossary</h2>
-          <dl>
+          <dl className={styles.glossary}>
             {glossary.map((entry) => (
               <div key={entry.term}><dt><strong>{entry.term}</strong></dt><dd>{entry.meaning}</dd></div>
             ))}

@@ -15,7 +15,7 @@
 .section > p + p { margin-top: 10px; }
 .quickstart { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; list-style: none; padding: 0; }
 .quickstart li { min-width: 0; }
-.number { display: block; color: var(--text-muted); font-size: 12px; font-family: var(--font-mono); margin-bottom: 12px; }
+.number { display: grid; place-items: center; width: 28px; height: 28px; margin-bottom: 12px; border: 1.5px solid var(--border-strong); border-radius: 50%; color: var(--text-primary); font-size: 13px; font-weight: 750; }
 .quickstart h3 { font-size: 15px; font-weight: 750; }
 .quickstart p { color: var(--text-secondary); font-size: 14px; line-height: 1.6; margin: 8px 0 12px; }
 .quickstart a { font-size: 13px; }
@@ -28,6 +28,9 @@
 .guides strong { display: block; color: var(--text-primary); font-size: 15px; font-weight: 750; }
 .guides span span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
 .badge { display: inline-block; padding: 2px 7px; border: 1px solid var(--border-subtle); border-radius: 5px; color: var(--text-muted); font-size: 11px; line-height: 1.5; font-weight: 400; vertical-align: middle; }
+.glossary { margin: 0; border-top: 1px solid var(--border-subtle); }
+.glossary > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 4px 24px; padding: 14px 6px; border-bottom: 1px solid var(--border-subtle); font-size: 14px; line-height: 1.55; }
+.glossary dd { margin: 0; color: var(--text-secondary); }
 .endpoint { margin: 20px 0 12px; }
 .endpoint code { display: inline-block; overflow-wrap: anywhere; font-size: 13px; color: var(--text-primary); }
 .tools summary { padding: 14px 4px; cursor: pointer; color: var(--text-primary); overflow-wrap: anywhere; font-size: 12px; }
@@ -42,8 +45,9 @@
 @media (max-width: 650px) {
   .page { padding: 28px 16px 64px; }
   .quickstart { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .quickstart li { padding-left: 28px; position: relative; }
-  .number { position: absolute; left: 0; top: 2px; }
+  .quickstart li { padding-left: 40px; position: relative; }
+  .number { position: absolute; left: 0; top: -4px; }
+  .glossary > div { grid-template-columns: minmax(0, 1fr); }
   .guides a { gap: 10px; }
   .guides span span { font-size: 13px; }
   .search input { flex-basis: 100%; }

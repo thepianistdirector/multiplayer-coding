@@ -353,7 +353,7 @@ export function validateProjectForm(values: ProjectFormValues, context: ProjectV
   }
 
   const tagline = values.tagline.trim();
-  if (!tagline) errors.push({ field: 'tagline', message: 'Write a one-line tagline; it is shown in Explore.' });
+  if (!tagline) errors.push({ field: 'tagline', message: 'Write a one-line tagline; it is shown in the project list.' });
   else if (tagline.length > TAGLINE_MAX) {
     errors.push({ field: 'tagline', message: `Keep the tagline to ${TAGLINE_MAX} characters.` });
   }

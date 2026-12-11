@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { SiteFrame } from '../../../../components/tanduna/Frame';
+import { notFound, redirect } from 'next/navigation';
+import { AppFrame } from '../../../../components/tanduna/Frame';
 import { GitHubRepositoryConnection } from '../../../../components/tanduna/GitHubRepositoryConnection';
-import { ContentTitle, Group } from '../../../../components/tanduna/LocationBar';
+import { Bar, ContentTitle, Group } from '../../../../components/tanduna/LocationBar';
 import { ProjectBar } from '../../../../components/tanduna/ProjectNav';
 import { QuestRuleSetting } from '../../../../components/tanduna/QuestRuleSetting';
 import { isPublicProject } from '../../../../components/tanduna/labels';
 import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
+import { authReturnEntry } from '../../../../lib/auth-return';
 import { publicRepositoryConnection } from '../../../../lib/github-connection-handlers';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import { pageTitle, publicMetadata } from '../../../../lib/page-title';
@@ -35,7 +36,7 @@ export default async function ProjectSettings({
   const user = await currentActor();
   const app = await getApp();
   const project = await loadOrNotFound(() => app.getPublicProject(projectSlug, user?.id ?? null));
-  if (!user) notFound();
+  if (!user) redirect(authReturnEntry('/auth/sign-in', `/projects/${project.slug}/settings`));
   const [capabilities, canEditDetails] = await Promise.all([
     app.capabilitiesFor(user.id, project),
     app.canEditProjectIdentity(user.id, project.slug),
@@ -63,50 +64,47 @@ export default async function ProjectSettings({
   ].filter((editor) => editor !== null);
 
   return (
-    <SiteFrame
+    <AppFrame
       viewer={{ displayName: user.displayName, username: user.username }}
       subnav={<ProjectBar project={project} canManage={canConnect} />}
-      footer={false}
     >
-      {/* Same left edge as the project bar above it. */}
-      <main className="td-wrap pt-8 pb-16">
-        <div className="max-w-[720px]">
-          <ContentTitle title="Settings" sub={`What you can change in ${project.name}.`} />
-          <div className="mt-6 rounded-lg border border-[var(--border-subtle)] p-4">
-            <GitHubRepositoryConnection
-              key={project.slug}
-              projectSlug={project.slug}
-              initialConnection={publicRepositoryConnection(connection)}
-              canConnect={canConnect}
-              enabled={process.env.GITHUB_CONNECTION_MODE === 'live'}
-              {...(github ? { callbackStatus: github } : {})}
-            />
-          </div>
-          {questRule?.canChange ? (
-            <QuestRuleSetting
-              projectSlug={project.slug}
-              requireQuest={questRule.requireQuest}
-              action={setQuestRuleAction}
-            />
-          ) : null}
-          {editors.length > 0 ? (
-            <Group id="project-page-title" title="Project page">
-              <ul className="td-list">
-                {editors.map((editor) => (
-                  <li key={editor.href} className="td-row">
-                    <div className="td-row-main">
-                      <Link href={editor.href} className="td-row-title">
-                        {editor.label}
-                      </Link>
-                      <span className="td-row-sub">{editor.hint}</span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </Group>
-          ) : null}
+      <Bar crumbs={[{ label: project.name, href: `/projects/${project.slug}` }, { label: 'Settings' }]} />
+      <main className="td-content td-content-narrow">
+        <ContentTitle title="Settings" sub={`What you can change in ${project.name}.`} />
+        <div className="mt-6 rounded-lg border border-[var(--border-subtle)] p-4">
+          <GitHubRepositoryConnection
+            key={project.slug}
+            projectSlug={project.slug}
+            initialConnection={publicRepositoryConnection(connection)}
+            canConnect={canConnect}
+            enabled={process.env.GITHUB_CONNECTION_MODE === 'live'}
+            {...(github ? { callbackStatus: github } : {})}
+          />
         </div>
+        {questRule?.canChange ? (
+          <QuestRuleSetting
+            projectSlug={project.slug}
+            requireQuest={questRule.requireQuest}
+            action={setQuestRuleAction}
+          />
+        ) : null}
+        {editors.length > 0 ? (
+          <Group id="project-page-title" title="Project page">
+            <ul className="td-list">
+              {editors.map((editor) => (
+                <li key={editor.href} className="td-row">
+                  <div className="td-row-main">
+                    <Link href={editor.href} className="td-row-title">
+                      {editor.label}
+                    </Link>
+                    <span className="td-row-sub">{editor.hint}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Group>
+        ) : null}
       </main>
-    </SiteFrame>
+    </AppFrame>
   );
 }
