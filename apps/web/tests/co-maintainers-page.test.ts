@@ -41,6 +41,11 @@ const submit = (fields: { username: string } | { userId: string }) => {
 };
 
 describe('co-maintainers on the members page', () => {
+  it('links each name to that person’s Record', async () => {
+    mock.app.mockResolvedValue(await createSeededTestApp());
+    expect(await page(null)).toMatch(/<a [^>]*href="\/u\/bob"[^>]*>Bob Maintainer<\/a>/);
+  });
+
   it('lets the owner, and only the owner, add and remove them', async () => {
     mock.app.mockResolvedValue(await createSeededTestApp());
     expect(await page(null)).not.toContain('Add maintainer');

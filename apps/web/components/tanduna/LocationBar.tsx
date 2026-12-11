@@ -83,10 +83,10 @@ export function Bar({
 /** View bar: filters and display controls for the list below. Only real controls go here. */
 export function ViewBar({ label, children }: { label?: string; children: ReactNode }) {
   return (
-    <div className="td-viewbar">
+    <section className="td-viewbar" aria-label="List filters">
       {label ? <span className="td-viewbar-label">{label}</span> : null}
       {children}
-    </div>
+    </section>
   );
 }
 

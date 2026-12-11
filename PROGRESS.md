@@ -59,3 +59,5 @@ Deployed on 2026-12-10.
 - [x] C4 Docs, page titles, redirects (#242, #245, #246, #256, #259)
 
 Also merged: the browser tests run again in CI (#250), web functions nothing called are deleted (#254), rough edges on settings, docs and the home page are fixed (#261), and claim dates, category names and roadmap separators read the same everywhere (#266).
+
+Checked on tanduna.com on 2026-12-11: axe on 14 public pages at 1280 and 390 px, light and dark, found no serious violation. It found two labels outside any page region, fixed together with a gap: a person's name on a quest or on Members now opens their Record.

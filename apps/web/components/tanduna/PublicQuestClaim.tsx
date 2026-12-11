@@ -8,7 +8,7 @@ import { SubmitButton } from './SubmitButton';
 
 /** What the public quest page can say about its claim, decided on the server from saved state. */
 export type PublicQuestClaimState =
-  | { kind: 'claimed'; name: string; mine: boolean; since: string; ends?: string | null; note: string | null; needsGitHub: boolean; justClaimed: boolean; canRelease: boolean }
+  | { kind: 'claimed'; name: string; profile?: string | null; mine: boolean; since: string; ends?: string | null; note: string | null; needsGitHub: boolean; justClaimed: boolean; canRelease: boolean }
   | { kind: 'waiting' }
   | { kind: 'unavailable' }
   | { kind: 'sign-in'; href: string }
@@ -59,7 +59,8 @@ function ClaimBody({
   releaseAction: TaskFormAction;
 }) {
   switch (state.kind) {
-    case 'claimed':
+    case 'claimed': {
+      const who = <b>{state.mine ? 'You' : state.name}</b>;
       return (
         <>
           {state.justClaimed ? (
@@ -68,7 +69,7 @@ function ClaimBody({
             </p>
           ) : null}
           <p className="td-more !mt-0">
-            <b>{state.mine ? 'You' : state.name}</b> · {state.note ?? `since ${state.since}`}
+            {state.profile ? <Link href={state.profile} className="td-link">{who}</Link> : who} · {state.note ?? `since ${state.since}`}
           </p>
           {state.ends ? <p className="td-more text-[12px]">{state.ends}</p> : null}
           {state.needsGitHub ? (
@@ -82,6 +83,7 @@ function ClaimBody({
           {state.canRelease ? <ReleaseForm slug={slug} taskId={taskId} action={releaseAction} /> : null}
         </>
       );
+    }
     case 'waiting':
       return <p className="td-more !mt-0">Nobody yet. It opens once its prerequisites are done.</p>;
     case 'unavailable':

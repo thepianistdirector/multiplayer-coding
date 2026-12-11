@@ -9,7 +9,7 @@ import type { NewQuestOptions, Project, Proposal, ProposalOption, Task, TaskMode
 import { requireClaimablePublicationState, requireClosedPrerequisites, normalizeTaskNote, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from '../task-claims.js';
 import type { ProjectHomeView, ProjectProposalListView, ProjectTaskListView, ScopedProposalView, ScopedTaskView } from '../query-types.js';
 import { toProposalSummary, toTaskSummary } from '../query-types.js';
-import { asEpoch, asEpochOrNull, assertChildVisibleByGuc, findProjectMember, loadPublicProfiles, loadProjectById, loadVisibleProjectBySlug, mapProjectMember, projectOrgCapabilitiesPg, requireCapPg } from './authz.js';
+import { asEpoch, asEpochOrNull, assertChildVisibleByGuc, findProjectMember, loadPublicProfiles, loadPublicProfileSummaries, loadProjectById, loadVisibleProjectBySlug, mapProjectMember, projectOrgCapabilitiesPg, requireCapPg } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
 import { createTaskWorkBrief, type TaskWorkBrief } from '../task-work-brief.js';
 import { withActor, withService } from './client.js';
@@ -192,9 +192,12 @@ async function lockTask(tx: PoolClient, taskId: string): Promise<Task> {
 }
 
 async function taskSummary(tx: PoolClient, task: Task) {
-  const names = await loadPublicProfiles(tx, task.claim ? [task.claim.userId] : []);
+  const profiles = await loadPublicProfileSummaries(tx, task.claim ? [task.claim.userId] : []);
+  const claimant = task.claim ? profiles.get(task.claim.userId) : undefined;
   const publications = await taskPublications.publicationSummaries(tx, task.projectId);
-  return { ...toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined), ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}) };
+  const summary = toTaskSummary(task, claimant?.displayName);
+  if (summary.claim && claimant) summary.claim.username = claimant.username;
+  return { ...summary, ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}) };
 }
 
 export async function createProposal(

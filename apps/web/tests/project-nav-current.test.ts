@@ -1,6 +1,7 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { ViewBar } from '../components/tanduna/LocationBar';
 import { ProjectBar } from '../components/tanduna/ProjectNav';
 
 const route = vi.hoisted(() => ({ pathname: '/' }));
@@ -26,6 +27,11 @@ function current(pathname: string, canManage = true): string[] {
   route.pathname = pathname;
   return [...render(canManage).matchAll(/<a\b[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/a>/g)].map(([, inner]) => text(inner!));
 }
+
+it('keeps the project’s name and the list filters inside named regions', () => {
+  expect(render()).toMatch(/^<section [^>]*aria-label="Project"/);
+  expect(renderToStaticMarkup(createElement(ViewBar, { label: 'Show', children: 'filters' }))).toMatch(/^<section [^>]*aria-label="List filters"/);
+});
 
 it('offers the same sections on every project page, and settings only to maintainers', () => {
   const everyone: [string, string][] = [

@@ -73,6 +73,8 @@ export interface MemberSummary {
   role: string;
   sponsored: boolean;
   displayName: string;
+  /** Their public profile's address, when they have chosen one. */
+  username?: string | null;
 }
 
 export interface OrgMemberSummary {
@@ -98,7 +100,8 @@ export interface TaskSummary {
   goal: string;
   requiredCommands: readonly string[];
   allowedPaths: readonly string[];
-  claim: { userId: string; displayName: string; claimedAt: number; note: string | null } | null;
+  /** `username` is filled where the name links to the person's profile (the single quest view). */
+  claim: { userId: string; displayName: string; username?: string | null; claimedAt: number; note: string | null } | null;
   modelRequirement: TaskModelRequirement | null;
 }
 

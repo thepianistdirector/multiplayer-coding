@@ -8,6 +8,7 @@ import { isMaintainerRole, roleLabel, roleRank } from '../../../../components/ta
 import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
+import { publicProfilePath } from '../../../../lib/profile-form';
 import { listProjectMembers, type MemberSummary } from '../../../../lib/scoped';
 import { setCoMaintainerAction } from './actions';
 import { projectSectionMetadata } from '../../../../lib/page-title';
@@ -34,7 +35,13 @@ function MemberRows({ members, viewerId, ownerOf }: { members: MemberSummary[]; 
           {/* One name and a short tag: a 112px start keeps one tag beside the name on phones; two tags still wrap. */}
           <div className="td-row-main basis-28">
             <p className="td-row-title m-0">
-              {member.displayName}
+              {member.username ? (
+                <Link href={publicProfilePath(member.username)} className="td-link">
+                  {member.displayName}
+                </Link>
+              ) : (
+                member.displayName
+              )}
               {member.userId === viewerId ? <span className="ml-2 text-[12px] font-normal text-[var(--text-muted)]">you</span> : null}
             </p>
           </div>
