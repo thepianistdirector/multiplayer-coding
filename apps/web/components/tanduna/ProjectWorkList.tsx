@@ -38,7 +38,7 @@ export function readinessSummary(r: TaskReadiness): string {
 
 /**
  * Task rows: status, title, the facts a contributor scans for (acceptance
- * criteria, saved revision), the status word, and the saved brief. The brief is a
+ * criteria, how it is checked), the status word, and the saved brief. The brief is a
  * plain anchor to the existing Markdown route, like the task page: the browser
  * owns the attachment. Downloading it reserves nothing and proves no work.
  */
@@ -70,15 +70,16 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
                 {/* JSX leaves no space between facts; <wbr /> gives each boundary a line-break opportunity. */}
                 <wbr />
                 <span className="whitespace-nowrap">
-                  {task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual proof'}
+                  {task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual check'}
                 </span>
-                <wbr />
                 {task.allowedPaths.some((path) => path !== '**') ? (
-                  <span>
-                    <code className="td-row-fence">{task.allowedPaths.filter((path) => path !== '**')[0]}</code>
-                  </span>
+                  <>
+                    <wbr />
+                    <span>
+                      <code className="td-row-fence">{task.allowedPaths.filter((path) => path !== '**')[0]}</code>
+                    </span>
+                  </>
                 ) : null}
-                <span className="whitespace-nowrap">rev {task.revision}</span>
               </p>
             </div>
             <div className="td-row-meta">

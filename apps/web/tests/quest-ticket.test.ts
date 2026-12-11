@@ -145,6 +145,14 @@ describe('the quest page reads as a ticket', () => {
     expect(handOff(render({ task: taken }))).not.toContain('td-btn-primary');
   });
 
+  it('stops telling whoever holds the quest to claim it', () => {
+    const taken = { ...open, status: 'CLAIMED', claim: { userId: 'user-ana', displayName: 'Ana', claimedAt: 0, note: null } } as unknown as SavedTask;
+    const mine = render({ task: taken, holding: true });
+    expect(mine).toContain('<b>You claimed it.</b>');
+    expect(mine).not.toContain('<b>Claim it.</b>');
+    expect(render()).toContain('<b>Claim it.</b>');
+  });
+
   it('links the pull request that merged it', () => {
     const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, claim: null, mergedHref: 'https://github.com/acme/neon-colony/pull/12' });
     expect(html).toContain('<a href="https://github.com/acme/neon-colony/pull/12">Merged in pull request #12</a>');

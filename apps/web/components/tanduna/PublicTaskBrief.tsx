@@ -198,7 +198,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           <section aria-labelledby="ship-title">
             <h2 id="ship-title">How to ship it</h2>
             <ol className={styles.route}>
-              <li><b>Claim it.</b> It is yours for 48 hours, or as long as your pull request is open.</li>
+              <li><b>{holding ? 'You claimed it.' : 'Claim it.'}</b> It is yours for 48 hours, or as long as your pull request is open.</li>
               <li><b>Copy the brief into your coding agent</b>, or <a href={briefHref}>download it</a>.</li>
               <li><b>Open a pull request</b>{repositoryLink ? <> on {repositoryLink}</> : null} from the branch <code className={styles.term}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.</li>
             </ol>

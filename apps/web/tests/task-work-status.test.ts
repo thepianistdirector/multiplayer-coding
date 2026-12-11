@@ -62,7 +62,9 @@ describe('ordinary publication-aware task readiness', () => {
       expect(html).toContain(`>${label}</span>`);
       expect(html).not.toContain('>Ready<');
       expect(html).toContain('/projects/project/quests/task/brief');
-      expect(html).toContain('rev 1');
+      // The revision number is bookkeeping; the quest page keeps it under Quest details.
+      expect(html).not.toContain('rev 1');
+      expect(html).toContain('Manual check');
     }
     // A draft row says "Draft" once, in its status tag, not again in the facts line.
     const draftRow = renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [task('READY', draft)] }));
@@ -79,5 +81,11 @@ describe('ordinary publication-aware task readiness', () => {
     const html = renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [fenced] }));
     // The separator is drawn before each fact span, so the chip must sit inside its span, not be one.
     expect(html).toContain('<span><code class="td-row-fence">src/**</code></span>');
+  });
+
+  it('ends the facts on a fact when there is no path chip, so no separator dangles', () => {
+    const html = renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [task('READY')] }));
+    // CSS draws a separator after every fact that is not the last child, and a trailing <wbr> counts as one.
+    expect(html).toContain('Manual check</span></p>');
   });
 });
