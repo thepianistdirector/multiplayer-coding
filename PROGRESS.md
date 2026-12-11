@@ -2,6 +2,14 @@
 
 Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-coding/issues/203). Audit behind it: [docs/rethink/2026-12-09-audit.md](docs/rethink/2026-12-09-audit.md). Owner actions: [BLOCKERS.md](BLOCKERS.md).
 
+## December 11 follow-up
+
+- [#281](https://github.com/thepianistdirector/multiplayer-coding/pull/281) made long code examples keyboard accessible. On the live ML-Q66 ticket a keyboard could reach both ends of a 920 px example and leave it at 390 and 1440 px.
+- [#280](https://github.com/thepianistdirector/multiplayer-coding/pull/280) aligned the board, project quest lists and MCP. At verification time all 899 public results across 19 pages agreed with the available filter. That was 282 available, 616 waiting and one held.
+- The owner approved recording only verified work. TD-202 and TD-203 now link to merged PRs #190 and #198 in production. TD-204 remains open until the earlier pull request verdicts ship and the criteria are verified. Skip the update if its revision or claim changes.
+- The obsolete GitHub review queue PR #202 was closed. Its branch remains. #224 provides review in production.
+- The root owns the interface redesign. The [release checklist](https://github.com/thepianistdirector/multiplayer-coding/issues/203#issuecomment-7633022092) tracks the reviewed revision, deployment and production evidence.
+
 ## A. Delete
 
 - [x] A1 Clean repo, honest CI (#204)
@@ -55,7 +63,6 @@ Deployed on 2026-12-10.
 
 - [x] C1 Design system, layout, quest page (#234, #235, #236, #237, #253)
 - [x] C2 Board, projects and project tabs (#238, #239, #241, #248, #251, #252, #255, #257, #258, #260)
-  - Availability follow-up (#203). The board, project lists and MCP now use the available filter's prerequisite check. On 2026-12-11 an isolated PostgreSQL preview at 390 and 1440 px covered waiting, a successful claim, a second contributor's refused claim, agent handoff and release. Production verification is tracked in the issue.
 - [x] C3 Me, Record, sign-in, landing
   - [x] Home page, signed-in home and Record (#240, #243, #244)
   - [x] Sign-in: the Clerk widget follows the night theme (#265, checked on tanduna.com on 2026-12-10)

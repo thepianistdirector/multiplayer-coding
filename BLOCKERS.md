@@ -22,11 +22,6 @@ Last updated: 2026-12-11.
 - **Why the owner:** rewriting stored user text is a data change in production.
 - **Action:** answer yes or no to a one-line migration that rewrites bios exactly equal to `<display name> on MULTIPLAYER` to `<display name> on Tanduna`. It matches the text, not edit history: a bio someone edited back to exactly that text is rewritten too.
 
-### 4. Design lane model
-
-- **Note:** the project skill `tanduna-fable-design` asks for Fable 5.1 at Medium for design sessions. Your global rule (subagents only Opus 5.5, GPT-6.2 Astra or Gemini 4 Neon; the root builds) took precedence, so the root Opus built the UI passes and Astra and Neon reviewed them.
-- **Action:** confirm, or say if design work should go back to Fable.
-
 ### 5. Domain and old host
 
 - **Note:** the Vercel project is suspended and no longer serves tanduna.com (DNS and the Worker on Cloudflare do). The domain renews on 2027-09-04.
@@ -56,18 +51,7 @@ Last updated: 2026-12-11.
 - **Why the owner:** they are your projects' public labels. Design review #162 asked for bulk recategorization to be a separate, owner-approved data change.
 - **Action:** say "propose them". An agent then shows you a table of the 22 projects with each current category and a proposed one (such as games, science, climate or developer tools) and changes nothing yet. You approve or amend the table; only then does it apply the approved rows with compare-and-swap, using the current values shown in the table as the expected values, and list each change in the morning summary. Or set them yourself.
 
-### 15. Mark TD-202, TD-203 and TD-204 done
-
-- **Note:** all three were built as maintainer pull requests on 2026-12-09 and are live: TD-202 in #190 (with #192 and #194), TD-203 in #198 and TD-204 in #199. Each touched files outside its quest's fence, so the Gauntlet could not close them. On 2026-12-11 they still showed Open and Waiting on the board.
-- **Why the owner:** you have not asked for these three to be closed.
-- **Action:** say "mark TD-202, TD-203 and TD-204 done". An agent marks each one done with its pull request number.
-
 ### 16. Project covers weigh 13 MB on the Projects page
 - **Note:** measured on 2026-12-09, the 22 covers linked from Explore and the landing add up to 13.0 MB; the largest is a 3.1 MB PNG. Covers load lazily, so a visit downloads the ones that scroll into view, but each is served whole from Postgres (#44 keeps media there), which is heavy on phones.
 - **Why the owner:** shrinking existing covers rewrites your projects' stored images. A code change that resizes new uploads in the browser is ordinary work and can go ahead without you.
 - **Action:** say "re-encode the covers" (an agent downloads each cover, re-encodes it to WebP at most 1600 px wide, shows you a before/after table and replaces it only after you approve the table), or "leave them".
-
-### 18. Close pull request #202
-
-- **Note:** #202 is an earlier review queue, built on the old Pulls page and the file backend, both deleted since. #224 replaced it and is merged. #202 is still open.
-- **Action:** say "close 202", or close it on GitHub.
