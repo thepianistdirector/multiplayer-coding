@@ -62,7 +62,9 @@ describe('ordinary publication-aware task readiness', () => {
       expect(html).toContain(`>${label}</span>`);
       expect(html).not.toContain('>Ready<');
       expect(html).toContain('/projects/project/quests/task/brief');
-      expect(html).toContain('rev 1');
+      // The revision number is bookkeeping; the quest page keeps it under Quest details.
+      expect(html).not.toContain('rev 1');
+      expect(html).toContain('Manual check');
     }
     // A draft row says "Draft" once, in its status tag, not again in the facts line.
     const draftRow = renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [task('READY', draft)] }));

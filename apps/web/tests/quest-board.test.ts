@@ -62,7 +62,7 @@ describe('quest board markup', () => {
     expect(html).toContain('2 criteria');
     expect(html).toContain('1 proof command');
     expect(html).toContain('src/export/** +1');
-    expect(html).toContain('Manual proof');
+    expect(html).toContain('Manual check');
     expect(html).toContain('Whole repo');
     expect(html).toContain('Claimed · Rae');
     expect(html).toContain('3 open quests');
