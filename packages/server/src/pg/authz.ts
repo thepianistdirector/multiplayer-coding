@@ -13,7 +13,6 @@
 import {
   assertCanViewProject,
   assertCapability,
-  canViewProject,
   CAPABILITIES,
   capabilitiesForOrgRole,
   capabilitiesForProjectRole,

@@ -2,7 +2,7 @@ import type { TaskPlanningRequirements } from './task-planning-requirements.js';
 import type { TaskSupersession } from './task-supersession.js';
 import type { TaskPublicationSummary } from './task-publication-types.js';
 import type { PollAdvisoryInput, PollMode, PollVoterSnapshot, PollWeightPolicy } from '@multiplayer/domain';
-import type { ProfileSkill, ProfileLink, Notification, NotificationCategory, Organization, Project, ProjectCampaignLink, ProjectCampaignStorySection, TaskClaim, TaskModelRequirement, User } from './models.js';
+import type { ProfileSkill, ProfileLink, Notification, NotificationCategory, Project, ProjectCampaignLink, ProjectCampaignStorySection, TaskClaim, TaskModelRequirement, User } from './models.js';
 
 export interface AuthSessionResult {
   token: string;
