@@ -3,12 +3,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { taskWorkStatus, type TaskWorkPublication } from '../lib/task-work-status';
 import { ProjectWorkListTasks, readinessSummary, type TaskReadiness } from '../components/tanduna/ProjectWorkList';
-import type { TaskSummary } from '../lib/scoped';
+import type { ProjectTaskPage } from '@multiplayer/server';
+
+type TaskSummary = ProjectTaskPage['tasks'][number];
 
 const draft: TaskWorkPublication = { state: 'DRAFT', publicationId: null, snapshotHash: null, reviewStatus: null, reviewEvidenceKind: null };
 const submitted: TaskWorkPublication = { ...draft, state: 'SUBMITTED', publicationId: 'pub', snapshotHash: 'snapshot', reviewStatus: 'PENDING' };
 const task = (status: TaskSummary['status'], publication?: TaskWorkPublication): TaskSummary => ({
-  id: 'task', title: 'Saved task', status, revision: 1, acceptanceCriteria: [], goal: '', requiredCommands: [], allowedPaths: [], claim: null,
+  id: 'task', title: 'Saved task', status, available: status === 'READY' && publication?.state !== 'DRAFT' && publication?.state !== 'SUBMITTED', revision: 1, acceptanceCriteria: [], goal: '', requiredCommands: [], allowedPaths: [], claim: null,
   ...(publication ? { publication: { ...publication, roadmapPosition: null, dependsOnTaskIds: [] } } : {}),
 } as TaskSummary);
 
@@ -47,13 +49,24 @@ describe('ordinary publication-aware task readiness', () => {
   });
 
   it('summarises open quests by state and says when nothing can be picked', () => {
-    const counts = (over: Partial<TaskReadiness>): TaskReadiness => ({ ready: 0, underway: 0, backlog: 0, unpublished: 0, closed: 0, open: 0, ...over });
-    expect(readinessSummary(counts({ ready: 1, underway: 1, backlog: 1, unpublished: 3, open: 6, closed: 2 })))
-      .toBe('1 Ready, 1 claimed or underway, 1 planned, 3 awaiting publication.');
+    const counts = (over: Partial<TaskReadiness>): TaskReadiness => ({ ready: 0, available: 0, underway: 0, backlog: 0, unpublished: 0, closed: 0, open: 0, ...over });
+    expect(readinessSummary(counts({ ready: 1, available: 1, underway: 1, backlog: 1, unpublished: 3, open: 6, closed: 2 })))
+      .toBe('1 ready to claim, 1 waiting, 1 claimed or underway, 3 awaiting publication.');
     expect(readinessSummary(counts({ unpublished: 2, open: 2 }))).toBe('2 awaiting publication.');
     expect(readinessSummary(counts({ underway: 1, unpublished: 1, open: 2 }))).toBe('1 claimed or underway, 1 awaiting publication.');
     expect(readinessSummary(counts({}))).toBe('No quests yet.');
     expect(readinessSummary(counts({ closed: 1 }))).toBe('All quests done or cancelled.');
+  });
+
+  it('distinguishes a waiting quest from a ready one even when both are saved as READY', () => {
+    const waiting = { ...task('READY'), available: false };
+    const html = renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [waiting] }));
+    expect(html).toContain('>Waiting<');
+    expect(html).not.toContain('>Ready<');
+    const backlog = { ...task('BACKLOG'), available: true };
+    expect(renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [backlog] }))).toContain('>Backlog<');
+    expect(readinessSummary({ open: 2, ready: 2, available: 1, closed: 0, backlog: 0, underway: 0, unpublished: 0 }))
+      .toBe('1 ready to claim, 1 waiting.');
   });
 
   it('renders publication-aware row labels and unchanged saved brief links', () => {

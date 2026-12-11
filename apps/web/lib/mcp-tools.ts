@@ -1,6 +1,7 @@
 import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, GAUNTLET_SIZE_CLASSES, isDomainError, normalizeGauntletSettings, PROJECT_SLUG_MAX, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
 import type { AppContract, InboxQuery, ProjectMedia, ProjectMediaSelection } from '@multiplayer/server';
 import { parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
+import { clearPublicReadCache } from './public-read-cache';
 
 type JsonObject = Record<string, unknown>;
 
@@ -348,8 +349,8 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.quests.list',
       title: 'Find quests',
-      description: 'Without projectSlug: open quests across every public project, unclaimed first; filter with query and available. With projectSlug: that project’s quests, with view (open by default, closed or all) and status as well. Pass nextCursor (or page.nextCursor) back as cursor with the same filters for the next page.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), query: { type: 'string', maxLength: 200 }, available: { type: 'boolean', description: 'true keeps only quests you can claim now: nobody holds them and their prerequisites are finished.' }, limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 }, cursor: stringSchema('Cursor from the previous page.', 16000), view: { type: 'string', enum: ['open', 'closed', 'all'] }, status: { type: 'string', enum: TASK_STATUSES } }),
+      description: 'Each quest has an available flag. Set available to true to find unclaimed quests with all prerequisites done or closed. Without projectSlug, search open quests across public projects, unclaimed first. With projectSlug, filter by view (open by default, closed or all) and saved status too. Pass nextCursor (or page.nextCursor) back as cursor with the same filters for the next page.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), query: { type: 'string', maxLength: 200 }, available: { type: 'boolean', description: 'true keeps unclaimed quests with no unfinished prerequisites. Role and claim limits still apply.' }, limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 }, cursor: stringSchema('Cursor from the previous page.', 16000), view: { type: 'string', enum: ['open', 'closed', 'all'] }, status: { type: 'string', enum: TASK_STATUSES } }),
       annotations: readAnnotations,
     },
     mutates: false,
@@ -368,7 +369,7 @@ const tools: RegisteredTool[] = [
         const { total, quests } = await app.searchPublicQuests({ q: query.trim(), available: input.available === true, limit, offset });
         return {
           total,
-          quests: quests.map(({ project, task, sizeClass }) => ({ id: task.id, projectSlug: project.slug, projectName: project.name, title: task.title, goal: task.goal, status: task.status, size: sizeClass, claimedBy: task.claim?.displayName ?? null })),
+          quests: quests.map(({ project, task, sizeClass }) => ({ id: task.id, projectSlug: project.slug, projectName: project.name, title: task.title, goal: task.goal, status: task.status, available: task.available, size: sizeClass, claimedBy: task.claim?.displayName ?? null })),
           nextCursor: offset + limit < total ? String(offset + limit) : null,
         };
       }
@@ -910,7 +911,10 @@ export async function callTandunaMcpTool(
   try {
     const result = await tool.run(context, argumentsValue);
     mutationReturned = tool.mutates;
-    if (tool.mutates) await context.saveApp(context.app);
+    if (tool.mutates) {
+      await context.saveApp(context.app);
+      if (name.startsWith('tanduna.quests.')) clearPublicReadCache();
+    }
     return success(result);
   } catch (error) {
     if (!mutationReturned && error instanceof ToolInputError) return failure(error.message, 'INVALID_INPUT', 'Correct the named argument using this tool inputSchema before retrying.');

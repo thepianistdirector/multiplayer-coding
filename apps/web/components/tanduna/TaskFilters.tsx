@@ -84,11 +84,11 @@ export function TaskFilters({ base, filters }: { base: string; filters: SavedTas
         </div>
         {filters.available ? (
           <p id="task-available-help" className="td-hint !mt-0">
-            Unclaimed Backlog and Ready quests.
+            Unclaimed quests with all prerequisites done or closed.
           </p>
         ) : (
           <span id="task-available-help" className="sr-only">
-            Unclaimed Backlog and Ready quests.
+            Unclaimed quests with all prerequisites done or closed.
           </span>
         )}
       </form>

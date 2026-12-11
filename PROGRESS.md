@@ -55,6 +55,7 @@ Deployed on 2026-12-10.
 
 - [x] C1 Design system, layout, quest page (#234, #235, #236, #237, #253)
 - [x] C2 Board, projects and project tabs (#238, #239, #241, #248, #251, #252, #255, #257, #258, #260)
+  - Availability follow-up (#203). The board, project lists and MCP now use the available filter's prerequisite check. On 2026-12-11 an isolated PostgreSQL preview at 390 and 1440 px covered waiting, a successful claim, a second contributor's refused claim, agent handoff and release. Production verification is tracked in the issue.
 - [x] C3 Me, Record, sign-in, landing
   - [x] Home page, signed-in home and Record (#240, #243, #244)
   - [x] Sign-in: the Clerk widget follows the night theme (#265, checked on tanduna.com on 2026-12-10)

@@ -3,6 +3,7 @@ import { type AppContract, type User } from '@multiplayer/server';
 import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
+import { loadQuestBoard, readQuestFilters } from '../lib/quest-board';
 
 const fields = {
   title: 'Parse empty files',
@@ -58,16 +59,18 @@ describe('MCP quest tools', () => {
   });
 
   it('takes a new account from finding a quest to holding its brief', async () => {
-    const { owner, newcomer } = await fixture();
+    const { app, owner, newcomer } = await fixture();
     const created = await owner('tanduna.quests.create', { projectSlug: 'parser', fields, publish: true });
     const questId = created.structuredContent.quest.id as string;
 
     const found = await newcomer('tanduna.quests.list', {});
     expect(found.structuredContent).toMatchObject({
       total: 1,
-      quests: [{ id: questId, projectSlug: 'parser', title: fields.title, claimedBy: null }],
+      quests: [{ id: questId, projectSlug: 'parser', title: fields.title, claimedBy: null, available: true }],
     });
 
+    const front = async () => (await loadQuestBoard(app, readQuestFilters({}))).quests[0]!.task;
+    expect((await front()).claim).toBeNull();
     const claimed = await newcomer('tanduna.quests.claim', { projectSlug: 'parser', questId });
     expect(claimed.structuredContent.quest).toMatchObject({ id: questId, status: 'CLAIMED' });
     expect(claimed.structuredContent.brief).toContain(fields.title);
@@ -76,8 +79,12 @@ describe('MCP quest tools', () => {
     expect(claimed.structuredContent.nextStep).toContain('Link your GitHub account');
 
     expect((await newcomer('tanduna.quests.list', { available: true })).structuredContent.total).toBe(0);
+    expect((await owner('tanduna.quests.list', {})).structuredContent.quests).toMatchObject([{ id: questId, available: false }]);
+    expect((await owner('tanduna.quests.list', { projectSlug: 'parser' })).structuredContent.quests).toMatchObject([{ id: questId, available: false }]);
+    expect((await front()).claim?.userId).toBe('newcomer');
     const released = await newcomer('tanduna.quests.release', { questId });
     expect(released.structuredContent.quest).toMatchObject({ id: questId, status: 'READY' });
+    expect((await front()).claim).toBeNull();
   });
 
   it('reads a quest, its brief and its Gauntlet rules in one call', async () => {

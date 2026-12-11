@@ -13,17 +13,19 @@
  */
 export const PUBLIC_READ_TTL_MS = 30_000;
 
-const cache = new Map<string, { storedAt: number; value: unknown }>();
+let cache = new Map<string, { storedAt: number; value: unknown }>();
 
 export async function cachedPublicRead<T>(key: string, load: () => Promise<T>, now: () => number = Date.now): Promise<T> {
-  const hit = cache.get(key);
+  // A mutation replaces this map. A slow earlier read can then only fill the retired map.
+  const current = cache;
+  const hit = current.get(key);
   if (hit && now() - hit.storedAt < PUBLIC_READ_TTL_MS) return hit.value as T;
   const value = await load();
-  cache.set(key, { storedAt: now(), value });
+  current.set(key, { storedAt: now(), value });
   return value;
 }
 
-/** Tests build a fresh app per case; they clear the isolate cache between cases (tests/setup.ts). */
+/** Invalidate this isolate's board and counts after a change to public work. */
 export function clearPublicReadCache(): void {
-  cache.clear();
+  cache = new Map();
 }

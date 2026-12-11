@@ -23,11 +23,15 @@ export interface TaskViewCounts {
   open: number;
   closed: number;
 }
+export interface ListedTask extends TaskSummary {
+  /** Matches the available filter. The claim still checks the person's role and limit. */
+  available: boolean;
+}
 export interface ProjectTaskPage {
   project: Project;
-  tasks: TaskSummary[];
+  tasks: ListedTask[];
   /** All visible saved tasks, before display filters. */
-  totals: TaskViewCounts & { ready: number; underway: number; backlog: number; unpublished: number };
+  totals: TaskViewCounts & { ready: number; available: number; underway: number; backlog: number; unpublished: number };
   /** Search/status/availability matches, before selecting an open/closed view. */
   filteredCounts: TaskViewCounts;
   page: {

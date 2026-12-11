@@ -53,8 +53,6 @@ export default async function TasksPage({
   const canCreate = user ? (await app.capabilitiesFor(user.id, project)).has('task.create') : false;
   const filtered = hasTaskFilters(filters);
   const base = `/projects/${project.slug}/quests`;
-  // Readiness comes from saved task status only; no repository or license fact is read here.
-  const readiness = totals;
 
   return (
     <>
@@ -89,7 +87,7 @@ export default async function TasksPage({
         <ContentTitle
           title="Quests"
           count={totals.all}
-          sub={totals.all > 0 ? readinessSummary(readiness) : undefined}
+          sub={totals.all > 0 ? readinessSummary(totals) : undefined}
           actions={
             canCreate ? (
               <Link href={`${base}/new`} className="td-btn td-btn-primary">

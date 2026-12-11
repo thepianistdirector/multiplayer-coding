@@ -20,7 +20,7 @@ function task(over: Partial<TaskSummary> & { id: string; title: string }): TaskS
     ...over,
   };
 }
-const entry = (slug: string, name: string, category: string, t: TaskSummary): QuestBoardEntry => ({ project: { slug, name, category }, task: t, sizeClass: null });
+const entry = (slug: string, name: string, category: string, t: TaskSummary): QuestBoardEntry => ({ project: { slug, name, category }, task: { ...t, available: !t.claim }, sizeClass: null });
 
 const entries = [
   entry('motion-foundry', 'Motion Foundry', 'creative-tools', task({ id: 't1', title: 'Export the timeline to WebM', requiredCommands: ['pnpm test'], allowedPaths: ['src/export/**', 'docs/**'] })),
@@ -67,6 +67,17 @@ describe('quest board markup', () => {
     expect(html).toContain('Claimed · Rae');
     expect(html).toContain('3 open quests');
     expect(html).toContain('Ready to claim');
+  });
+
+  it('distinguishes two unclaimed tickets with the same saved READY status', () => {
+    const waiting = { ...entries[0]!, task: { ...entries[0]!.task, available: false } };
+    const html = render({ quests: [waiting, entries[1]!, entries[2]!] });
+    const tickets = html.split('<h2').slice(1);
+    expect(tickets[0]).toContain('>Waiting<');
+    expect(tickets[0]).not.toContain('>Open<');
+    expect(tickets[0]).toContain('/quests/t1/brief');
+    expect(tickets[1]).toContain('Claimed · Rae');
+    expect(tickets[2]).toContain('>Ready to claim<');
   });
 
   it('links to the pages before and after this one, and to none when there is only one', () => {

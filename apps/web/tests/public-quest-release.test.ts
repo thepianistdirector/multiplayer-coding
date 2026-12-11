@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { PublicQuestClaim, type PublicQuestClaimState } from '../components/tanduna/PublicQuestClaim';
 import { authReturnEntry } from '../lib/auth-return';
 import { publicClaimState } from '../lib/public-quest-claim';
+import { loadQuestBoard, readQuestFilters } from '../lib/quest-board';
 import { createTestApp, testQuery } from '../../../packages/server/tests/helpers/test-app';
 
 const state = vi.hoisted(() => ({
@@ -29,7 +30,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const { publicReleaseAction } = await import('../app/projects/[projectSlug]/quests/[taskId]/claim-action');
+const { publicClaimAction, publicReleaseAction } = await import('../app/projects/[projectSlug]/quests/[taskId]/claim-action');
 
 const SLUG = 'release-fixture';
 
@@ -70,9 +71,15 @@ describe('release a claim from the public quest page', () => {
 
   it('gives the quest back to the board, and a second press changes nothing', async () => {
     const { app, task, quest } = await fixture();
-    await app.claimTask('bea', task.id, null);
+    const front = async () => (await loadQuestBoard(app, readQuestFilters({}))).quests[0]!.task;
+    expect((await front()).claim).toBeNull();
     state.actor = { id: 'bea' };
+    expect(await redirected(() => publicClaimAction({ status: 'idle' }, form(task.id)))).toBe(`${quest}?claim=claimed`);
+    expect((await front()).claim?.userId).toBe('bea');
+    expect(state.persisted).toBe(1);
+    state.persisted = 0;
     expect(await redirected(() => publicReleaseAction({ status: 'idle' }, form(task.id)))).toBe(`${quest}?claim=released`);
+    expect((await front()).claim).toBeNull();
     const back = (await app.getScopedTask(SLUG, task.id, 'owner')).task;
     expect(back.status).toBe('READY');
     expect(back.claim).toBeNull();

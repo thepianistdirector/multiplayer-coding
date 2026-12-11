@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AppContract } from '@multiplayer/server';
-import { cachedPublicRead, PUBLIC_READ_TTL_MS } from '../lib/public-read-cache';
+import { cachedPublicRead, clearPublicReadCache, PUBLIC_READ_TTL_MS } from '../lib/public-read-cache';
 import { countOpenQuests, loadQuestBoard, readQuestFilters } from '../lib/quest-board';
 
 describe('public read cache', () => {
@@ -20,6 +20,16 @@ describe('public read cache', () => {
     await loadQuestBoard(requestApp(), readQuestFilters({ q: 'parser' }));
     await loadQuestBoard(requestApp(), readQuestFilters({ q: 'parser' }));
     expect(searchPublicQuests).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not let a slow read overwrite a claim made while the read was pending', async () => {
+    let finish!: (value: string) => void;
+    const earlier = cachedPublicRead('board', () => new Promise<string>((resolve) => { finish = resolve; }));
+    clearPublicReadCache();
+    await cachedPublicRead('board', async () => 'claimed');
+    finish('open');
+    await expect(earlier).resolves.toBe('open');
+    await expect(cachedPublicRead('board', async () => 'unexpected')).resolves.toBe('claimed');
   });
 
   it('reads again after the window and never stores a failure', async () => {

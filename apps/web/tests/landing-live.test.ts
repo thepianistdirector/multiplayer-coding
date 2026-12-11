@@ -24,7 +24,7 @@ function twentyTwoProjects() {
   mocks.searchProjects.mockResolvedValue(Array.from({ length: 22 }, (_, n) => project(n)));
   mocks.listPublicProjectCards.mockImplementation(async (ids: string[]) => ids.map(card));
   mocks.getPublicQuestFacets.mockResolvedValue({ open: 640, categories: [] });
-  mocks.searchPublicQuests.mockResolvedValue({ total: 600, quests: [{ project: { slug: 'project-3', name: 'Project 3', category: '' }, task: { id: 't1', title: 'Fix the parser' }, sizeClass: null }] });
+  mocks.searchPublicQuests.mockResolvedValue({ total: 600, quests: [{ project: { slug: 'project-3', name: 'Project 3', category: '' }, task: { id: 't1', title: 'Fix the parser', available: true }, sizeClass: null }] });
 }
 
 async function wholePage(): Promise<string> {

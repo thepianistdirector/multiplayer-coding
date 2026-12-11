@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { SiteFrame, type Viewer } from './Frame';
 import { Icon } from './Icon';
-import { plural } from './labels';
+import { humanize, plural } from './labels';
 import { QUEST_SIZES, categoryLabel, openQuestCount, questFilterHref, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../../lib/quest-board';
 import styles from './QuestBoard.module.css';
 
@@ -171,8 +171,10 @@ export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
       <div className={styles.stub}>
         {task.claim ? (
           <span className={styles.claimed}>Claimed · {task.claim.displayName}</span>
+        ) : task.available ? (
+          <span className={styles.open}>Ready to claim</span>
         ) : (
-          <span className={styles.open}>Open</span>
+          <span className={styles.waiting}>{task.status === 'READY' || task.status === 'BACKLOG' ? 'Waiting' : humanize(task.status)}</span>
         )}
         <a
           href={`/projects/${project.slug}/quests/${task.id}/brief`}

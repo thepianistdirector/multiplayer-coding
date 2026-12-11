@@ -1,7 +1,15 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import type { TaskSummary } from '../src/query-types.js';
 import type { ProjectTaskPage, TaskPageRequest } from '../src/task-list-page.js';
 import { encodeTaskCursor, normalizeTaskPage } from '../src/task-list-page.js';
 import { taskPageFields, taskPageFixture } from './helpers/task-page-fixture.js';
+
+// This fixture has no dependencies. Derive availability from the independent, unpaged read.
+function listed(task: TaskSummary) {
+  const available = !task.claim && ['BACKLOG', 'READY'].includes(task.status)
+    && ['PUBLISHED', 'LEGACY_UNREVIEWED'].includes(task.publication?.state ?? '');
+  return { ...task, available };
+}
 
 describe('bounded task pagination', () => {
   let fixture: Awaited<ReturnType<typeof taskPageFixture>>;
@@ -105,7 +113,7 @@ describe('bounded task pagination', () => {
       const legacy = await fixture.app.listProjectTasks(fixture.project.slug, viewer);
       const pages = await traverse({ view: 'all' }, viewer);
       const orderedLegacy = [...legacy.tasks].sort((a, b) => (a.id < b.id ? -1 : 1));
-      expect(pages.flatMap((page) => page.tasks)).toEqual(orderedLegacy);
+      expect(pages.flatMap((page) => page.tasks)).toEqual(orderedLegacy.map(listed));
       expect(pages[0]!.totals.all).toBe(viewer ? 1000 : 900);
       expect(pages[0]!.totals.all).toBe(legacy.tasks.length);
       expect(pages[0]!.totals.open + pages[0]!.totals.closed).toBe(legacy.tasks.length);
@@ -151,7 +159,7 @@ describe('bounded task pagination', () => {
         )
         .sort((a, b) => (a.id < b.id ? -1 : 1));
       if (input.view === 'closed') expected.reverse();
-      expect(pages.flatMap((page) => page.tasks)).toEqual(expected);
+      expect(pages.flatMap((page) => page.tasks)).toEqual(expected.map(listed));
       for (const page of pages) {
         expect(page.filteredCounts).toEqual(counts);
         expect(page.page.total).toBe(expected.length);
@@ -160,6 +168,7 @@ describe('bounded task pagination', () => {
           open: 750,
           closed: 250,
           ready: 125,
+          available: legacy.filter((task) => listed(task).available).length,
           underway: 450,
           backlog: 100,
           unpublished: 75,
@@ -265,7 +274,7 @@ describe('bounded task pagination', () => {
     const page = await load({ view: 'all' });
     for (const id of taskIds)
       expect(page.tasks.find((task) => task.id === id)).toEqual(
-        legacy.tasks.find((task) => task.id === id),
+        listed(legacy.tasks.find((task) => task.id === id)!),
       );
     expect(page.tasks.find((task) => task.id === taskIds[1])?.publication).toMatchObject({
       state: 'SUBMITTED',

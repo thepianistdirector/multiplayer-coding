@@ -94,12 +94,27 @@ describe('the quest page reads as a ticket', () => {
   it('does not stamp a quest Open while the one before it is unfinished', () => {
     const waitingOn = (status: string) => render({ publication: publication('PUBLISHED', ['tsk_first']), prerequisites: [{ taskId: 'tsk_first', title: 'Plant the seeds', status, read: 'available' }] });
     expect(waitingOn('READY')).toContain('data-stamp="draft">Waiting<');
+    expect(waitingOn('READY')).not.toContain('<b>Claim it.</b>');
+    expect(waitingOn('READY')).not.toContain('Copy for my agent');
+    expect(unfolded(waitingOn('READY'))).toContain('read the brief');
+    expect(waitingOn('READY')).toContain('href="/quests?open=1"');
+    expect(waitingOn('READY')).toContain('Plant the seeds');
     expect(waitingOn('DONE')).toContain('data-stamp="open">Open<');
+    expect(waitingOn('DONE')).toContain('<b>Claim it.</b>');
   });
 
   it('does not claim a quest is waiting when the one before it could not be read', () => {
     const html = render({ publication: publication('PUBLISHED', ['tsk_first']), prerequisites: [{ taskId: 'tsk_first', title: null, status: null, read: 'failed' }] });
     expect(html).toContain('data-stamp="draft">Unconfirmed<');
+    expect(html).not.toContain('<b>Claim it.</b>');
+  });
+
+  it.each(['no-role', 'unavailable'] as const)('does not tell a reader to claim when the claim box reports %s', (claimKind) => {
+    const html = render({ claimKind });
+    expect(html).not.toContain('<b>Claim it.</b>');
+    expect(html).not.toContain('Copy the brief into your coding agent');
+    expect(html).not.toContain('Copy for my agent');
+    expect(html).toContain('Download Markdown brief');
   });
 
   it('keeps the saved network and permission limits in the details', () => {
@@ -151,7 +166,7 @@ describe('the quest page reads as a ticket', () => {
     const taken = { ...open, status: 'CLAIMED', claim: { userId: 'user-ana', displayName: 'Ana', claimedAt: 0, note: null } } as unknown as SavedTask;
     const handOff = (html: string) => html.match(/<button[^>]*class="([^"]*)"[^>]*>Copy for my agent</)?.[1];
     expect(handOff(render({ task: taken, holding: true }))).toContain('td-btn-primary');
-    expect(handOff(render({ task: taken }))).not.toContain('td-btn-primary');
+    expect(render({ task: taken })).not.toContain('Copy for my agent');
   });
 
   it('stops telling whoever holds the quest to claim it', () => {
@@ -159,6 +174,9 @@ describe('the quest page reads as a ticket', () => {
     const mine = render({ task: taken, holding: true });
     expect(mine).toContain('<b>You claimed it.</b>');
     expect(mine).not.toContain('<b>Claim it.</b>');
+    const someoneElse = render({ task: taken });
+    expect(someoneElse).not.toContain('<b>Claim it.</b>');
+    expect(someoneElse).toContain('href="/quests?open=1"');
     expect(render()).toContain('<b>Claim it.</b>');
   });
 

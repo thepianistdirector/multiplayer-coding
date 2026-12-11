@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
+import { clearPublicReadCache } from '../../../../../lib/public-read-cache';
 
 /**
  * The scheduled upkeep. A scheduler calls this with `Authorization: Bearer
@@ -34,5 +35,6 @@ export async function POST(request: Request) {
   const reconciled = await app.reconcileGauntlet(RECONCILE_LIMIT);
   const releasedClaims = await app.releaseExpiredClaims();
   await saveApp(app);
+  if (releasedClaims || reconciled.length) clearPublicReadCache();
   return Response.json({ ok: true, reconciled, releasedClaims });
 }
