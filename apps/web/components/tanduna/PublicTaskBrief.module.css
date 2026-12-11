@@ -367,6 +367,16 @@
   border-radius: 4px;
 }
 
+/* Finished work keeps the list without boxes: nothing records which ones were ticked. */
+.criteria[data-boxes='false'] li::before {
+  width: 6px;
+  height: 6px;
+  margin: 9px 6px 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
 .criteria p {
   margin: 0;
   color: var(--text-primary);

@@ -171,7 +171,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
         <section aria-labelledby="criteria-title">
           <h2 id="criteria-title">Done when</h2>
           {criteria.length > 0 ? (
-            <ul className={styles.criteria} role="list">
+            <ul className={styles.criteria} role="list" data-boxes={!finished}>
               {criteria.map((criterion, index) => (
                 <li key={`${index}:${criterion}`}>
                   <p>{criterion}</p>
