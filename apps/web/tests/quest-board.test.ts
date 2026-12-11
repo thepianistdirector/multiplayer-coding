@@ -42,6 +42,8 @@ describe('quest board filters', () => {
     expect(questFilterHref({ ...filters, page: 3 }, { unclaimed: false })).toBe('/quests?q=webm&category=science');
     expect(questFilterHref(filters, { page: 2 })).toBe('/quests?q=webm&category=science&open=1&page=2');
     expect(categoryLabel('creative-tools')).toBe('Creative tools');
+    // A category made only of separators still has a name to show and to click.
+    expect(categoryLabel('---')).toBe('---');
     expect(questFilterHref(filters, { category: '' })).toBe('/quests?q=webm&open=1');
     expect(questFilterHref(none, {})).toBe('/quests');
   });
