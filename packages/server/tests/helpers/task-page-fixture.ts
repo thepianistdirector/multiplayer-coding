@@ -85,10 +85,6 @@ export async function taskPageFixture() {
       [JSON.stringify(rows), project.id],
     );
     await owner.query(
-      'INSERT INTO task_revisions(id,task_id,revision,revision_hash,fields,created_at) SELECT revision_id,id,revision,revision_hash,fields,created_at FROM tasks WHERE project_id=$1',
-      [project.id],
-    );
-    await owner.query(
       "UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE project_id=$1 AND right(task_id,4)::int % 10 <> 0",
       [project.id],
     );

@@ -15,7 +15,6 @@ export async function seedPledge(app: TestApp, quest: Quest, userId: string) {
   const pledgeId = `plg_${quest.id}`;
   const createdAt = Date.now();
   const expiresAt = createdAt + 3_600_000;
-  await sql("INSERT INTO runners (id, ownership, owner_user_id, name, status, public_key, created_at) VALUES ($1, 'PERSONAL', $2, 'Old runner', 'OFFLINE', 'public-key', $3)", [runnerId, userId, createdAt]);
     await sql("INSERT INTO pledges (id, project_id, task_id, task_revision_hash, runner_id, contributor_id, adapter, capability_label, max_duration_ms, max_attempts, network_policy, status, signature, expires_at, created_at) VALUES ($1, $2, $3, 'old', $4, $5, 'simulated', 'old', 60000, 1, 'none', 'OFFERED', 'old', $6, $7)", [pledgeId, quest.projectId, quest.id, runnerId, userId, expiresAt, createdAt]);
   return { runnerId, pledgeId };
 }
