@@ -23,7 +23,7 @@ function sections(slug: string, canManage: boolean): { label: string; href: stri
 /** Under the top bar on a project's pages: which project this is and its sections. */
 export function ProjectBar({ project, canManage = false }: { project: ProjectNavProject; canManage?: boolean }) {
   return (
-    <div className="td-projectbar">
+    <section className="td-projectbar" aria-label="Project">
       <div className="td-wrap td-projectbar-inner">
         <p className="td-projectbar-name">
           <span>{project.name}</span>
@@ -37,6 +37,6 @@ export function ProjectBar({ project, canManage = false }: { project: ProjectNav
           ))}
         </nav>
       </div>
-    </div>
+    </section>
   );
 }

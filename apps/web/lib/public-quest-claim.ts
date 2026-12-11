@@ -3,6 +3,7 @@ import type { AppContract, TaskSummary } from '@multiplayer/server';
 import type { PublicQuestClaimState } from '../components/tanduna/PublicQuestClaim';
 import { formatDate, formatMoment } from '../components/tanduna/labels';
 import { authReturnEntry } from './auth-return';
+import { publicProfilePath } from './profile-form';
 import { prerequisiteHold, type TaskPrerequisite } from './task-prerequisites';
 
 type ClaimReadApp = Pick<AppContract, 'getSourceControlIdentity' | 'loadProjectWorkspace'>;
@@ -44,6 +45,7 @@ export async function publicClaimState({
       kind: 'claimed',
       // The view falls back to the raw user ID when it has no name; never print that.
       name: claim.displayName && claim.displayName !== claim.userId ? claim.displayName : 'A contributor',
+      profile: claim.username ? publicProfilePath(claim.username) : null,
       mine,
       since: formatDate(claim.claimedAt),
       // Only a plain claim runs out; work underway or in review keeps it.
