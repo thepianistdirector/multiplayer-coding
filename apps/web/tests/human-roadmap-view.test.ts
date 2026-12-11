@@ -41,7 +41,7 @@ describe('human roadmap', () => {
     expect(html).toContain('Wave 1 · Dec 8–21: fixtures');
     expect(html).toContain('1 of 2 done');
     expect(html).toContain('<a href="/projects/demo/quests/t1"');
-    expect(html).toContain('Formula fixtures</a><span class="td-muted"> — Users get correct totals.</span>');
+    expect(html).toContain('Formula fixtures</a><span class="td-muted"> · Users get correct totals.</span>');
     expect(html).not.toContain('Details follow here.');
     expect(html.indexOf('Office matrix')).toBeGreaterThan(html.indexOf('Wave 2'));
     expect(html.indexOf('Loose quest')).toBeGreaterThan(html.indexOf('More quests'));
@@ -65,11 +65,12 @@ describe('human roadmap', () => {
     expect(html).toContain('Current title');
     expect(html).not.toContain('Reviewed title');
     expect(html).not.toContain('Reviewed goal.');
-    expect(html).toContain('— Edited after review');
+    expect(html).toContain('· Edited after review');
     expect(html).toContain('Moved to');
     expect(html).toContain('href="/p/demo/proposals/prop2"');
     expect(html).not.toContain('Old goal.');
     expect(html).toContain('Still as reviewed.');
+    expect(html).not.toContain('—');
   });
 
   it('keeps both labels when an edited quest later moves', () => {
@@ -82,7 +83,7 @@ describe('human roadmap', () => {
       }],
     });
     expect(html).toContain('Current title');
-    expect(html).toContain('— Edited after review');
+    expect(html).toContain('· Edited after review');
     expect(html).toContain('Moved to');
     expect(html).not.toContain('Reviewed goal.');
   });

@@ -1,5 +1,6 @@
 import { TaskPublicationStatus } from './TaskPublicationStatus';
 import { taskWorkStatus } from '../../lib/task-work-status';
+import { categoryLabel } from '../../lib/quest-board';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type {
@@ -325,7 +326,7 @@ export function CampaignProject({
               ) : null}
               <div>
                 <dt>Category</dt>
-                <dd>{project.category || 'Not set'}</dd>
+                <dd>{project.category ? categoryLabel(project.category) : 'Not set'}</dd>
               </div>
               <div>
                 <dt>Status</dt>

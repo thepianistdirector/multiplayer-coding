@@ -210,17 +210,17 @@ export function HumanRoadmap({
                       <Link className="td-link" href={`/projects/${projectSlug}/quests/${quest.taskId}`} prefetch={false}>
                         <InlineCode text={quest.editedTitle ?? quest.title} />
                       </Link>
-                      {quest.editedTitle != null ? <span className="td-muted"> — Edited after review</span> : null}
+                      {quest.editedTitle != null ? <span className="td-muted"> · Edited after review</span> : null}
                       {quest.movedTo ? (
                         <span className="td-muted">
-                          {' '}— Moved to{' '}
+                          {' '}· Moved to{' '}
                           <Link className="td-link" href={quest.movedTo.href} prefetch={false}>
                             <InlineCode text={quest.movedTo.title} />
                           </Link>
                         </span>
                       ) : null}
                       {quest.editedTitle == null && !quest.movedTo && quest.goal ? (
-                        <span className="td-muted"> — <InlineCode text={questLine(quest.goal)} /></span>
+                        <span className="td-muted"> · <InlineCode text={questLine(quest.goal)} /></span>
                       ) : null}
                     </li>
                   ))}

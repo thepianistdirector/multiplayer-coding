@@ -112,7 +112,7 @@ describe('public quest claim state', () => {
 
   it('names who holds the claim, never the raw user ID', async () => {
     const claimed = { ...open, status: 'CLAIMED', claim: { userId: 'usr_b', displayName: 'Bea', claimedAt: Date.UTC(2026, 11, 9), note: null } };
-    expect(await publicClaimState(input({ task: claimed as never }))).toMatchObject({ kind: 'claimed', name: 'Bea', mine: false, since: '2026-12-09' });
+    expect(await publicClaimState(input({ task: claimed as never }))).toMatchObject({ kind: 'claimed', name: 'Bea', mine: false, since: 'Dec 9, 2026' });
     const unnamed = { ...claimed, claim: { ...claimed.claim, displayName: 'usr_b' } };
     expect(await publicClaimState(input({ task: unnamed as never }))).toMatchObject({ name: 'A contributor' });
     const mine = await publicClaimState(input({ task: claimed as never, viewerId: 'usr_b', justClaimed: true, app: readApp([], false) }));

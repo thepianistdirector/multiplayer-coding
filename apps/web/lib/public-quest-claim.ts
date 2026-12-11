@@ -1,7 +1,7 @@
 import { capabilitiesForProjectRole, CLAIM_LASTS_MS, type ProjectRole } from '@multiplayer/domain';
 import type { AppContract, TaskSummary } from '@multiplayer/server';
 import type { PublicQuestClaimState } from '../components/tanduna/PublicQuestClaim';
-import { formatMoment } from '../components/tanduna/labels';
+import { formatDate, formatMoment } from '../components/tanduna/labels';
 import { authReturnEntry } from './auth-return';
 import { prerequisiteHold, type TaskPrerequisite } from './task-prerequisites';
 
@@ -45,7 +45,7 @@ export async function publicClaimState({
       // The view falls back to the raw user ID when it has no name; never print that.
       name: claim.displayName && claim.displayName !== claim.userId ? claim.displayName : 'A contributor',
       mine,
-      since: new Date(claim.claimedAt).toISOString().slice(0, 10),
+      since: formatDate(claim.claimedAt),
       // Only a plain claim runs out; work underway or in review keeps it.
       ends: task.status !== 'CLAIMED'
         ? null

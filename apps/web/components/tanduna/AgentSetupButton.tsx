@@ -21,7 +21,7 @@ export function AgentSetupButton({ className = 'td-btn td-btn-primary' }: { clas
 
   return <div className="mt-3">
     <button type="button" className={className} onClick={copy}>
-      {copied ? 'Copied — paste into your agent' : 'Copy setup for my agent'}
+      {copied ? 'Copied. Paste it into your agent' : 'Copy setup for my agent'}
     </button>
     <span className="sr-only" role="status">{copied ? 'Setup brief copied to clipboard.' : manual ? 'Automatic copy is unavailable. Select and copy the brief below.' : ''}</span>
     {manual ? <div className="mt-3">
