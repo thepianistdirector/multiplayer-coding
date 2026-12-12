@@ -368,6 +368,14 @@ describe('row view', () => {
     });
   });
 
+  it('does not turn incomplete addresses and broken escapes into different destinations', () => {
+    for (const targetUrl of ['https:/example.test/review', 'https:example.test', 'https:///example.test', '/projects/invalid%zz', '/bad%', '/a b']) {
+      expect(row({ id: 'ntf_bad', createdAt: 1, targetUrl }).targetHref, targetUrl).toBeNull();
+    }
+    expect(classifyTargetUrl('/quests?q=map%20view')?.href).toBe('/quests?q=map%20view');
+    expect(classifyTargetUrl('HTTPS://example.test/one%20two')?.href).toBe('https://example.test/one%20two');
+  });
+
   it('shows the secondary timestamp only where it explains the view', () => {
     const item = row({ id: 'ntf_a', createdAt: 100, read: true, readAt: 200, archivedAt: 300 });
     expect(secondaryMoment(item, 'ALL')).toBeNull();

@@ -31,6 +31,7 @@ import {
 } from '../../lib/inbox-triage';
 import { Empty } from './Empty';
 import { Icon } from './Icon';
+import { NotificationTitle } from './NotificationTitle';
 import styles from './InboxTriage.module.css';
 
 type TriageAction = (state: InboxActionState, formData: FormData) => Promise<InboxActionState>;
@@ -248,7 +249,8 @@ export function InboxTriage({
         <EmptyView query={query} context={emptyContext} emptiedBy={emptiedBy} nextCursor={nextCursor} />
       ) : (
         <ul className={styles.list}>
-          {rows.map((row) => {
+          {rows.map((row, index) => {
+            const descriptionId = row.body ? `inbox-notice-${index}` : undefined;
             const isSelected = selectedSet.has(row.id);
             const secondary = secondaryMoment(row, query.state);
             const actionLabel = row.read ? 'Mark unread' : 'Mark read';
@@ -270,9 +272,14 @@ export function InboxTriage({
                 <div className={styles.rowMain}>
                   <p className={styles.title}>
                     {row.read ? null : <span className="sr-only">Unread: </span>}
-                    <RowTitle row={row} />
+                    <NotificationTitle
+                      title={row.title}
+                      target={row.targetHref ? { href: row.targetHref, external: row.targetExternal } : null}
+                      className={styles.titleLink}
+                      descriptionId={descriptionId}
+                    />
                   </p>
-                  {row.body ? <p className={styles.body}>{row.body}</p> : null}
+                  {row.body ? <p className={styles.body} id={descriptionId}>{row.body}</p> : null}
                   <p className={styles.meta}>
                     {row.categoryLabel ? (
                       <>
@@ -333,25 +340,6 @@ export function InboxTriage({
         </nav>
       ) : null}
     </div>
-  );
-}
-
-/** The title is the destination only when the server saved one; otherwise it is plain text. */
-function RowTitle({ row }: { row: InboxRowView }) {
-  if (!row.targetHref) return <>{row.title}</>;
-  if (row.targetExternal) {
-    return (
-      <a href={row.targetHref} className={styles.titleLink} rel="noreferrer">
-        {row.title}
-        <Icon name="external" size={12} />
-        <span className="sr-only"> (external link)</span>
-      </a>
-    );
-  }
-  return (
-    <Link href={row.targetHref} className={styles.titleLink}>
-      {row.title}
-    </Link>
   );
 }
 
