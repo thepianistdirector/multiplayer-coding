@@ -16,35 +16,38 @@ export function projectProgressDisplay(value: ProjectProgress): ProgressSummary 
 }
 
 /**
- * Public discovery cards in one backend read: anonymous progress, latest activity and cover for
- * each public project. A project that stopped being discoverable after the search gets null for
- * all three, as the per-project NOT_FOUND path did.
+ * Public discovery cards in one backend read: anonymous progress, availability, activity and cover.
+ * A project that stopped being discoverable after search gets null for each value.
  */
 export async function loadPublicDiscoveryCards(
   app: Pick<AppContract, 'listPublicProjectCards'>,
   projects: Pick<Project, 'id'>[],
 ): Promise<{
+  available: Record<string, number | null>;
   covers: Record<string, ProjectMedia | null>;
   progress: Record<string, ProgressSummary | null>;
   activity: Record<string, ProjectActivity | null>;
 }> {
+  const available: Record<string, number | null> = {};
   const activity: Record<string, ProjectActivity | null> = {};
   const covers: Record<string, ProjectMedia | null> = {};
   const progress: Record<string, ProgressSummary | null> = {};
   for (const project of projects) {
+    available[project.id] = null;
     covers[project.id] = null;
     progress[project.id] = null;
     activity[project.id] = null;
   }
-  if (!projects.length) return { covers, progress, activity };
+  if (!projects.length) return { covers, progress, activity, available };
   for (const card of await app.listPublicProjectCards(projects.map((project) => project.id))) {
     const id = card.progress.project.id;
-    if (!(id in progress)) throw new Error('Discovery card identity mismatch');
+    if (!Object.hasOwn(progress, id)) throw new Error('Discovery card identity mismatch');
+    available[id] = card.available;
     covers[id] = card.cover?.projectId === id && card.cover.position === 0 ? card.cover : null;
     progress[id] = projectProgressDisplay(card.progress);
     activity[id] = card.activity;
   }
-  return { covers, progress, activity };
+  return { covers, progress, activity, available };
 }
 
 /** Discovery reads every visible result with at most four scoped reads in flight. */

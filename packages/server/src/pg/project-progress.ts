@@ -11,6 +11,7 @@ import type {
 import { addTaskProgress, emptyPublicationProgress } from '../project-progress.js';
 import { loadVisibleProjectBySlug, mapProject } from './authz.js';
 import { mediaRow } from './project-media.js';
+import { CLAIMABLE } from './task-list-page.js';
 import { withActor, withService, type PgContext, type PoolClient, type Pool } from './client.js';
 
 /** One coherent snapshot for counts and separately bounded current task metadata. */
@@ -139,9 +140,8 @@ export function getProjectProgress(
 }
 
 /**
- * Discovery cards for many projects in one anonymous snapshot: four queries in total instead of
- * a transaction per project for progress and another for its gallery. Visibility is the anonymous
- * rule (isDiscoverablePublicly), the same one getProjectProgress(slug, null) applies.
+ * Discovery cards share a bounded set of reads. Project visibility, progress, available work,
+ * gallery and activity use the same anonymous snapshot, regardless of catalogue size.
  */
 // One row per project: the newest dated event of any published quest. Row security hides what an
 // anonymous reader may not see; the publication join keeps drafts out for every reader.
@@ -193,10 +193,19 @@ export async function listPublicProjectCards(ctx: PgContext, projectIds: string[
   const merges = await mergeTimes(ctx, requested);
   return withProgressSnapshot(ctx.pool, null, async (tx) => {
     const loaded = await tx.query(
-      `SELECT * FROM projects WHERE id=ANY($1::text[]) AND visibility='PUBLIC' AND status<>'DRAFT'`,
+      `SELECT p.*, COALESCE(ready.available, 0) AS available
+       FROM projects p
+       LEFT JOIN (
+         SELECT t.project_id, count(*) AS available
+         FROM tasks t JOIN task_publication_entries e ON e.task_id=t.id
+         WHERE t.project_id=ANY($1::text[]) AND ${CLAIMABLE}
+         GROUP BY t.project_id
+       ) ready ON ready.project_id=p.id
+       WHERE p.id=ANY($1::text[]) AND p.visibility='PUBLIC' AND p.status<>'DRAFT'`,
       [requested],
     );
     const projects = (loaded.rows as Record<string, unknown>[]).map(mapProject).filter(isDiscoverablePublicly);
+    const availableBy = new Map(loaded.rows.map((row) => [String(row.id), Number(row.available)]));
     if (!projects.length) return [];
     const ids = projects.map((project) => project.id);
     const grouped = await tx.query(
@@ -232,6 +241,7 @@ export async function listPublicProjectCards(ctx: PgContext, projectIds: string[
       const cover = coverBy.get(id);
       const latest = activityBy.get(id);
       return [{
+        available: availableBy.get(id)!,
         progress: {
           project,
           progress: mapCounts(row),

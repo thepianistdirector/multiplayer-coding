@@ -50,6 +50,7 @@ async function loadProjectsAndQuest(app: AppContract): Promise<Omit<LandingData,
         cover: cards.covers[project.id] ?? null,
         progress: cards.progress[project.id] ?? null,
         activity: cards.activity[project.id] ?? null,
+        available: cards.available[project.id] ?? null,
       })),
   };
 }

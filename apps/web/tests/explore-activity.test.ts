@@ -10,7 +10,7 @@ const { mixed, cards, search } = vi.hoisted(() => {
   const mixed = [project('zero', 'Acorn'), project('z', 'beacon'), project('first', 'Waves'),
     project('blue', 'Atlas'), project('amber', 'Atlas'), project('last', 'Delta')];
   const event = (kind: string, at: number) => ({ kind, at, taskId: 'q', questTitle: 'A quest' });
-  const cards = { covers: {}, progress: {}, activity: {
+  const cards = { covers: {}, progress: {}, available: { first: 4, zero: 0, z: 1 }, activity: {
     z: event('claimed', 200), first: event('passed', 300), blue: event('merged', 200),
     amber: event('added', 200), last: event('completed', 100), zero: null,
   } };
@@ -41,6 +41,16 @@ describe('public project order', () => {
     expect(html).toMatch(/<a[^>]+aria-current="page"[^>]*>Recent activity<\/a>/);
     expect(html).toContain('href="/projects?sort=name"');
     expect(mixed.map((p) => p.slug)).toEqual(['zero', 'z', 'first', 'blue', 'amber', 'last']);
+  });
+
+  it('keeps the full list next to a real ready count and distinguishes zero from unknown', async () => {
+    const html = await view({});
+    expect(html).toContain('href="/projects/first/quests?available=1"');
+    expect(html).toContain('aria-label="4 ready quests for Waves"');
+    expect(html).toContain('aria-label="1 ready quest for beacon"');
+    expect(html.match(/\?available=1"/g)).toHaveLength(2);
+    expect(html.match(/0 ready/g)).toHaveLength(1);
+    expect(html.match(/aria-label="View quests for /g)).toHaveLength(mixed.length);
   });
 
   it('preserves a search, filters and ordering across the form, sort links and empty results', async () => {

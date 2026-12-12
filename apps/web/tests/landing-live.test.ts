@@ -17,6 +17,7 @@ const project = (n: number) => ({ id: `p${n}`, slug: `project-${n}`, name: `Proj
 const card = (id: string) => ({
   progress: { project: { id }, progress: { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 0, done: 0 }, originalBaseline: null },
   cover: null,
+  available: id === 'p21' ? 3 : 0,
   activity: { kind: 'added', taskId: `tsk_${id}`, questTitle: `Quest of ${id}`, at: Number(id.slice(1)) * 1000 },
 });
 
@@ -77,6 +78,9 @@ describe('landing page', () => {
     expect(html).toContain('640 open quests');
     expect(html).toContain('Link your GitHub account before opening a pull request.');
     expect(html).toContain('Quest of p21');
+    expect(html).toContain('href="/projects/project-21/quests?available=1"');
+    expect(html).toContain('aria-label="3 ready quests for Project 21"');
+    expect(html).not.toContain('/projects/project-20/quests?available=1');
     expect(html).toContain('href="/projects/project-21/quests/tsk_p21"');
     // The first ticket and project choices have to be real, even when the page streams them.
     expect(html.indexOf('Open now')).toBeLessThan(html.indexOf('Example quest'));

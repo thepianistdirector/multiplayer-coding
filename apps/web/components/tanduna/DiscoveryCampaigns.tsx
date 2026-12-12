@@ -165,6 +165,7 @@ export type ProjectCardEntry = {
   project: Project;
   cover: ProjectMedia | null;
   progress: ProgressSummary | null;
+  available: number | null;
   activity: ProjectActivity | null;
 };
 
@@ -186,7 +187,7 @@ export function ProjectGrid({
 }) {
   return (
     <div className={styles.grid}>
-      {entries.map(({ project, cover, progress, activity }, index) => (
+      {entries.map(({ project, cover, progress, activity, available }, index) => (
         <article key={project.id} className={styles.card}>
           <Link href={`/projects/${project.slug}`} className={styles.cardCover} {...coverLinkA11y(cover)}>
             <ProjectCover
@@ -208,9 +209,21 @@ export function ProjectGrid({
             <p className={styles.cardTagline}>{project.tagline}</p>
             {progress && progress.progress.total > 0 ? <CardProgress summary={progress} size="sm" /> : null}
             <CardActivity slug={project.slug} activity={activity} now={now} />
-            <Link href={`/projects/${project.slug}/quests`} className={styles.questLink} aria-label={`View quests for ${project.name}`}>
-              View quests <Icon name="arrow-right" size={15} />
-            </Link>
+            <div className={styles.cardLinks}>
+              <Link href={`/projects/${project.slug}/quests`} className={styles.questLink} aria-label={`View quests for ${project.name}`}>
+                View quests
+              </Link>
+              {available !== null && available > 0 ? (
+                <Link
+                  href={`/projects/${project.slug}/quests?available=1`}
+                  prefetch={false}
+                  className={styles.readyLink}
+                  aria-label={`${plural(available, 'ready quest')} for ${project.name}`}
+                >
+                  {available} ready <Icon name="arrow-right" size={15} />
+                </Link>
+              ) : available === 0 ? <span className={styles.noneReady}>0 ready</span> : null}
+            </div>
           </div>
         </article>
       ))}
@@ -233,6 +246,7 @@ export function DiscoveryCampaigns({
   covers = {},
   progressByProject = {},
   activityByProject = {},
+  availableByProject = {},
   now = Date.now(),
 }: {
   /** Every PUBLIC result, independent of kind and license. None is a token campaign. */
@@ -252,6 +266,8 @@ export function DiscoveryCampaigns({
   progressByProject?: Record<string, ProgressSummary | null>;
   /** The latest quest event per public project id; absent means nothing has happened yet. */
   activityByProject?: Record<string, ProjectActivity | null>;
+  /** Zero means none ready. A missing count is unknown. */
+  availableByProject?: Record<string, number | null>;
   /** The time the activity ages are counted from. */
   now?: number;
 }) {
@@ -394,6 +410,7 @@ export function DiscoveryCampaigns({
               cover: coverFor(project),
               progress: progressFor(project),
               activity: activityFor(project),
+              available: Object.hasOwn(availableByProject, project.id) ? availableByProject[project.id] ?? null : null,
             }))}
             now={now}
             priorityFirst

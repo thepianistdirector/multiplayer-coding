@@ -51,6 +51,7 @@ export default async function ProjectsPage({
         covers={covers}
         progressByProject={progressByProject}
         activityByProject={cards.activity}
+        availableByProject={cards.available}
         kinds={kinds}
         categories={categories}
         filters={{ q, kind, category, sort }}
