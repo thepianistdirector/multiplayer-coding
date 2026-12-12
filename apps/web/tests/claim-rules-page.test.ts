@@ -120,7 +120,8 @@ describe('claim rules on the web', () => {
     await expect(markDoneAction(form({ taskId: task.id, pullNumber: '12' }))).rejects.toMatchObject({ digest: expect.stringContaining('notice=done') });
 
     const html = await page(bob, task.id);
-    expect(html).toContain('Merged in pull request #12');
+    expect(html).toContain('Marked done with pull request #12');
+    expect(html).not.toContain('Merged in pull request #12');
     expect(html).not.toContain('Mark done');
     expect(html).not.toContain('Claim this quest');
     expect(html).not.toContain('Join the project and claim');

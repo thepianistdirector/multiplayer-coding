@@ -27,7 +27,11 @@ function pull(over: Partial<GauntletPullView> = {}): GauntletPullView {
 }
 
 function view(over: Partial<QuestGauntletView> = {}): QuestGauntletView {
-  return { taskId: TASK, settings: { sizeClass: 'M', maxChangedLines: null, budgetReason: null }, isDefault: true, budget: 600, canManage: false, pulls: [], ...over };
+  const activity = {
+    total: 0, open: 0, drafts: 0, merged: 0, closed: 0, authors: 0, unknownAuthors: 0,
+    openPassed: 0, reviewable: 0, oldestPass: null, ciPassed: 0,
+  };
+  return { taskId: TASK, activity, settings: { sizeClass: 'M', maxChangedLines: null, budgetReason: null }, isDefault: true, budget: 600, canManage: false, pulls: [], ...over };
 }
 
 const action = async () => {};
@@ -58,6 +62,52 @@ describe('quest Gauntlet section', () => {
     expect(html).toContain('<strong>600</strong> changed lines (size M)');
     expect(html).toContain('No pull request has named this quest yet.');
     expect(html).not.toContain('Size rule');
+  });
+
+  it('separates open drafts, reviewable work, merges and closed attempts without adding their line budgets', () => {
+    const html = render(view({
+      pulls: [
+        pull({ number: 1, pullState: 'merged', changedLines: 90 }),
+        pull({ number: 2, pullState: 'closed', changedLines: 80 }),
+        pull({ number: 3, draft: true, authorLogin: null, changedLines: 70 }),
+        pull({ number: 4, changedLines: 60, checks: [{ key: 'ci', status: 'pass', summary: 'CI passes.', details: [] }] }),
+      ],
+      activity: {
+        total: 4, open: 2, drafts: 1, merged: 1, closed: 1, authors: 1, unknownAuthors: 1,
+        openPassed: 2, reviewable: 1, oldestPass: Date.now() - 3 * 60 * 60_000, ciPassed: 1,
+      },
+    }));
+    expect(html).toContain('4 linked pull requests');
+    expect(html).toContain('2 open');
+    expect(html).toContain('1 draft');
+    expect(html).toContain('1 merged');
+    expect(html).toContain('1 closed without merge');
+    expect(html).toContain('1 GitHub author');
+    expect(html).toContain('1 PR without an author');
+    expect(html).toContain('1 awaiting review');
+    expect(html).toContain('3 hours');
+    expect(html).toContain('Closed without merge');
+    expect(html).toContain('Draft');
+    expect(html).toContain('Author unavailable');
+    expect(html).toContain('CI passed');
+    expect(html).toContain('CI not reported');
+    expect(html).toContain('Proof commands unverified');
+    expect(html).toContain('Model and token usage not reported');
+    expect(html).not.toContain('300 lines');
+    expect(html).not.toContain('Tested');
+  });
+
+  it('explains when the detailed list is shorter than the totals', () => {
+    const html = render(view({
+      activity: {
+        total: 55, open: 0, drafts: 0, merged: 55, closed: 0, authors: 1, unknownAuthors: 0,
+        openPassed: 0, reviewable: 0, oldestPass: null, ciPassed: 0,
+      },
+      pulls: Array.from({ length: 50 }, (_, i) => pull({ number: i + 1, pullState: 'merged' })),
+    }));
+    expect(html).toContain('55 linked pull requests');
+    expect(html).toContain('Showing 50 of 55');
+    expect(html).not.toContain('awaiting review');
   });
 
   it('stamps verdicts and only says "On GitHub" once GitHub confirmed the check run', () => {

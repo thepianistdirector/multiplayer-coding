@@ -74,7 +74,7 @@ function Terms({ values, none }: { values: readonly string[]; none: string }) {
  * what to do, how to ship it and the Gauntlet. Ids, the source commit and the rest of the saved
  * record sit folded in "Quest details". `holding` says the reader has this quest claimed. The Roadmap link there shows only when the publication
  * is genuinely bound, and opens the project's current roadmap. `publish` and `controls` are the
- * maintainer's actions; `mergedHref` is the pull request that finished the quest.
+ * maintainer's actions. The completion link is a maintainer's reference.
  */
 export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], notice, publish, controls, mergedHref, claimKind, holding = false }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined; claimKind?: PublicQuestClaimState['kind'] | null; holding?: boolean }) {
   const [claimProblem, reportClaimProblem] = useState<string | null>(null);
@@ -104,11 +104,13 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   // One rule covering the repository makes the others moot; excluded paths still bind.
   const anyFile = fields.allowedPaths.length === 0 || fields.allowedPaths.includes('**');
   const repositoryLink = repository ? <a href={repository.htmlUrl}><RepositoryName fullName={repository.fullName} /></a> : null;
-  const merged = task.completion ? `Merged in pull request #${task.completion.pullNumber}` : null;
+  const completion = task.status === 'DONE' && task.completion
+    ? `${stamp.tone === 'merged' ? 'Merged in' : 'Marked done with'} pull request #${task.completion.pullNumber}`
+    : null;
   const closedLine = task.supersession
     ? `${task.supersession.kind === 'closed' ? 'Closed' : 'Superseded'}. Unavailable to claim.`
-    : merged
-      ? <>{mergedHref ? <a href={mergedHref}>{merged}</a> : merged}.</>
+    : completion
+      ? <>{mergedHref ? <a href={mergedHref}>{completion}</a> : completion}.</>
       : unpublished && !finished
         ? 'Unpublished. Claims open after publication.'
         : null;

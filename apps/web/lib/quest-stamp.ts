@@ -8,7 +8,7 @@ export type QuestStamp = {
   label: string;
 };
 
-export type StampPull = Pick<GauntletPullView, 'pullState' | 'status'>;
+export type StampPull = Pick<GauntletPullView, 'pullState' | 'status'> & Partial<Pick<GauntletPullView, 'number' | 'draft'>>;
 
 type StampTask = Pick<Awaited<ReturnType<AppContract['getScopedTask']>>['task'], 'status' | 'claim' | 'completion' | 'supersession'>;
 
@@ -27,12 +27,18 @@ const IN_PLAN_REVIEW: Record<string, string> = {
  */
 export function questStamp(task: StampTask, publication: TaskWorkPublication | null, pulls: readonly StampPull[], hold: PrerequisiteHold = null): QuestStamp {
   if (task.supersession) return { tone: 'closed', label: task.supersession.kind === 'closed' ? 'Closed' : 'Replaced' };
-  if (task.status === 'DONE') return task.completion ? { tone: 'merged', label: 'Merged' } : { tone: 'done', label: 'Done' };
+  if (task.status === 'DONE') {
+    // A maintainer can enter a PR number without a corresponding GitHub event.
+    const reference = task.completion?.pullNumber;
+    const merged = pulls.some((pull) => pull.pullState === 'merged' && (reference === undefined || pull.number === reference));
+    return merged ? { tone: 'merged', label: 'Merged' } : { tone: 'done', label: 'Done' };
+  }
   if (task.status === 'CANCELLED') return { tone: 'closed', label: 'Closed' };
   if (publication?.state === 'DRAFT') return { tone: 'draft', label: 'Draft' };
   if (publication?.state === 'SUBMITTED') return { tone: 'draft', label: IN_PLAN_REVIEW[taskWorkStatus(task.status, publication)] ?? 'Awaiting review' };
   const open = pulls.filter((pull) => pull.pullState === 'open');
-  if (open.some((pull) => pull.status === 'PASSED')) return { tone: 'passed', label: 'Passed' };
+  if (open.some((pull) => !pull.draft && pull.status === 'PASSED')) return { tone: 'passed', label: 'Passed' };
+  if (open.length && open.every((pull) => pull.draft)) return { tone: 'claimed', label: 'Draft PR' };
   if (open.some((pull) => pull.status === 'BOUNCED')) return { tone: 'bounced', label: 'Bounced' };
   if (task.status === 'BLOCKED') return { tone: 'draft', label: 'Blocked' };
   if (task.status === 'IN_PROGRESS') return { tone: 'claimed', label: 'In progress' };

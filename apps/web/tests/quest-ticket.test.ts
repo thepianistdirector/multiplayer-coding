@@ -161,14 +161,14 @@ describe('the quest page reads as a ticket', () => {
   });
 
   it('folds the five checks, whose rules spell out the quest id', () => {
-    const view = { pulls: [], settings: { sizeClass: 'M', maxChangedLines: null, budgetReason: null }, budget: 600, canManage: false, isDefault: true } as unknown as Parameters<typeof QuestGauntlet>[0]['view'];
+    const view = { activity: { total: 0 }, pulls: [], settings: { sizeClass: 'M', maxChangedLines: null, budgetReason: null }, budget: 600, canManage: false, isDefault: true } as unknown as Parameters<typeof QuestGauntlet>[0]['view'];
     const html = renderToStaticMarkup(createElement(QuestGauntlet, { view, projectSlug: 'neon-colony', taskId: open.id, questUrl: `https://tanduna.com/projects/neon-colony/quests/${open.id}`, allowedPaths: [], notice: null }));
     expect(html.replace(/<details[\s\S]*?<\/details>/g, '')).not.toContain(open.id);
     expect(html).toContain('<summary>The five checks</summary>');
   });
 
   it('states the same fence in the five checks as on the ticket', () => {
-    const view = { pulls: [], settings: { sizeClass: 'M', maxChangedLines: null, budgetReason: null }, budget: 600, canManage: false, isDefault: true } as unknown as Parameters<typeof QuestGauntlet>[0]['view'];
+    const view = { activity: { total: 0 }, pulls: [], settings: { sizeClass: 'M', maxChangedLines: null, budgetReason: null }, budget: 600, canManage: false, isDefault: true } as unknown as Parameters<typeof QuestGauntlet>[0]['view'];
     const html = renderToStaticMarkup(createElement(QuestGauntlet, { view, projectSlug: 'neon-colony', taskId: open.id, questUrl: 'https://tanduna.com/q', allowedPaths: ['**', 'src/flora/**'], notice: null }));
     expect(html).toContain('Any path in the repository, except excluded paths.');
   });
@@ -195,13 +195,30 @@ describe('the quest page reads as a ticket', () => {
     expect(render()).toContain('<b>Claim it.</b>');
   });
 
+  it('does not label a maintainer reference as a verified merge', () => {
+    const html = render({
+      task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask,
+      pulls: [{ number: 12, pullState: 'closed', status: 'PASSED' }],
+      claim: null, mergedHref: 'https://github.com/acme/neon-colony/pull/12',
+    });
+    expect(html).toContain('data-stamp="done">Done<');
+    expect(html).toContain('Marked done with pull request #12');
+    expect(html).not.toContain('Merged in');
+  });
+
+  it('keeps a passed draft distinct from a pull request ready for review', () => {
+    const html = render({ task: { ...open, status: 'CLAIMED' } as SavedTask, pulls: [{ pullState: 'open', draft: true, status: 'PASSED' }] });
+    expect(html).toContain('>Draft PR<');
+    expect(html).not.toContain('data-stamp="passed"');
+  });
+
   it('links the pull request that merged it', () => {
-    const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, claim: null, mergedHref: 'https://github.com/acme/neon-colony/pull/12' });
+    const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, pulls: [{ number: 12, pullState: 'merged', status: 'PASSED' }], claim: null, mergedHref: 'https://github.com/acme/neon-colony/pull/12' });
     expect(html).toContain('<a href="https://github.com/acme/neon-colony/pull/12">Merged in pull request #12</a>');
   });
 
   it('drops the claim and the hand-off once the work is over', () => {
-    const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, claim: null });
+    const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, pulls: [{ number: 12, pullState: 'merged', status: 'PASSED' }], claim: null });
     expect(html).toContain('data-stamp="merged">Merged<');
     expect(html).toContain('Merged in pull request #12');
     expect(html).not.toContain('Copy for my agent');
@@ -220,7 +237,9 @@ describe('the stamp says where a quest stands', () => {
     ['passed', { status: 'CLAIMED' }, null, [bounced, passed], 'Passed'],
     ['bounced', { status: 'CLAIMED' }, null, [bounced], 'Bounced'],
     ['claimed', { status: 'CLAIMED' }, null, [{ pullState: 'closed', status: 'PASSED' }], 'Claimed'],
-    ['merged', { status: 'DONE', completion: { pullNumber: 4 } }, null, [], 'Merged'],
+    ['merged', { status: 'DONE', completion: { pullNumber: 4 } }, null, [{ number: 4, pullState: 'merged' }], 'Merged'],
+    ['done', { status: 'DONE', completion: { pullNumber: 4 } }, null, [], 'Done'],
+    ['done', { status: 'DONE', completion: { pullNumber: 4 } }, null, [{ number: 5, pullState: 'merged' }], 'Done'],
     ['done', { status: 'DONE' }, null, [], 'Done'],
     ['closed', { status: 'CANCELLED' }, null, [], 'Closed'],
     ['closed', { status: 'BACKLOG', supersession: { kind: 'closed' } }, null, [], 'Closed'],

@@ -66,6 +66,49 @@ describe('review queue and Gauntlet notices', () => {
     await testQuery("UPDATE projects SET organization_id = 'org_queue' WHERE id = $1", [projectId]);
   };
 
+  it('counts every confirmed pull before the detail cap and keeps older open work visible', async () => {
+    await app.publishQuest('usr_bob', taskId);
+    await pull(1, { author_login: 'Omar' });
+    await pull(2, { draft: true, author_login: 'luna', checks: JSON.stringify([{ key: 'ci', status: 'pass', summary: 'One CI check passed.', details: [] }]) });
+    await pull(3, { evaluated_sha: NEXT, author_login: null, checks: JSON.stringify([{ key: 'ci', status: 'pass', summary: 'Old result', details: [] }]) });
+    await pull(4, { pull_state: 'closed', status: 'BOUNCED' });
+    await pull(5, { task_id: null });
+    for (let number = 6; number <= 55; number++) await pull(number, { pull_state: 'merged' });
+
+    const view = await app.getQuestGauntlet('queue', taskId, null);
+    expect(view.activity).toEqual({
+      total: 54, open: 3, drafts: 1, merged: 50, closed: 1, authors: 2, unknownAuthors: 1,
+      openPassed: 2, reviewable: 1, oldestPass: 10, ciPassed: 1,
+    });
+    expect(view.pulls).toHaveLength(50);
+    expect(view.pulls.slice(0, 3).map((pr) => pr.number)).toEqual([3, 2, 1]);
+    expect(view.pulls[0]).toMatchObject({
+      status: null, checks: [], changedLines: null, budget: null, evaluatedAt: null, publishState: 'NONE',
+    });
+    expect(view.pulls[1]).toMatchObject({ draft: true, status: 'PASSED' });
+    expect(view.pulls[2]).toMatchObject({ draft: false, status: 'PASSED' });
+    expect(JSON.stringify(view)).not.toContain('Old result');
+    expect(JSON.stringify(view)).not.toContain('authorProviderUserId');
+    expect(JSON.stringify(view)).not.toContain('conn_queue');
+  });
+
+  it('counts no draft-quest activity for an anonymous reader', async () => {
+    await pull(1);
+    await expect(app.getQuestGauntlet('queue', taskId, null)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const visible = await app.getQuestGauntlet('queue', taskId, 'usr_bob');
+    expect(visible.activity).toMatchObject({ open: 1, total: 1 });
+  });
+
+  it('distinguishes a quest with no pulls from a hidden quest', async () => {
+    await app.publishQuest('usr_bob', taskId);
+    const visible = await app.getQuestGauntlet('queue', taskId, null);
+    expect(visible.activity).toEqual({
+      total: 0, open: 0, drafts: 0, merged: 0, closed: 0, authors: 0, unknownAuthors: 0,
+      openPassed: 0, reviewable: 0, oldestPass: null, ciPassed: 0,
+    });
+    expect(visible.pulls).toEqual([]);
+  });
+
   it('lists what passed on its current head, longest wait first, to maintainers only', async () => {
     await pull(4);
     await pull(2);

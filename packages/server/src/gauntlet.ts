@@ -112,7 +112,27 @@ export interface GauntletPullView {
   updatedAt: number;
 }
 
+/** Linked pull requests in the viewer's scope. Drafts are part of open.
+ * Authors count distinct public GitHub handles, never local account IDs. */
+export interface PullActivity {
+  total: number;
+  open: number;
+  drafts: number;
+  merged: number;
+  closed: number;
+  authors: number;
+  /** Number of pulls with an unknown author. */
+  unknownAuthors: number;
+  /** Gauntlet passes on current open heads, including drafts. */
+  openPassed: number;
+  reviewable: number;
+  oldestPass: number | null;
+  /** Pulls with an explicit current CI pass, independent of Gauntlet status. */
+  ciPassed: number;
+}
+
 export interface QuestGauntletView {
+  activity: PullActivity;
   taskId: string;
   settings: GauntletSettings;
   isDefault: boolean;
@@ -273,6 +293,8 @@ export function isQuestOpen(task: { status: string; supersession?: unknown }): b
 }
 
 export function toGauntletPullView(record: GauntletPullRecord): GauntletPullView {
+  // A newer push can arrive before its evaluation. Only show evidence for this head.
+  const current = record.status !== null && record.headSha === record.evaluatedSha;
   return {
     number: record.pullNumber,
     title: record.title,
@@ -281,12 +303,12 @@ export function toGauntletPullView(record: GauntletPullRecord): GauntletPullView
     draft: record.draft,
     headSha: record.headSha,
     authorLogin: record.authorLogin,
-    status: record.status,
-    checks: structuredClone(record.checks),
-    changedLines: record.changedLines,
-    budget: record.budget,
-    evaluatedAt: record.evaluatedAt,
-    publishState: record.publishState,
+    status: current ? record.status : null,
+    checks: current ? structuredClone(record.checks) : [],
+    changedLines: current ? record.changedLines : null,
+    budget: current ? record.budget : null,
+    evaluatedAt: current ? record.evaluatedAt : null,
+    publishState: current ? record.publishState : 'NONE',
     updatedAt: record.updatedAt,
   };
 }
@@ -296,9 +318,11 @@ export function questGauntletView(
   settings: GauntletSettings | null,
   canManage: boolean,
   pulls: readonly GauntletPullRecord[],
+  activity: PullActivity,
 ): QuestGauntletView {
   return {
     taskId,
+    activity,
     settings: settings ?? defaultGauntletSettings(),
     isDefault: settings === null,
     budget: gauntletBudget(settings),
