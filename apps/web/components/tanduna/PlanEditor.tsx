@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
-import { duplicateTitles, linkWarnings, waveLocked, type Plan, type Quest } from '../../lib/plan-editor';
+import { duplicateTitles, isOpenQuest, linkWarnings, waveContents, waveLocked, waveMembers, type Plan, type Quest } from '../../lib/plan-editor';
 import { ContentTitle } from './LocationBar';
 import { Icon } from './Icon';
 import { PlanChange, type PlanActions } from './PlanChange';
@@ -12,8 +12,6 @@ import styles from './PlanEditor.module.css';
 const filters = {
   active: 'Open quests', available: 'Ready to claim', waiting: 'Waiting', links: 'Check links', locked: 'Protected', history: 'History',
 };
-
-const open = (q: Quest) => q.current && q.status !== 'DONE' && q.status !== 'CANCELLED';
 
 type Props = PlanActions & { slug: string; name: string; initial: Plan };
 
@@ -30,20 +28,21 @@ export function PlanEditor({ slug, name, initial, ...actions }: Props) {
     const waves = new Map(plan.waves.map(w => [w.key, w]));
     const repeated = duplicateTitles(plan.quests);
     const warnings = new Map(plan.quests.map(q => [q.questId, linkWarnings(q, quests).length]));
-    const counts = new Map<string, number>();
-    for (const { waveKey } of plan.quests) if (waveKey) counts.set(waveKey, (counts.get(waveKey) ?? 0) + 1);
+    const counts = waveMembers(plan.quests);
+    const names = new Map<string, number>();
+    for (const w of plan.waves) names.set(w.name, (names.get(w.name) ?? 0) + 1);
     const position = (q: Quest) => waves.get(q.waveKey ?? '')?.position ?? Infinity;
     const ordered = [...plan.quests].sort((a, b) => position(a) - position(b)
       || (a.roadmapPosition ?? Infinity) - (b.roadmapPosition ?? Infinity)
       || a.questId.localeCompare(b.questId, 'en'));
-    const active = ordered.filter(open);
+    const active = ordered.filter(isOpenQuest);
     return {
-      repeated, waves, counts, warnings, locked: waveLocked(plan),
+      repeated, waves, counts, names, warnings, locked: waveLocked(plan),
       lists: {
         active, available: active.filter(q => q.available),
         waiting: active.filter(q => !q.available && ['READY', 'BACKLOG'].includes(q.status)),
         links: active.filter(q => warnings.get(q.questId)), locked: active.filter(q => !q.editable),
-        history: ordered.filter(q => !open(q)),
+        history: ordered.filter(q => !isOpenQuest(q)),
       },
     };
   }, [plan]);
@@ -117,7 +116,7 @@ export function PlanEditor({ slug, name, initial, ...actions }: Props) {
                       {issues ? <span className={styles.warning}> · {issues} to check</span> : null}
                     </p>
                   </div>
-                  <span className={styles.state} data-ready={open(q) && q.available}>{status(q)}</span>
+                  <span className={styles.state} data-ready={isOpenQuest(q) && q.available}>{status(q)}</span>
                   <button className="td-btn td-btn-sm" type="button" aria-label={(q.editable ? 'Edit ' : 'Inspect ') + questLabel(q.title, q.questId, index.repeated)}
                     onClick={() => show({ kind: 'quest', quest: q })}>
                     {q.editable ? 'Edit' : 'Inspect'} <Icon name="chevron-right" size={14} />
@@ -133,20 +132,24 @@ export function PlanEditor({ slug, name, initial, ...actions }: Props) {
         </>
       ) : (
         <>
-          <p className={styles.help}>Waves with protected work keep their name, dates and position. Only empty waves can be removed.</p>
+          <p className={styles.help}>Position shows roadmap order. A wave’s name can include its own number. Protected waves stay fixed. Only empty waves can be removed.</p>
           <ol className={styles.list} aria-label="Waves in roadmap order">
             {plan.waves.map(w => {
               const locked = index.locked.has(w.key);
-              const count = index.counts.get(w.key) ?? 0;
+              const members = index.counts.get(w.key);
+              const count = members?.total ?? 0;
+              const action = (index.names.get(w.name) ?? 0) > 1 ? `${w.name} · Position ${w.position}` : w.name;
               return (
                 <li key={w.key}>
                   <div className={styles.description}>
-                    <span className={styles.subtitle}>Wave {w.position} · {count} {count === 1 ? 'quest' : 'quests'}</span>
+                    <span className={styles.subtitle}>Position {w.position} · {count} {count === 1 ? 'quest' : 'quests'}
+                      {count ? ' · ' + waveContents(members) : ''}
+                    </span>
                     <h2>{w.name}</h2>
                     <p>{dates(w)}</p>
                   </div>
                   <span className={styles.state}>{locked ? 'Protected' : count ? 'Editable' : 'Empty'}</span>
-                  <button className="td-btn td-btn-sm" type="button" aria-label={(locked ? 'Inspect ' : 'Edit ') + w.name}
+                  <button className="td-btn td-btn-sm" type="button" aria-label={(locked ? 'Inspect ' : 'Edit ') + action}
                     onClick={() => show({ kind: 'wave', wave: w, key: w.key })}>
                     {locked ? 'Inspect' : 'Edit'} <Icon name="chevron-right" size={14} />
                   </button>

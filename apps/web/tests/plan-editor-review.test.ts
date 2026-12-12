@@ -133,6 +133,98 @@ describe('reviewing a prerequisite', () => {
     expect(button('Save changes')).toBeUndefined();
   });
 
+  it('separates plan positions from repeated wave names through selection, preview and conflict', async () => {
+    const name = 'Wave 1 · Scanners';
+    const old = { key: 'wave:first', id: 'one', name, position: 1, publicationId: 'earlier', startsOn: null, endsOn: null };
+    const next = { ...old, key: 'wave:next', position: 2, publicationId: 'later' };
+    const empty = { ...old, key: 'wave:later', position: 3, name: 'Public launch' };
+    const task = { ...first, waveKey: next.key };
+    const moved = { ...task, waveKey: old.key };
+    const history = { ...second, waveKey: old.key, current: false, status: 'CANCELLED' };
+    const fixture = { ...initial, waves: [old, next, empty], quests: [task, history] };
+    await act(async () => root.render(createElement(PlanEditor, { key: 'positions', slug: 'atlas', name: 'Atlas',
+      initial: fixture, read, review, save })));
+    expect(container.textContent).not.toContain('Wave 2 · Wave 1');
+    expect(container.textContent).toContain('Position 2 · Wave 1 · Scanners');
+    await click('Waves 3');
+    expect(container.querySelector('ol li')?.textContent).toContain('History only');
+    expect(button('Inspect Wave 1 · Scanners · Position 1')).toBeDefined();
+    await click('Edit Wave 1 · Scanners · Position 2');
+    expect(container.querySelector('dialog header')?.textContent).toContain('Position 2');
+    expect(container.querySelector<HTMLInputElement>('dialog input[required]')?.value).toBe(name);
+    await click('Cancel');
+    await click('Quests 2');
+    await click('Edit Choose a trail');
+    const menu = container.querySelector<HTMLSelectElement>('dialog select')!;
+    const current = () => menu.parentElement!.querySelector('[aria-hidden="true"]')?.textContent;
+    expect(current()).toContain('Position 2 · 1 open');
+    expect(current()).toContain(name);
+    expect(Array.from(menu.options, option => option.text)).toEqual([
+      'Outside waves', 'Position 1 · History only · Wave 1 · Scanners',
+      'Position 2 · 1 open · Wave 1 · Scanners', 'Position 3 · Empty · Public launch',
+    ]);
+    await act(async () => { menu.value = old.key; menu.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(current()).toContain('Position 1 · History only');
+    expect(current()).toContain(name);
+    const move = { ...preview, changes: { waves: {}, quests: { a: { before: task, after: moved } } } };
+    review.mockResolvedValue({ ...checked, preview: move });
+    save.mockResolvedValue({ status: 'conflict' });
+    read.mockResolvedValue({ status: 'loaded', plan: { ...fixture, version: '2'.repeat(64) } });
+    await click('Preview changes');
+    expect(review).toHaveBeenCalledExactlyOnceWith({ version: initial.version,
+      edits: JSON.stringify({ quests: [{ questId: first.questId, waveKey: old.key }] }) });
+    const diff = 'Position 2 · Wave 1 · Scanners → Position 1 · Wave 1 · Scanners';
+    expect(container.querySelector('dialog')?.textContent).toContain(diff);
+    await click('Save changes');
+    await click('Check saved plan');
+    expect(container.querySelector('dialog section')?.textContent).toContain('Position 2 · Wave 1 · Scanners');
+    expect(container.querySelector('dialog')?.textContent).toContain(diff);
+    expect(button('Save changes')).toBeUndefined();
+  });
+
+  it('tracks a wave by its original position when two same-named waves trade places', async () => {
+    const wave = { key: 'wave:first', id: 'one', name: 'Wave 1 · Maps', position: 1, publicationId: 'early', startsOn: null, endsOn: null };
+    const twin = { ...wave, key: 'wave:second', position: 2, publicationId: 'late' };
+    const task = { ...first, waveKey: wave.key };
+    const fixture = { ...initial, waves: [wave, twin], quests: [task] };
+    await act(async () => root.render(createElement(PlanEditor, { key: 'swap', slug: 'atlas', name: 'Atlas',
+      initial: fixture, read, review, save })));
+    await click('Edit Choose a trail');
+    const menu = container.querySelector<HTMLSelectElement>('dialog select')!;
+    await act(async () => { menu.value = twin.key; menu.dispatchEvent(new Event('change', { bubbles: true })); });
+    const move = { ...preview, changes: { waves: {}, quests: { a: { before: task, after: { ...task, waveKey: twin.key } } } } };
+    review.mockResolvedValue({ ...checked, preview: move });
+    save.mockResolvedValue({ status: 'conflict' });
+    read.mockResolvedValue({ status: 'loaded', plan: { ...fixture, version: '2'.repeat(64),
+      waves: [{ ...twin, position: 1 }, { ...wave, position: 2 }] } });
+    await click('Preview changes');
+    await click('Save changes');
+    await click('Check saved plan');
+    const current = container.querySelector('dialog section')!;
+    expect(current.textContent).toContain('Position 2 · Wave 1 · Maps');
+    expect(current.textContent).toContain('Original position 1');
+    expect(container.querySelector('dialog')?.textContent).toContain('Position 1 · Wave 1 · Maps → Position 2 · Wave 1 · Maps');
+    expect(button('Save changes')).toBeUndefined();
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('does not identify a replacement wave as the original when the names and positions match', async () => {
+    const wave = { key: 'wave:first', id: 'one', name: 'Maps', position: 1, publicationId: 'p', startsOn: null, endsOn: null };
+    const task = { ...first, waveKey: wave.key };
+    const fixture = { ...initial, waves: [wave], quests: [task, second] };
+    await act(async () => root.render(createElement(PlanEditor, { key: 'new-key', slug: 'atlas', name: 'Atlas',
+      initial: fixture, read, review, save })));
+    await click('Edit Choose a trail');
+    await click('Add Collect observations');
+    review.mockResolvedValue({ status: 'conflict' });
+    read.mockResolvedValue({ status: 'loaded', plan: { ...fixture, version: '2'.repeat(64),
+      waves: [{ ...wave, key: 'wave:new' }], quests: [{ ...task, waveKey: 'wave:new' }, second] } });
+    await click('Preview changes');
+    await click('Check saved plan');
+    expect(container.querySelector('dialog section')?.textContent).toContain('Position 1 · Maps · Not in the original plan');
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('requires a fresh page after the release switch changes', async () => {
     await act(async () => root.render(createElement(PlanEditor, { key: 'paused', slug: 'atlas', name: 'Atlas',
       initial: { ...initial, writesEnabled: false }, read, review, save })));
