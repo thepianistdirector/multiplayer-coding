@@ -21,8 +21,12 @@ describe('public quest board read', () => {
 
     await expect(searchPublicQuests(ctx, { q: '', available: false, limit: 48, offset: 0 })).resolves.toEqual({ total: 0, quests: [] });
 
-    const read = statements.find((sql) => /FROM tasks t JOIN projects p/.test(sql) && !/count\(\*\) AS total/.test(sql));
-    expect(read).toBeDefined();
+    // The count now travels with the tickets. Still inspect the query that returns their fields.
+    const reads = statements.filter((sql) => /FROM tasks t JOIN projects p/.test(sql));
+    expect(reads).toHaveLength(1);
+    const read = reads[0]!;
+    expect(read).toMatch(/count\(\*\) AS total/);
+    expect(read).toMatch(/t\.fields->>'goal' AS quest_goal/);
     expect(read).not.toMatch(/\bt\.\*/);
     expect(read).not.toMatch(/planning_source_evidence/);
     // Task fields are read by key, never as the whole JSON document that carries the body.
