@@ -10,6 +10,7 @@ import { ContentTitle, Group } from '../../../components/tanduna/LocationBar';
 import { ProjectListItem } from '../../../components/tanduna/ProjectListItem';
 import { Tag } from '../../../components/tanduna/Tag';
 import { currentActor } from '../../../lib/actor';
+import { navigationViewer } from '../../../lib/navigation-viewer';
 import { getApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
 import { PROFILE_SETTINGS_PATH, safeLinkHref } from '../../../lib/profile-form';
@@ -44,8 +45,7 @@ export default async function ProfilePage({ params, searchParams }: {
   const app = await getApp();
   const profile = await loadOrNotFound(() => getPublicProfile(app, username, expectedUserId));
   // The same rows for every viewer: public projects, published and current quests only.
-  const records = await app.getPublicQuestRecords(profile.username);
-  const viewer = user ? { displayName: user.displayName, username: user.username } : null;
+  const [records, viewer] = await Promise.all([app.getPublicQuestRecords(profile.username), navigationViewer(user)]);
   const own = user?.username === profile.username;
   const bio = writtenBio(profile);
   const summary = recordSummary(records);

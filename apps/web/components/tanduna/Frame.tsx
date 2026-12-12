@@ -9,7 +9,7 @@ import { DisclosureMenu } from './DisclosureMenu';
 import { Icon, type IconName } from './Icon';
 import { NavLink } from './NavLink';
 
-export type Viewer = { displayName: string; username: string } | null;
+export type Viewer = { displayName: string; username: string; reviewCount?: number } | null;
 
 /** The product is a public beta; the label states that beside the brand and never acts as a control. */
 export function BetaTag() {
@@ -20,7 +20,18 @@ export function BetaTag() {
   );
 }
 
-type Destination = { href: string; label: string; icon: IconName; exact?: boolean; also?: readonly string[] };
+function ReviewLabel({ count }: { count: number | undefined }) {
+  if (!count) return <>Review</>;
+  return (
+    <>
+      Review
+      <span className="td-review-count" aria-hidden="true">{count > 999 ? '999+' : count}</span>
+      <span className="sr-only">{` ${count} pull ${count === 1 ? 'request' : 'requests'} awaiting review`}</span>
+    </>
+  );
+}
+
+type Destination = { href: string; label: ReactNode; icon: IconName; exact?: boolean; also?: readonly string[] };
 
 const QUESTS: Destination = { href: '/quests?open=1', label: 'Quests', icon: 'list', also: ['/quests'] };
 const PROJECTS: Destination = { href: '/projects', label: 'Projects', icon: 'compass' };
@@ -35,7 +46,7 @@ function destinations(viewer: Viewer): Destination[] {
   if (!viewer) return [QUESTS, PROJECTS, ...PITCH, DOCS];
   return [
     { href: '/me', label: 'Home', icon: 'home', exact: true },
-    { href: '/review', label: 'Review', icon: 'pull' },
+    { href: '/review', label: <ReviewLabel count={viewer.reviewCount} />, icon: 'pull' },
     { href: '/me/inbox', label: 'Inbox', icon: 'inbox' },
     QUESTS,
     PROJECTS,

@@ -10,13 +10,14 @@ import {
 } from '../components/tanduna/LandingLive';
 import { LandingPresentation } from '../components/tanduna/LandingPresentation';
 import { currentActor } from '../lib/actor';
+import { navigationViewer } from '../lib/navigation-viewer';
 import { getApp } from '../lib/app-instance';
 import { loadLandingData, type LandingData } from '../lib/landing';
 
 async function viewerOrNull(): Promise<Viewer> {
   try {
     const user = await currentActor();
-    return user ? { displayName: user.displayName, username: user.username } : null;
+    return await navigationViewer(user);
   } catch {
     return null;
   }

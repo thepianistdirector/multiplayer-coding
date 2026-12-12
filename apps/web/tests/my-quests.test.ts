@@ -176,7 +176,9 @@ describe('your quests on the home page', () => {
     state.actor = { id: 'usr_a', displayName: 'Ana', username: 'ana' };
     const countReviewQueue = vi.fn().mockResolvedValueOnce(107).mockRejectedValueOnce(new Error('Read failed'));
     state.app = { inbox: async () => [], listClaimedQuests: async () => [], countReviewQueue };
-    const home = renderToStaticMarkup(await Home()).split('<main')[1];
+    const html = renderToStaticMarkup(await Home());
+    expect(html.match(/107 pull requests awaiting review/g)).toHaveLength(2);
+    const home = html.split('<main')[1];
     expect(home).toContain('href="/review"');
     expect(home).toContain('Review 107 pull requests');
     expect(countReviewQueue).toHaveBeenCalledWith('usr_a');
@@ -184,6 +186,8 @@ describe('your quests on the home page', () => {
     expect(fallback).toContain('You hold no open quest.');
     expect(fallback).not.toContain('Review 0 pull requests');
     expect(fallback).not.toContain('Read failed');
+    expect(fallback).not.toContain('td-review-count');
+    expect(countReviewQueue).toHaveBeenCalledTimes(2);
   });
 
   it('asks a signed-out visitor to sign in', async () => {

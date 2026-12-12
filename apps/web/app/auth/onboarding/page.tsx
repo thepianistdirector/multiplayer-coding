@@ -7,6 +7,7 @@ import { AuthShell } from '../../../components/tanduna/AuthShell';
 import { AuthUsernameForm } from '../../../components/tanduna/AuthUsernameForm';
 import { SiteFrame } from '../../../components/tanduna/Frame';
 import { currentActor } from '../../../lib/actor';
+import { navigationViewer } from '../../../lib/navigation-viewer';
 import { getApp } from '../../../lib/app-instance';
 import { listActorProjects } from '../../../lib/scoped';
 
@@ -57,8 +58,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   if (next) redirect(next);
 
   const app = await getApp();
-  const projects = await listActorProjects(app, user.id);
-  const viewer = { displayName: user.displayName, username: user.username };
+  const [projects, viewer] = await Promise.all([listActorProjects(app, user.id), navigationViewer(user)]);
   return (
     <SiteFrame viewer={viewer} footer={false}>
       <AuthOnboarding displayName={user.displayName} username={user.username} projectCount={projects.length} />

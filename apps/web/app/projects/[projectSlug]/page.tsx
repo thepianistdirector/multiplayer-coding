@@ -4,6 +4,7 @@ import { PublicProjectPresentation } from '../../../components/tanduna/PublicPro
 import { revalidatePath } from 'next/cache';
 import { roleLabel } from '../../../components/tanduna/labels';
 import { currentActor, requireActor } from '../../../lib/actor';
+import { navigationViewer } from '../../../lib/navigation-viewer';
 import { getApp, saveApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
 import { canManageProject } from '../../../lib/project-access';
@@ -53,13 +54,13 @@ export default async function PublicProjectPage({
   // sections come from the existing scoped content read, with the same viewer and
   // not-found handling. The optional cover stays unrendered here. The independent
   // reads start together.
-  const [{ members, storySections, links, repository, images, projectProgress }, { roadmap, plans }] =
+  const [{ members, storySections, links, repository, images, projectProgress }, { roadmap, plans }, viewer] =
     await Promise.all([
       loadProjectPresentationReads({ app, projectSlug, viewerId, guard: (fn) => loadOrNotFound(fn) }),
       loadHumanRoadmap(app, projectSlug, viewerId, (fn) => loadOrNotFound(fn), overview),
+      navigationViewer(user),
     ]);
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
-  const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   return <PublicProjectPresentation
     viewer={viewer}
     isMember={membership !== null}

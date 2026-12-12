@@ -4,6 +4,7 @@ import { AppFrame } from '../../../../components/tanduna/Frame';
 import { ProjectBar } from '../../../../components/tanduna/ProjectNav';
 import { ReviewQueue } from '../../../../components/tanduna/ReviewQueue';
 import { currentActor } from '../../../../lib/actor';
+import { navigationViewer } from '../../../../lib/navigation-viewer';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import { canManageProject } from '../../../../lib/project-access';
@@ -18,10 +19,10 @@ export default async function ProjectReview({ params }: { params: Promise<{ proj
   const app = await getApp();
   const project = await loadOrNotFound(() => app.getPublicProject(projectSlug, user.id));
   if (!(await canManageProject(app, user.id, project))) notFound();
-  const items = await app.listReviewQueue(user.id, project.id);
+  const [items, viewer] = await Promise.all([app.listReviewQueue(user.id, project.id), navigationViewer(user)]);
   return (
     <AppFrame
-      viewer={{ displayName: user.displayName, username: user.username }}
+      viewer={viewer}
       subnav={<ProjectBar project={project} canManage />}
     >
       <ReviewQueue items={items} projectSlug={project.slug} />

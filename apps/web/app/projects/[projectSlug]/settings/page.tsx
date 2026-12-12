@@ -8,6 +8,7 @@ import { ProjectBar } from '../../../../components/tanduna/ProjectNav';
 import { QuestRuleSetting } from '../../../../components/tanduna/QuestRuleSetting';
 import { isPublicProject } from '../../../../components/tanduna/labels';
 import { currentActor } from '../../../../lib/actor';
+import { navigationViewer } from '../../../../lib/navigation-viewer';
 import { getApp } from '../../../../lib/app-instance';
 import { authReturnEntry } from '../../../../lib/auth-return';
 import { publicRepositoryConnection } from '../../../../lib/github-connection-handlers';
@@ -47,7 +48,10 @@ export default async function ProjectSettings({
   // Someone with nothing to change here has the project page.
   if (!canConnect && !canConfigure && !canEditDetails && !plan.canPreview) notFound();
   const isPublic = isPublicProject(project);
-  const connection = await loadOrNotFound(() => app.getProjectRepositoryConnection(project.slug, user.id));
+  const [connection, viewer] = await Promise.all([
+    loadOrNotFound(() => app.getProjectRepositoryConnection(project.slug, user.id)),
+    navigationViewer(user),
+  ]);
   // The rule only bites on a published public project with a connected repository.
   const questRule =
     connection && isPublic && project.status !== 'DRAFT'
@@ -72,7 +76,7 @@ export default async function ProjectSettings({
 
   return (
     <AppFrame
-      viewer={{ displayName: user.displayName, username: user.username }}
+      viewer={viewer}
       subnav={<ProjectBar project={project} canManage={canConnect} />}
     >
       <Bar crumbs={[{ label: project.name, href: `/projects/${project.slug}` }, { label: 'Settings' }]} />

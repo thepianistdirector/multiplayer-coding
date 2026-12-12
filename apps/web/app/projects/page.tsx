@@ -2,6 +2,7 @@ import type { Project } from '@multiplayer/server';
 import { loadDiscoveryProgress, loadPublicDiscoveryCards } from '../../lib/project-progress';
 import { ProjectCatalogue } from '../../components/tanduna/ProjectCatalogue';
 import { currentActor } from '../../lib/actor';
+import { navigationViewer } from '../../lib/navigation-viewer';
 import { getApp } from '../../lib/app-instance';
 import { firstParam, isPublicProject, orderedProjects, type ExploreFilters } from '../../lib/campaign-discovery';
 import type { Metadata } from 'next';
@@ -51,12 +52,12 @@ export default async function ProjectsPage({
   const publicProjects = results.filter(isPublicProject);
   const otherProjects = results.filter((project) => !isPublicProject(project));
   // Public cards come from one batched read; only non-public results need per-viewer reads.
-  const [cards, otherProgress] = await Promise.all([
+  const [cards, otherProgress, viewer] = await Promise.all([
     loadPublicDiscoveryCards(app, publicProjects),
     loadDiscoveryProgress(app, otherProjects, viewerId),
+    navigationViewer(user),
   ]);
   const filters: ExploreFilters = { q, kind, category, sort };
-  const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   // Only display fields belonging to the result set cross the client boundary.
   const progress = displayMap(results, { ...cards.progress, ...otherProgress }, (value, project) => {
     const { progress, waves, originalTaskCount, linkedPulls } = value;

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { SiteFrame, type Viewer } from '../components/tanduna/Frame';
 import { RevealOnMount } from '../components/tanduna/RevealOnMount';
 import { currentActor } from '../lib/actor';
+import { navigationViewer } from '../lib/navigation-viewer';
 
 /*
  * One 404 for missing and private pages alike (lib/not-found collapses both), so
@@ -11,7 +12,7 @@ import { currentActor } from '../lib/actor';
 async function viewerOrNull(): Promise<Viewer> {
   try {
     const user = await currentActor();
-    return user ? { displayName: user.displayName, username: user.username } : null;
+    return await navigationViewer(user);
   } catch {
     return null;
   }

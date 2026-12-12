@@ -5,6 +5,7 @@ import { GitHubAccountLink } from '../../../components/tanduna/GitHubAccountLink
 import { Bar, ContentTitle, Group } from '../../../components/tanduna/LocationBar';
 import { ProfileSettingsForm } from '../../../components/tanduna/ProfileSettingsForm';
 import { requireActor } from '../../../lib/actor';
+import { navigationViewer } from '../../../lib/navigation-viewer';
 import { getApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
 import { fromPublicProfile, publicProfilePath } from '../../../lib/profile-form';
@@ -22,11 +23,11 @@ export default async function ProfileSettingsPage({
   const user = await requireActor();
   const app = await getApp();
   const { github } = await searchParams;
-  const [profile, identity] = await Promise.all([
+  const [profile, identity, viewer] = await Promise.all([
     loadOrNotFound(() => getPublicProfile(app, user.username)),
     app.getSourceControlIdentity(user.id),
+    navigationViewer(user),
   ]);
-  const viewer = { displayName: user.displayName, username: user.username };
   const profileHref = publicProfilePath(profile.username);
 
   return (

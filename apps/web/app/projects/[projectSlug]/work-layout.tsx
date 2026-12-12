@@ -1,6 +1,7 @@
 import { AppFrame } from '../../../components/tanduna/Frame';
 import { ProjectBar } from '../../../components/tanduna/ProjectNav';
 import { currentActor } from '../../../lib/actor';
+import { navigationViewer } from '../../../lib/navigation-viewer';
 import { getApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
 import { canManageProject } from '../../../lib/project-access';
@@ -31,8 +32,7 @@ export default async function ProjectLayout({
   const app = await getApp();
   // Private, forbidden and missing projects collapse to the same 404 before anything renders.
   const { project } = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, user?.id ?? null));
-  const viewer = user ? { displayName: user.displayName, username: user.username } : null;
-  const canManage = await canManageProject(app, user?.id ?? null, project);
+  const [canManage, viewer] = await Promise.all([canManageProject(app, user?.id ?? null, project), navigationViewer(user)]);
 
   return (
     <AppFrame viewer={viewer} subnav={<ProjectBar project={project} canManage={canManage} />}>

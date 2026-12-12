@@ -1,3 +1,6 @@
+/** The server lists at most the oldest 100 qualified heads in the selected scope. */
+export const REVIEW_QUEUE_LIMIT = 100;
+
 /** How long a passed pull request has waited, in the largest whole unit. */
 export function waitedFor(passedAt: number, now: number): string {
   const minutes = Math.max(0, Math.floor((now - passedAt) / 60_000));
