@@ -252,6 +252,39 @@ describe('current published project progress', () => {
     expect(plan.filter((node) => node['Relation Name'] === 'tasks')).toHaveLength(1);
   });
 
+  it('expands one published plan once across the available board count and page', async () => {
+    const count = 16;
+    const { tasks } = await createPlan(Array.from({ length: count }, () => 'READY'), [], 'published',
+      Array.from({ length: count - 1 }, (_, i) => [i + 1, 0]));
+    const calls = vi.spyOn(pg.Client.prototype, 'query');
+    const query = { q: '', available: true, limit: 1, offset: 0 };
+    let reads: [string, unknown[]][];
+    try {
+      const board = await app.searchPublicQuests(query);
+      expect(board.total).toBe(1);
+      expect(board.quests.map(q => q.task.id)).toEqual([tasks[0]!.id]);
+      reads = (calls.mock.calls as unknown as [string, unknown[]][]).filter(
+        ([sql, args]) => typeof sql === 'string' && args?.[0] === '' && args[1] === true,
+      );
+    } finally {
+      calls.mockRestore();
+    }
+    // Use the real anonymous query plan. Wall-clock thresholds hide this regression on small fixtures.
+    type Node = { 'Function Name'?: string; 'Actual Loops': number; Plans?: Node[] };
+    function expansions(node: Node): number {
+      return (node['Function Name'] === 'jsonb_array_elements' ? node['Actual Loops'] : 0)
+        + (node.Plans ?? []).reduce((n, child) => n + expansions(child), 0);
+    }
+    let scans = 0;
+    for (const [sql, parameters] of reads) {
+      const result = await withActor((app as PgApp).pool, null, tx =>
+        tx.query(`EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) ${sql}`, parameters));
+      scans += expansions(result.rows[0]!['QUERY PLAN'][0].Plan);
+    }
+    expect(scans).toBe(1);
+    expect(await app.searchPublicQuests({ ...query, offset: 1 })).toEqual({ total: 1, quests: [] });
+  });
+
   it('counts ready work on the card exactly as the anonymous quest list does', async () => {
     const { tasks } = await createPlan(['READY', 'READY', 'DONE', 'CANCELLED'], [], 'published', [[1, 0]]);
     await app.createTask('owner', project.id, { ...fields, title: 'Hidden draft' });

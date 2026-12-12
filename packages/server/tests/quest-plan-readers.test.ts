@@ -91,6 +91,9 @@ describe('live quest plan and immutable publication', () => {
     }
     expect(overview.availableTaskIds.sort()).toEqual([a, b].sort());
     expect(all.totals.available).toBe(2);
+    const board = (available: boolean) => app.searchPublicQuests({ q: '', limit: 10, offset: 0, available });
+    expect((await board(true)).quests.map(row => row.task.id).sort()).toEqual([a, b].sort());
+    expect((await board(false)).quests.filter(row => row.task.available).map(row => row.task.id).sort()).toEqual([a, b].sort());
     const [card] = await app.listPublicProjectCards([projectId]);
     expect(card?.available).toBe(2);
     expect(card?.progress).toEqual(await app.getProjectProgress('waves', null));
@@ -120,6 +123,9 @@ describe('live quest plan and immutable publication', () => {
     for (const viewer of ['owner', null]) expect((await app.getScopedTask('waves', b, viewer)).available).toBe(false);
     await expect(app.claimTask('owner', b)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     expect((await app.listPublicProjectCards([projectId]))[0]!.available).toBe(1);
+    const result = await app.searchPublicQuests({ q: '', limit: 10, offset: 0, available: true });
+    expect(result.total).toBe(1);
+    expect(result.quests.map(row => row.task.id)).not.toContain(b);
   });
 
   it('retains a cleared edge after closure and permits later unrelated edits', async () => {

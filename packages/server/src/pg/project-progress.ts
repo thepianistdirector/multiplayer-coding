@@ -11,7 +11,7 @@ import type {
 import { addTaskProgress, emptyPublicationProgress } from '../project-progress.js';
 import { loadVisibleProjectBySlug, mapProject } from './authz.js';
 import { mediaRow } from './project-media.js';
-import { CANDIDATE, UNFINISHED } from './task-list-page.js';
+import { publishedProgressPredicate, questReadiness } from './quest-readiness.js';
 import { withActor, withService, type PgContext, type PoolClient, type Pool } from './client.js';
 
 /** One coherent snapshot for counts and separately bounded current task metadata. */
@@ -35,13 +35,7 @@ export async function withProgressSnapshot<T>(
   }
 }
 
-/** The same actual provider-pass binding as published-plan reads. */
-export const publishedProgressPredicate = `p.status = 'PUBLISHED' AND p.published_at IS NOT NULL
-  AND p.review->>'status' = 'PASSED' AND p.review->'evidence'->>'kind' IN ('provider', 'maintainer_agent')
-  AND p.review->>'scope' = 'TEXTUAL_PREPUBLICATION_REVIEW'
-  AND p.review->>'requestId' = p.request->>'requestId'
-  AND p.review->>'snapshotHash' = p.request->>'snapshotHash'
-  AND p.request->'snapshot'->>'projectId' = p.project_id`;
+export { publishedProgressPredicate };
 
 /** Every quest in the published scope: the ones in each selected plan, plus the ones published in one
  * step, which have no plan. `$2` picks plans; when it is set, only their quests count.
@@ -138,44 +132,8 @@ const emptyCounts = { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0, wa
  * Only reviewed members and one-step publications count toward progress. Legacy
  * entries can still be claimable. A missing prerequisite must block a candidate.
  */
-const cardCounts = `WITH work AS MATERIALIZED (
-      SELECT t.id, t.project_id, t.status, t.supersession, e.state, e.publication_id,
-             CASE WHEN e.state='PUBLISHED' AND l.project_id IS NOT NULL
-               THEN quest_plan_override(l.content,t.id,e.publication_id,t.supersession) ELSE '{}'::jsonb END AS patch,
-             (${CANDIDATE}) AS candidate
-        FROM tasks t JOIN task_publication_entries e ON e.task_id=t.id AND e.project_id=t.project_id
-        LEFT JOIN project_quest_plans l ON l.project_id=t.project_id
-       WHERE t.project_id=ANY($1::text[]) AND e.state IN ('PUBLISHED','LEGACY_UNREVIEWED')
-    ), plans AS MATERIALIZED (
-      SELECT p.id, p.project_id, p.request->'snapshot'->'tasks' AS items,
-             p.request->'snapshot'->>'schemaVersion' IN ('2','3') AS has_waves,
-             (${publishedProgressPredicate}) AS reviewed
-        FROM task_publications p
-       WHERE p.id IN (SELECT publication_id FROM work) AND p.project_id=ANY($1::text[])
-    ), frozen AS MATERIALIZED (
-      SELECT p.id AS publication_id, p.project_id, d.item->>'taskId' AS task_id, d.ordinality,
-             d.item->'dependsOnTaskIds' AS dependencies,
-             CASE WHEN p.has_waves THEN d.item->>'waveId' END AS wave_id,
-             p.reviewed
-        FROM plans p
-        CROSS JOIN LATERAL jsonb_array_elements(p.items) WITH ORDINALITY d(item,ordinality)
-    ), effective AS MATERIALIZED (
-      SELECT DISTINCT ON (t.id) t.id,t.project_id,t.status,t.supersession,t.candidate,
-        t.state='PUBLISHED' AND (t.publication_id IS NULL OR f.reviewed) AS counted,
-        CASE WHEN t.patch ? 'waveKey' THEN t.patch->>'waveKey'
-             ELSE quest_wave_key(t.publication_id,f.wave_id) END AS wave_id,
-        COALESCE(t.patch->'dependsOnQuestIds',f.dependencies,'[]'::jsonb) AS dependencies
-      FROM work t LEFT JOIN frozen f ON f.publication_id=t.publication_id AND f.task_id=t.id AND f.project_id=t.project_id
-      ORDER BY t.id,f.ordinality
-    ), waiting AS (
-      SELECT r.id FROM effective r
-        CROSS JOIN LATERAL jsonb_array_elements_text(r.dependencies) dep(id)
-        LEFT JOIN work pt ON pt.id=dep.id AND pt.project_id=r.project_id
-       WHERE r.candidate AND ${UNFINISHED}
-    ), ready AS (
-      SELECT t.project_id, count(*) AS available FROM effective t
-       WHERE t.candidate AND NOT EXISTS (SELECT 1 FROM waiting w WHERE w.id=t.id)
-       GROUP BY t.project_id
+const cardCounts = `WITH ${questReadiness('cards')}, ready AS (
+      SELECT project_id, count(*) AS available FROM eligible GROUP BY project_id
     ), groups AS (
       SELECT project_id,wave_id,${counts} FROM effective WHERE counted GROUP BY project_id,wave_id
     ), progress AS (

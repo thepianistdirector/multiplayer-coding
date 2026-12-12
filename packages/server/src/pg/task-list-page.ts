@@ -6,11 +6,7 @@ import { asEpoch, loadPublicProfiles, loadVisibleProjectBySlug } from './authz.j
 import type { Task } from '../models.js';
 import type { PublicQuest, PublicQuestFacets, PublicQuestPage, PublicQuestQuery } from '../public-quests.js';
 import { type PgContext, type PoolClient, withActor } from './client.js';
-
-// The card query uses the same rules over a single batch of visible work.
-export const CANDIDATE = `t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.claim = 'null'::jsonb)
-  AND e.state IN ('PUBLISHED', 'LEGACY_UNREVIEWED')`;
-export const UNFINISHED = `pt.status IS DISTINCT FROM 'DONE' AND pt.status IS DISTINCT FROM 'CANCELLED'`;
+import { CANDIDATE, UNFINISHED, questReadiness } from './quest-readiness.js';
 
 /** Effective prerequisites from the current entry. A missing published target is unfinished. */
 export const OPEN_PREREQUISITES = `SELECT dep.id FROM jsonb_array_elements_text(COALESCE(
@@ -30,7 +26,7 @@ export const CLAIMABLE = `(${CANDIDATE} AND NOT EXISTS (${OPEN_PREREQUISITES}))`
 
 /** The task columns a summary shows (no body, fence detail or planning evidence), read by key from fields. */
 const TASK_SUMMARY_COLUMNS = `t.id, t.project_id, t.title, t.status, t.revision, t.revision_hash,
-              t.claim, t.model_requirement, t.planning_requirements, t.supersession, ${CLAIMABLE} AS quest_available,
+              t.claim, t.model_requirement, t.planning_requirements, t.supersession,
               t.fields->'acceptanceCriteria' AS quest_acceptance_criteria, t.fields->>'goal' AS quest_goal,
               t.fields->'requiredCommands' AS quest_required_commands, t.fields->'allowedPaths' AS quest_allowed_paths`;
 
@@ -174,7 +170,7 @@ export function listProjectTaskPage(
       // The page before a cursor is read away from it, then turned round.
       const descending = (cursor?.direction === 'before') !== newestFirst;
       const result = await tx.query(
-        `SELECT ${TASK_SUMMARY_COLUMNS}, t.created_at ${from} AND ${match} AND ${view}
+        `SELECT ${TASK_SUMMARY_COLUMNS}, ${CLAIMABLE} AS quest_available, t.created_at ${from} AND ${match} AND ${view}
         ${cursor ? `AND (t.created_at, t.id COLLATE "C") ${descending ? '<' : '>'} ($6::bigint, $7::text COLLATE "C")` : ''}
         ORDER BY t.created_at ${descending ? 'DESC' : 'ASC'}, t.id COLLATE "C" ${descending ? 'DESC' : 'ASC'}
         LIMIT $${cursor ? 8 : 6}`,
@@ -252,7 +248,13 @@ function summaryTask(row: Record<string, unknown>): Parameters<typeof toTaskSumm
  */
 export function searchPublicQuests(ctx: PgContext, query: PublicQuestQuery): Promise<PublicQuestPage> {
   return withActor(ctx.pool, null, async (tx) => {
-    const matching = `LEFT JOIN task_publication_entries e ON e.task_id = t.id
+    // Count and page the same set in one statement. Keep the wide ticket columns
+    // out of the ranking step. A left join preserves the count beyond the last page.
+    const result = await tx.query(
+      `WITH ${questReadiness('board')}, matches AS MATERIALIZED (
+       SELECT t.id, t.project_id, t.created_at, p.name, ${CLAIMED} AS held, r.id IS NOT NULL AS quest_available
+       FROM tasks t JOIN projects p ON p.id=t.project_id
+       LEFT JOIN eligible r ON r.id=t.id AND r.project_id=t.project_id
        WHERE ${PUBLIC_OPEN}
          AND ($1::text = '' OR strpos(lower(t.title), lower($1)) > 0
            OR strpos(lower(COALESCE(t.fields->>'goal', '')), lower($1)) > 0 OR strpos(lower(p.name), lower($1)) > 0
@@ -266,21 +268,29 @@ export function searchPublicQuests(ctx: PgContext, query: PublicQuestQuery): Pro
                CASE WHEN jsonb_typeof(t.fields->'allowedPaths') = 'array' THEN t.fields->'allowedPaths' END
              ) path(value)
              WHERE jsonb_typeof(path.value) = 'string' AND strpos(lower(path.value #>> '{}'), lower($1)) > 0))
-         AND (NOT $2::boolean OR ${CLAIMABLE})
+         AND (NOT $2::boolean OR r.id IS NOT NULL)
          AND ($3::text = '' OR p.category = $3)
-         AND ($4::text = '' OR EXISTS (SELECT 1 FROM quest_gauntlet_settings s WHERE s.task_id = t.id AND s.size_class = $4))`;
-    const values = [query.q, query.available, query.category ?? '', query.size ?? ''];
-    const count = await tx.query(`SELECT count(*) AS total FROM tasks t JOIN projects p ON p.id = t.project_id ${matching}`, values);
-    const quests = await readPublicQuests(
-      tx,
-      `${matching}
-       ORDER BY ${CLAIMED},
-         row_number() OVER (PARTITION BY p.id, ${CLAIMED} ORDER BY t.created_at, t.id COLLATE "C"),
-         p.name COLLATE "C", p.id COLLATE "C"
-       LIMIT $5 OFFSET $6`,
-      [...values, query.limit, query.offset],
+         AND ($4::text = '' OR EXISTS (SELECT 1 FROM quest_gauntlet_settings s WHERE s.task_id = t.id AND s.size_class = $4))
+     ), page AS (
+       SELECT *, row_number() OVER (PARTITION BY project_id,held ORDER BY created_at,id COLLATE "C") AS place
+       FROM matches
+       ORDER BY held,place,name COLLATE "C",project_id COLLATE "C"
+       LIMIT $5 OFFSET $6
+     )
+     SELECT totals.total, ${TASK_SUMMARY_COLUMNS}, page.quest_available,
+            p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category,
+            t.fields->'prohibitedPaths' AS quest_prohibited_paths, g.size_class AS quest_size_class
+     FROM (SELECT count(*) AS total FROM matches) totals
+     LEFT JOIN page ON true
+     LEFT JOIN tasks t ON t.id=page.id AND t.project_id=page.project_id
+     LEFT JOIN projects p ON p.id=page.project_id
+     LEFT JOIN quest_gauntlet_settings g ON g.task_id=t.id
+     ORDER BY page.held,page.place,page.name COLLATE "C",page.project_id COLLATE "C"`,
+      [query.q, query.available, query.category ?? '', query.size ?? '', query.limit, query.offset],
     );
-    return { total: Number(count.rows[0]!.total), quests };
+    const total = Number(result.rows[0]!.total);
+    if (result.rows[0]!.id == null) return { total, quests: [] };
+    return { total, quests: await publicQuestRows(tx, result.rows) };
   });
 }
 
@@ -300,18 +310,8 @@ export function getPublicQuestFacets(ctx: PgContext): Promise<PublicQuestFacets>
 const PUBLIC_OPEN = "p.visibility = 'PUBLIC' AND t.status NOT IN ('DONE', 'CANCELLED')";
 const CLAIMED = "(t.claim IS NOT NULL AND t.claim <> 'null'::jsonb)";
 
-/** Reads quests as tickets; `rest` joins, filters and orders them. */
-async function readPublicQuests(tx: PoolClient, rest: string, values: unknown[]): Promise<PublicQuest[]> {
-  const result = await tx.query(
-    `SELECT ${TASK_SUMMARY_COLUMNS},
-            p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category,
-            t.fields->'prohibitedPaths' AS quest_prohibited_paths, g.size_class AS quest_size_class
-     FROM tasks t JOIN projects p ON p.id = t.project_id
-     LEFT JOIN quest_gauntlet_settings g ON g.task_id = t.id
-     ${rest}`,
-    values,
-  );
-  const rows = result.rows.map((row) => ({ row, task: summaryTask(row) }));
+async function publicQuestRows(tx: PoolClient, records: Record<string, unknown>[]): Promise<PublicQuest[]> {
+  const rows = records.map((row) => ({ row, task: summaryTask(row) }));
   const names = await loadPublicProfiles(tx, rows.flatMap(({ task }) => (task.claim ? [task.claim.userId] : [])));
   const publications = await pagePublications(tx, null, rows.map(({ task }) => task.id));
   return rows.map(({ row, task }) => ({
