@@ -55,7 +55,8 @@ describe('review page', () => {
     expect(shown).toContain('Correct the tide offsets');
     expect(shown).toContain(`href="/projects/neon-colony/quests/${quest.id}"`);
     expect(shown).toContain('@omar');
-    expect(shown).toContain('40 of 600 lines');
+    expect(shown).toContain('40 of 600 lines at check');
+    expect(shown.match(/1 pull request awaiting review/g)).toHaveLength(2);
     expect(shown).toContain('waiting 3 hours');
     expect(shown).toContain('href="/review"');
     expect(shown).toContain('href="/projects/neon-colony/review"');
@@ -72,10 +73,12 @@ describe('review page', () => {
     const other = renderToStaticMarkup(await scoped('other-q'));
     expect(other).toContain('Nothing waits for review.');
     expect(other).not.toContain('Correct the tide offsets');
+    expect(other.match(/1 pull request awaiting review/g)).toHaveLength(2);
 
     const outsider = await page('usr_observer');
     expect(outsider).toContain('Nothing waits for review.');
     expect(outsider).not.toContain('Correct the tide offsets');
+    expect(outsider).not.toContain('td-review-count');
     await expect(scoped('neon-colony')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
     mock.actor.mockResolvedValue(null);
     await expect(scoped('neon-colony')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');

@@ -4,6 +4,7 @@ import { Bar, ContentTitle } from '../../components/tanduna/LocationBar';
 import { ProjectCreateForm } from '../../components/tanduna/ProjectCreateForm';
 import { ProjectCreationReturn } from '../../components/tanduna/ProjectCreationReturn';
 import { requireActor } from '../../lib/actor';
+import { navigationViewer } from '../../lib/navigation-viewer';
 import { getApp } from '../../lib/app-instance';
 import { publicRepositoryCandidate } from '../../lib/github-connection-handlers';
 import { buildGitHubAppInstallUrl } from '../../lib/github-project-connection';
@@ -40,7 +41,7 @@ export default async function NewProject({ searchParams }: { searchParams: Promi
   const user = await requireActor('/new');
   const app = await getApp();
   const query = await searchParams;
-  const viewer = { displayName: user.displayName, username: user.username };
+  const viewer = await navigationViewer(user);
   const callback = classifyCallbackQuery(query);
   if (callback.kind !== 'absent') {
     return (

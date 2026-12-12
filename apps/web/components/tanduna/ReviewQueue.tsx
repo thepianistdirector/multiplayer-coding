@@ -1,22 +1,27 @@
 import Link from 'next/link';
 import type { ReviewQueueItem } from '@multiplayer/server';
-import { waitedFor } from '../../lib/review-queue';
+import { REVIEW_QUEUE_LIMIT, waitedFor } from '../../lib/review-queue';
 import { ContentTitle } from './LocationBar';
 import { Empty } from './Empty';
 import { Tag } from './Tag';
 
 /** The page has already authorized the actor and selected the matching rows in PostgreSQL. */
-export function ReviewQueue({ items, projectSlug }: { items: ReviewQueueItem[]; projectSlug?: string }) {
+export function ReviewQueue({ items, projectSlug, total }: { items: ReviewQueueItem[]; projectSlug?: string; total?: number | null }) {
   const now = Date.now();
   const all = projectSlug === undefined;
-  const description = items.length === 100
-    ? 'Showing the first 100 pull requests that passed the Gauntlet, oldest first.'
-    : 'Pull requests that passed the Gauntlet, oldest first.';
+  const capped = items.length === REVIEW_QUEUE_LIMIT;
+  // A project queue is a subset. Its heading must never inherit the global total.
+  const count = !capped ? items.length : all && total != null && total >= items.length ? total : undefined;
+  const description = count === undefined
+    ? `Showing the first ${items.length} pull requests that passed the Gauntlet, oldest first.`
+    : count > items.length
+      ? `Showing the first ${items.length} of ${count} pull requests that passed the Gauntlet, oldest first.`
+      : 'Pull requests that passed the Gauntlet, oldest first.';
   return (
     <main className="td-content">
       <ContentTitle
         title="Review"
-        count={items.length}
+        {...(count !== undefined ? { count } : {})}
         sub={description}
         actions={all ? null : <Link className="td-btn" href="/review">All projects</Link>}
       />
@@ -36,10 +41,10 @@ export function ReviewQueue({ items, projectSlug }: { items: ReviewQueueItem[]; 
                   <Link href={`/projects/${item.projectSlug}/quests/${item.taskId}`} className="td-link">
                     {item.questTitle}
                   </Link>
-                  {item.authorLogin ? ` · @${item.authorLogin}` : ''}
+                  {item.authorLogin ? ` · @${item.authorLogin}` : ' · Author unavailable'}
                   {item.changedLines === null
-                    ? ''
-                    : ` · ${item.changedLines}${item.budget === null ? '' : ` of ${item.budget}`} lines`}
+                    ? ' · Size unavailable'
+                    : ` · ${item.changedLines}${item.budget === null ? '' : ` of ${item.budget}`} lines at check`}
                 </p>
               </div>
               <div className="td-row-meta">

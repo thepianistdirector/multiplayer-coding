@@ -7,6 +7,7 @@ import { InboxTriage } from '../../../components/tanduna/InboxTriage';
 import styles from '../../../components/tanduna/InboxTriage.module.css';
 import { Bar, ContentTitle, Seg } from '../../../components/tanduna/LocationBar';
 import { requireActor } from '../../../lib/actor';
+import { navigationViewer } from '../../../lib/navigation-viewer';
 import { getApp, saveApp } from '../../../lib/app-instance';
 import {
   CURSOR_PROBLEM,
@@ -73,6 +74,7 @@ export default async function InboxPage({
 }) {
   const user = await requireActor();
   const app = await getApp();
+  const viewer = navigationViewer(user);
   const params = await searchParams;
   const parsed = parseInboxSearchParams(params);
   const problems = [...parsed.problems];
@@ -115,10 +117,9 @@ export default async function InboxPage({
   }
 
   const rows = page.items.map(toInboxRowView);
-  const viewer = { displayName: user.displayName, username: user.username };
 
   return (
-    <AppFrame viewer={viewer}>
+    <AppFrame viewer={await viewer}>
       <Bar crumbs={[{ label: 'Home', href: '/me' }, { label: 'Inbox' }]} meta={viewLabel(query)} />
       <main className="td-content td-content-wide">
         <ContentTitle title="Inbox" />

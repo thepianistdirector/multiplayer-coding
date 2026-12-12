@@ -10,6 +10,7 @@ import { NotificationTitle } from '../../components/tanduna/NotificationTitle';
 import { ProjectListItem } from '../../components/tanduna/ProjectListItem';
 import { formatDate, isPublicProject, plural } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
+import { navigationViewer, pendingReviews } from '../../lib/navigation-viewer';
 import { getApp } from '../../lib/app-instance';
 import { classifyTargetUrl } from '../../lib/inbox-triage';
 import { loadMyQuests } from '../../lib/my-quests';
@@ -50,7 +51,7 @@ export default async function AppHome() {
     listActorProjects(app, user.id),
     app.inbox(user.id),
     // The main Review link stays available even when its optional count cannot be read.
-    app.countReviewQueue(user.id).catch(() => null),
+    pendingReviews(user.id),
   ]);
   const isOpen = (status: string) => status !== 'DONE' && status !== 'CANCELLED';
   const open = quests.filter((quest) => isOpen(quest.status));
@@ -60,7 +61,7 @@ export default async function AppHome() {
   const recent = [...activeInbox].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
   // Public projects first; each row says whether it is public, unlisted or private.
   const myProjects = [...projects].sort((a, b) => Number(isPublicProject(b)) - Number(isPublicProject(a)));
-  const viewer = { displayName: user.displayName, username: user.username };
+  const viewer = await navigationViewer(user, reviews);
 
   return (
     <AppFrame viewer={viewer}>

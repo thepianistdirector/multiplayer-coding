@@ -4,6 +4,7 @@ import { ProjectBar } from '../../../../../components/tanduna/ProjectNav';
 import { canManageProject } from '../../../../../lib/project-access';
 import { PublicTaskBrief } from '../../../../../components/tanduna/PublicTaskBrief';
 import { currentActor } from '../../../../../lib/actor';
+import { navigationViewer } from '../../../../../lib/navigation-viewer';
 import { getApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../lib/not-found';
 import { QuestGauntlet, gauntletNotice } from '../../../../../components/tanduna/QuestGauntlet';
@@ -53,7 +54,6 @@ export default async function PublicTaskPage({
     connection, project.id, task.fields.repositoryId, task.completion?.pullNumber ?? null,
   );
   const questUrl = new URL(`/projects/${project.slug}/quests/${task.id}`, process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').href;
-  const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   const claimState = await publicClaimState({
     app,
     projectSlug: project.slug,
@@ -66,7 +66,7 @@ export default async function PublicTaskPage({
     justClaimed: query.claim === 'claimed',
   });
   const controls = await questControls({ app, project, task, publication: summary.publication ?? null, pledgeCount: pledges.length, viewerId: user?.id ?? null });
-  const canManage = await canManageProject(app, user?.id ?? null, project);
+  const [canManage, viewer] = await Promise.all([canManageProject(app, user?.id ?? null, project), navigationViewer(user)]);
   return (
     <SiteFrame viewer={viewer} subnav={<ProjectBar project={project} canManage={canManage} />}>
       <PublicTaskBrief

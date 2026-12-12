@@ -238,6 +238,22 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
     white-space: nowrap;
     transition: background-color .14s ease, color .14s ease;
   }
+  .td-review-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-inline-start: 6px;
+    min-width: 19px;
+    padding: 0 5px;
+    color: var(--accent-primary);
+    background: var(--accent-soft);
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 19px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
   .td-sitelink:hover { background: var(--bg-hover); color: var(--text-primary); }
   .td-sitelink[aria-current='page'] { background: var(--accent-soft); color: var(--accent-primary); font-weight: 620; }
   .td-brand {

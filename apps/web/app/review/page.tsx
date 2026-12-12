@@ -3,6 +3,8 @@ import { ReviewQueue } from '../../components/tanduna/ReviewQueue';
 import { AppFrame, SiteFrame } from '../../components/tanduna/Frame';
 import { Bar } from '../../components/tanduna/LocationBar';
 import { currentActor } from '../../lib/actor';
+import { navigationViewer, pendingReviews } from '../../lib/navigation-viewer';
+import { REVIEW_QUEUE_LIMIT } from '../../lib/review-queue';
 import { getApp } from '../../lib/app-instance';
 import type { Metadata } from 'next';
 
@@ -30,12 +32,15 @@ export default async function ReviewPage() {
   }
   const app = await getApp();
   const items = await app.listReviewQueue(user.id);
-  const viewer = { displayName: user.displayName, username: user.username };
+  const count = items.length === REVIEW_QUEUE_LIMIT ? await pendingReviews(user.id) : items.length;
+  // The count is a second read at the cap. Suppress it if the queue has shrunk underneath us.
+  const total = count !== null && count >= items.length ? count : null;
+  const viewer = await navigationViewer(user, total);
 
   return (
     <AppFrame viewer={viewer}>
       <Bar crumbs={[{ label: 'Home', href: '/me' }, { label: 'Review' }]} />
-      <ReviewQueue items={items} />
+      <ReviewQueue items={items} total={total} />
     </AppFrame>
   );
 }

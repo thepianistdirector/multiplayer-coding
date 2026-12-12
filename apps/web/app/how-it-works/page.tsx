@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { Viewer } from '../../components/tanduna/Frame';
 import { HowItWorks } from '../../components/tanduna/HowItWorks';
 import { currentActor } from '../../lib/actor';
+import { navigationViewer } from '../../lib/navigation-viewer';
 
 export const metadata: Metadata = {
   title: 'How it works · Tanduna',
@@ -10,6 +11,6 @@ export const metadata: Metadata = {
 
 export default async function HowItWorksPage() {
   const user = await currentActor();
-  const viewer: Viewer = user ? { displayName: user.displayName, username: user.username } : null;
+  const viewer: Viewer = await navigationViewer(user);
   return <HowItWorks viewer={viewer} />;
 }

@@ -1,0 +1,82 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReviewQueueItem } from '@multiplayer/server';
+import HowItWorks from '../app/how-it-works/page';
+import Review from '../app/review/page';
+
+const mocks = vi.hoisted(() => ({
+  currentActor: vi.fn(),
+  countReviewQueue: vi.fn(),
+  listReviewQueue: vi.fn(),
+}));
+vi.mock('../lib/actor', () => ({ currentActor: mocks.currentActor }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => mocks }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/review', useRouter: () => ({ refresh: () => {} }) }));
+
+const actor = { id: 'reviewer', username: 'riley', displayName: 'Riley' };
+function item(n: number): ReviewQueueItem {
+  return {
+    pullNumber: n, title: 'Correct the offsets', htmlUrl: `https://github.com/org/tide/pull/${n}`,
+    taskId: 'task-' + n, questTitle: 'Fix the tide table', projectSlug: 'tide', projectName: 'Tide',
+    authorLogin: null, changedLines: null, budget: null, passedAt: Date.now() - (101 - n) * 60_000,
+  };
+}
+
+function reviewLinks(html: string) {
+  const header = html.split('</header>')[0]!;
+  return [...header.matchAll(/<a [^>]*href="\/review"[^>]*>([\s\S]*?)<\/a>/g)].map((link) => link[1]!);
+}
+
+describe('Review in the site bar, menu and queue', () => {
+  beforeAll(() => vi.stubGlobal('React', React));
+  afterAll(() => vi.unstubAllGlobals());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.currentActor.mockResolvedValue(actor);
+  });
+
+  it('reads one total for the current person and keeps guest and other accounts separate', async () => {
+    mocks.countReviewQueue.mockResolvedValueOnce(3).mockResolvedValueOnce(0);
+    const first = reviewLinks(renderToStaticMarkup(await HowItWorks()));
+    expect(first).toHaveLength(2);
+    for (const link of first) expect(link).toContain('3 pull requests awaiting review');
+    mocks.currentActor.mockResolvedValueOnce(null);
+    expect(reviewLinks(renderToStaticMarkup(await HowItWorks()))).toHaveLength(0);
+    mocks.currentActor.mockResolvedValueOnce({ ...actor, id: 'another' });
+    const other = reviewLinks(renderToStaticMarkup(await HowItWorks()));
+    expect(other).toHaveLength(2);
+    for (const link of other) expect(link).not.toContain('awaiting review');
+    expect(mocks.countReviewQueue.mock.calls).toEqual([['reviewer'], ['another']]);
+  });
+
+  it('keeps both links without inventing a zero if the optional count fails', async () => {
+    mocks.countReviewQueue.mockRejectedValueOnce(new Error('private error'));
+    const page = renderToStaticMarkup(await HowItWorks());
+    expect(mocks.countReviewQueue).toHaveBeenCalledTimes(1);
+    expect(reviewLinks(page)).toHaveLength(2);
+    expect(page).not.toMatch(/private error|awaiting review|td-review-count/);
+  });
+
+  it('uses the complete global list once and names missing evidence', async () => {
+    mocks.listReviewQueue.mockResolvedValueOnce([item(1)]);
+    const html = renderToStaticMarkup(await Review());
+    expect(mocks.listReviewQueue.mock.calls).toEqual([['reviewer']]);
+    expect(mocks.countReviewQueue).not.toHaveBeenCalled();
+    expect(html).toContain('Author unavailable');
+    expect(html).toContain('Size unavailable');
+    expect(html).toContain('https://github.com/org/tide/pull/1/files');
+    for (const link of reviewLinks(html)) expect(link).toContain('1 pull request awaiting review');
+  });
+
+  it('keeps the exact total separate from the first 100 rows', async () => {
+    mocks.listReviewQueue.mockResolvedValueOnce(Array.from({ length: 100 }, (_, index) => item(index + 1)));
+    mocks.countReviewQueue.mockResolvedValueOnce(107);
+    const html = renderToStaticMarkup(await Review());
+    expect(reviewLinks(html)).toHaveLength(2);
+    for (const link of reviewLinks(html)) expect(link).toContain('107 pull requests awaiting review');
+    expect(html).toContain('Showing the first 100 of 107');
+    expect(html.indexOf('/tide/pull/1/files')).toBeLessThan(html.indexOf('/tide/pull/100/files'));
+    expect(html).not.toContain('/tide/pull/101/files');
+  });
+});
