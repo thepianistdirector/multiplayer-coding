@@ -30,10 +30,22 @@ export function questRepositoryLinks(
 async function claimCredit(app: ClaimReadApp, viewerId: string, repositoryMatched: boolean): Promise<ClaimCredit> {
   if (!repositoryMatched) return 'unverified';
   try {
-    return await app.getSourceControlIdentity(viewerId) ? 'linked' : 'missing';
+    return (await app.getSourceControlIdentity(viewerId)) ? 'linked' : 'missing';
   } catch {
     return 'unknown';
   }
+}
+
+function claimWindow(claimedAt: number, mine: boolean, repositoryMatched: boolean): string {
+  const deadline = claimedAt + CLAIM_LASTS_MS;
+  const passed = Date.now() >= deadline;
+  if (!repositoryMatched) {
+    return passed ? 'The 48-hour claim window has passed.' : `The 48-hour claim window ends ${formatMoment(deadline)}.`;
+  }
+  const account = mine ? 'your linked GitHub account' : 'the holder’s linked GitHub account';
+  return passed
+    ? `48 hours have passed. Only an open or merged pull request for this quest under ${account} keeps the claim.`
+    : `Ends ${formatMoment(deadline)} unless a pull request is open or merged for this quest under ${account}.`;
 }
 
 /**
@@ -68,7 +80,6 @@ export async function publicClaimState({
   if (!claim && !open) return null;
   if (claim) {
     const mine = claim.userId === viewerId;
-    const account = mine ? 'your linked GitHub account' : 'the holder’s linked GitHub account';
     const working = !['DONE', 'CANCELLED'].includes(task.status);
     return {
       kind: 'claimed',
@@ -78,11 +89,7 @@ export async function publicClaimState({
       mine,
       since: formatDate(claim.claimedAt),
       // Only a plain claim runs out; work underway or in review keeps it.
-      ends: task.status !== 'CLAIMED'
-        ? null
-        : Date.now() < claim.claimedAt + CLAIM_LASTS_MS
-          ? `Ends ${formatMoment(claim.claimedAt + CLAIM_LASTS_MS)} unless a pull request is open or merged for this quest under ${account}.`
-          : `48 hours have passed. Only an open or merged pull request for this quest under ${account} keeps the claim.`,
+      ends: task.status === 'CLAIMED' ? claimWindow(claim.claimedAt, mine, repositoryMatched) : null,
       note: claim.note ?? null,
       credit: mine && working && viewerId ? await claimCredit(app, viewerId, repositoryMatched) : null,
       justClaimed: mine && task.status === 'CLAIMED' && justClaimed,

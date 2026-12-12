@@ -134,6 +134,18 @@ describe('public quest claim state', () => {
     expect(mine).toMatchObject({ kind: 'claimed', mine: true, credit: 'missing', justClaimed: true });
   });
 
+  it('does not look up a GitHub identity before confirming a member can claim', async () => {
+    const getSourceControlIdentity = vi.fn(async () => null);
+    const app = {
+      getSourceControlIdentity,
+      loadProjectWorkspace: async () => ({ members: [{ userId: 'usr_a', role: 'OBSERVER' }] }),
+    } as never;
+    expect(await publicClaimState(input({ viewerId: 'usr_a', app }))).toEqual({ kind: 'no-role' });
+    expect(await publicClaimState(input({ viewerId: 'usr_a', app, prerequisites: [pending] }))).toEqual({ kind: 'waiting' });
+    expect(await publicClaimState(input({ viewerId: 'usr_a', app, publicationState: 'DRAFT' }))).toBeNull();
+    expect(getSourceControlIdentity).not.toHaveBeenCalled();
+  });
+
   it('gives the way to the claimer’s Record, when they have a username', async () => {
     const claim = { userId: 'usr_b', displayName: 'Bea', username: 'bea', claimedAt: Date.UTC(2026, 11, 9), note: null };
     const claimed = { ...open, status: 'CLAIMED', claim };
@@ -198,9 +210,12 @@ describe('public quest claim box', () => {
     expect(other).toContain('Dec 9, 2026');
     expect(other).toContain('Checks pending');
     expect(other).not.toContain('/me/settings');
-    const held = render((await publicClaimState(input({ task, viewerId: 'usr_b', app, repositoryMatched: false })))!);
+    const old = { ...open, status: 'CLAIMED', claim: { ...claim, claimedAt: Date.now() - 50 * 60 * 60_000 } } as never;
+    const held = render((await publicClaimState(input({ task: old, viewerId: 'usr_b', app, repositoryMatched: false })))!);
     expect(held).toContain('Release this quest');
     expect(held).toContain('/projects/demo/members');
+    expect(held).toContain('48-hour claim window has passed');
+    expect(held).not.toContain('Only an open or merged pull request');
     expect(getSourceControlIdentity).not.toHaveBeenCalled();
   });
 
