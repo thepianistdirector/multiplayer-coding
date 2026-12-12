@@ -40,6 +40,7 @@ export async function publicClaimState({
   if (!claim && !open) return null;
   if (claim) {
     const mine = claim.userId === viewerId;
+    const account = mine ? 'your linked GitHub account' : 'the holder’s linked GitHub account';
     const working = !['DONE', 'CANCELLED'].includes(task.status);
     return {
       kind: 'claimed',
@@ -52,8 +53,8 @@ export async function publicClaimState({
       ends: task.status !== 'CLAIMED'
         ? null
         : Date.now() < claim.claimedAt + CLAIM_LASTS_MS
-          ? `Ends ${formatMoment(claim.claimedAt + CLAIM_LASTS_MS)} unless a pull request is open`
-          : 'Past 48 hours: only an open or merged pull request keeps it',
+          ? `Ends ${formatMoment(claim.claimedAt + CLAIM_LASTS_MS)} unless a pull request is open or merged for this quest under ${account}.`
+          : `48 hours have passed. Only an open or merged pull request for this quest under ${account} keeps the claim.`,
       note: claim.note ?? null,
       needsGitHub: mine && working && viewerId !== null && (await app.getSourceControlIdentity(viewerId)) === null,
       justClaimed: mine && justClaimed,

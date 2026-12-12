@@ -94,6 +94,84 @@ describe('your quests on the home page', () => {
     expect(earlier).toMatch(/pull\/4"[\s\S]*?PR #4[\s\S]*?Gauntlet checking[\s\S]*?pull\/3"[\s\S]*?PR #3 · closed[\s\S]*?Bounced/);
   });
 
+  it('shows the UTC deadline only in the final 12 hours and explains the exact boundary', async () => {
+    const row = quest('tsk_window', 'CLAIMED');
+    const end = Date.UTC(2026, 11, 11);
+    state.actor = { id: 'usr_a', displayName: 'Ana', username: 'ana' };
+    state.app = {
+      inbox: async () => [], countReviewQueue: async () => 0,
+      listClaimedQuests: async () => [row, ...['IN_PROGRESS', 'IN_REVIEW', 'DONE', 'CANCELLED'].map((s) => quest(s, s))],
+      getQuestGauntlet: async () => ({ pulls: [] }),
+    };
+    const clock = vi.spyOn(Date, 'now');
+    const at = async (ms: number) => {
+      clock.mockReturnValue(ms);
+      return renderToStaticMarkup(await Home());
+    };
+    try {
+      const threshold = end - 12 * 60 * 60 * 1000;
+      expect(await at(threshold - 1)).not.toContain('claim-window');
+      const early = await at(threshold);
+      expect(early.match(/class="td-claim-window"/g)).toHaveLength(1);
+      expect(early).toMatch(/href="\/projects\/demo\/quests\/tsk_window"[\s\S]*?<time dateTime="2026-12-11T00:00:00.000Z">Dec 11, 2026, 12:00 AM UTC<\/time>/);
+      expect(early).toContain('your own open or merged pull request');
+      expect(await at(end - 1)).toContain('data-urgent="true"');
+      for (const time of [end, end + 30_000]) {
+        const later = await at(time);
+        expect(later).toContain('48 hours have passed');
+        expect(later).not.toMatch(/data-urgent="true"|claim has expired|claim was released/i);
+      }
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('puts the earliest actionable deadline first without reshuffling the other claims', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 10, 18));
+    state.actor = { id: 'usr_a', displayName: 'Ana', username: 'ana' };
+    state.app = {
+      inbox: async () => [], countReviewQueue: async () => 0,
+      listClaimedQuests: async () => [
+        { ...quest('recent', 'CLAIMED'), claimedAt: Date.UTC(2026, 11, 10) },
+        quest('review', 'IN_REVIEW'), quest('second', 'CLAIMED'),
+        { ...quest('first', 'CLAIMED'), claimedAt: Date.UTC(2026, 11, 8, 20) },
+        { ...quest('past', 'CLAIMED'), claimedAt: Date.UTC(2026, 11, 8) },
+      ],
+      getQuestGauntlet: async () => ({ pulls: [] }),
+    };
+    try {
+      const html = renderToStaticMarkup(await Home());
+      const ids = [...html.matchAll(/href="\/projects\/demo\/quests\/(\w+)"/g)].map((m) => m[1]);
+      expect(ids).toEqual(['first', 'second', 'recent', 'review', 'past']);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('does not infer ownership from an open, merged or unreadable pull history', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 10, 18));
+    state.actor = { id: 'usr_a', displayName: 'Ana', username: 'ana' };
+    const kinds = ['open', 'merged', 'closed', 'unreadable'] as const;
+    state.app = {
+      inbox: async () => [], countReviewQueue: async () => 0,
+      listClaimedQuests: async () => kinds.map((s) => quest(s, 'CLAIMED')),
+      getQuestGauntlet: async (_slug: string, taskId: typeof kinds[number]) => {
+        if (taskId === 'unreadable') throw new Error('offline');
+        return { pulls: [pull(2, 200, 'BOUNCED', 'closed'), pull(1, 100, 'PASSED', taskId)] };
+      },
+    };
+    try {
+      const html = renderToStaticMarkup(await Home());
+      expect(html.match(/your own open or merged pull request/g)).toHaveLength(4);
+      expect(html.match(/data-urgent="true"/g)).toHaveLength(1);
+      expect(html).toMatch(/Quest closed[\s\S]*?data-urgent="true"/);
+      expect(html).toContain('Pull requests could not be read');
+      expect(html).not.toMatch(/your claim is safe|your claim is protected/i);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('links to the exact total awaiting review and keeps Home usable when the count is unavailable', async () => {
     state.actor = { id: 'usr_a', displayName: 'Ana', username: 'ana' };
     const countReviewQueue = vi.fn().mockResolvedValueOnce(107).mockRejectedValueOnce(new Error('Read failed'));

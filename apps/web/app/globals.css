@@ -965,6 +965,20 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
   }
   .td-home-grid > .td-group:first-child { border-top: 3px solid var(--accent-primary); padding-top: 14px; }
   .td-home-grid > .td-group:last-child { grid-column: 1 / -1; }
+  .td-claim-window {
+    margin: 4px 0 0;
+    padding-left: 10px;
+    border-left: 2px solid var(--border-strong);
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+  }
+
+  .td-claim-window strong { display: block; font-weight: 600; }
+  .td-claim-window time { display: inline-block; }
+  .td-claim-window[data-urgent='true'] { border-color: var(--warning); }
+  .td-claim-window[data-urgent='true'] strong { color: var(--warning); }
+
   .td-home-grid .td-row { align-items: flex-start; }
   .td-home-grid .td-row-meta { margin-left: 0; }
   .td-home-grid .td-group:first-child .td-row { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
