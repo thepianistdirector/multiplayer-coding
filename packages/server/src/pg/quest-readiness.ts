@@ -12,7 +12,8 @@ export const publishedProgressPredicate = `p.status = 'PUBLISHED' AND p.publishe
 
 /**
  * Expand each visible snapshot once, then use the same eligible IDs for discovery
- * and the quest board. The board needs no review fields or wave progress.
+ * and the quest board. Materialize both waiting and eligible sets to avoid expanding
+ * each candidate's dependencies per output row when planner estimates are low.
  */
 export function questReadiness(scope: 'board' | 'cards') {
   const projects = scope === 'board'
@@ -47,12 +48,12 @@ export function questReadiness(scope: 'board' | 'cards') {
         COALESCE(t.patch->'dependsOnQuestIds',f.dependencies,'[]'::jsonb) AS dependencies
       FROM work t LEFT JOIN frozen f ON f.publication_id=t.publication_id AND f.task_id=t.id AND f.project_id=t.project_id
       ORDER BY t.id,f.ordinality
-    ), waiting AS (
+    ), waiting AS MATERIALIZED (
       SELECT r.id FROM effective r
         CROSS JOIN LATERAL jsonb_array_elements_text(r.dependencies) dep(id)
         LEFT JOIN work pt ON pt.id=dep.id AND pt.project_id=r.project_id
        WHERE r.candidate AND ${UNFINISHED}
-    ), eligible AS (
+    ), eligible AS MATERIALIZED (
       SELECT t.id,t.project_id FROM effective t
        WHERE t.candidate AND NOT EXISTS (SELECT 1 FROM waiting w WHERE w.id=t.id)
     )`;

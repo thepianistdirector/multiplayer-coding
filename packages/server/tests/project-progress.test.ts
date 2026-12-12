@@ -263,25 +263,32 @@ describe('current published project progress', () => {
       const board = await app.searchPublicQuests(query);
       expect(board.total).toBe(1);
       expect(board.quests.map(q => q.task.id)).toEqual([tasks[0]!.id]);
+      const all = await app.searchPublicQuests({ ...query, available: false });
+      expect(all.total).toBe(count);
       reads = (calls.mock.calls as unknown as [string, unknown[]][]).filter(
-        ([sql, args]) => typeof sql === 'string' && args?.[0] === '' && args[1] === true,
+        ([sql, args]) => typeof sql === 'string' && args?.[0] === '' && typeof args[1] === 'boolean',
       );
     } finally {
       calls.mockRestore();
     }
     // Use the real anonymous query plan. Wall-clock thresholds hide this regression on small fixtures.
     type Node = { 'Function Name'?: string; 'Actual Loops': number; Plans?: Node[] };
-    function expansions(node: Node): number {
-      return (node['Function Name'] === 'jsonb_array_elements' ? node['Actual Loops'] : 0)
-        + (node.Plans ?? []).reduce((n, child) => n + expansions(child), 0);
+    function expansions(node: Node, name: string): number {
+      return (node['Function Name'] === name ? node['Actual Loops'] : 0)
+        + (node.Plans ?? []).reduce((n, child) => n + expansions(child, name), 0);
     }
     let scans = 0;
+    let lookups = 0;
     for (const [sql, parameters] of reads) {
       const result = await withActor((app as PgApp).pool, null, tx =>
         tx.query(`EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) ${sql}`, parameters));
-      scans += expansions(result.rows[0]!['QUERY PLAN'][0].Plan);
+      const plan = result.rows[0]!['QUERY PLAN'][0].Plan;
+      scans += expansions(plan, 'jsonb_array_elements');
+      lookups += expansions(plan, 'jsonb_array_elements_text');
     }
-    expect(scans).toBe(1);
+    expect(scans).toBe(2);
+    // A bad cardinality estimate must not turn the dependency scan into a nested loop per result.
+    expect(lookups).toBeLessThanOrEqual(count * 2);
     expect(await app.searchPublicQuests({ ...query, offset: 1 })).toEqual({ total: 1, quests: [] });
   });
 
