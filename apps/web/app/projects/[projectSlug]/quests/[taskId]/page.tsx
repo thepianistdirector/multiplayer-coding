@@ -11,6 +11,7 @@ import { QuestGauntlet, gauntletNotice } from '../../../../../components/tanduna
 import { rerunGauntletAction, saveGauntletRulesAction } from './gauntlet-actions';
 import { PublicQuestClaim } from '../../../../../components/tanduna/PublicQuestClaim';
 import { publicClaimState, questRepositoryLinks } from '../../../../../lib/public-quest-claim';
+import { questOutcome } from '../../../../../lib/quest-outcome';
 import { publicClaimAction, publicReleaseAction } from './claim-action';
 import { QuestControls, QuestNotice, QuestPublishForm } from '../../../../../components/tanduna/QuestControls';
 import { questControls } from '../../../../../lib/quest-controls';
@@ -66,7 +67,23 @@ export default async function PublicTaskPage({
     justClaimed: query.claim === 'claimed',
   });
   const controls = await questControls({ app, project, task, publication: summary.publication ?? null, pledgeCount: pledges.length, viewerId: user?.id ?? null });
-  const [canManage, viewer] = await Promise.all([canManageProject(app, user?.id ?? null, project), navigationViewer(user)]);
+  const [canManage, viewer, outcome] = await Promise.all([
+    canManageProject(app, user?.id ?? null, project),
+    navigationViewer(user),
+    questOutcome({
+      app, taskId: task.id, projectSlug: project.slug, repository,
+      done: task.status === 'DONE' && !task.completion && !task.supersession && summary.status === 'DONE' && !summary.supersession,
+      publicProject: project.visibility === 'PUBLIC' && project.status !== 'DRAFT',
+      published: summary.publication?.state === 'PUBLISHED',
+      claimant: summary.claim?.username ?? null,
+      merged: gauntlet.activity.merged,
+      pulls: gauntlet.pulls,
+    }),
+  ]);
+  const ended = task.status === 'DONE' || task.status === 'CANCELLED' || Boolean(task.supersession);
+  // A bookmarked redirect can predate the merge.
+  const staleNotice = (ended && (query.notice === 'released' || query.notice === 'published')) ||
+    (query.notice === 'done' && (task.status !== 'DONE' || !task.completion));
   return (
     <SiteFrame viewer={viewer} subnav={<ProjectBar project={project} canManage={canManage} />}>
       <PublicTaskBrief
@@ -80,7 +97,8 @@ export default async function PublicTaskPage({
         activity={gauntlet.activity}
         repository={repository}
         mergedHref={mergedHref}
-        notice={<QuestNotice notice={query.notice} />}
+        outcome={outcome}
+        notice={staleNotice ? null : <QuestNotice notice={query.notice} />}
         holding={claimState?.kind === 'claimed' && claimState.mine}
         claimKind={claimState?.kind ?? null}
         publish={controls?.publish ? <QuestPublishForm slug={project.slug} taskId={task.id} action={publishAction} /> : null}
@@ -100,7 +118,7 @@ export default async function PublicTaskPage({
           ) : null
         }
         claim={
-          claimState ? (
+          claimState && (!ended || claimState.kind === 'history') ? (
             <PublicQuestClaim
               state={claimState}
               slug={project.slug}

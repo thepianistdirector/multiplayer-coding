@@ -87,7 +87,7 @@ describe('claim rules on the web', () => {
     expect(holder).not.toContain('unless a pull request is open or merged');
   });
 
-  it('says how long a claim lasts', async () => {
+  async function connectedQuest() {
     // Only a matching quest and repository can secure the claim through a pull request.
     await testQuery(
       `INSERT INTO repositories (id, project_id, provider, installation_id, provider_repository_id, repository_node_id, owner_provider_id,
@@ -95,7 +95,50 @@ describe('claim rules on the web', () => {
        VALUES ('claim_repo', $1, 'github', 1, '4343', 'R', 'O', 'O', 'octo', 'tide', 'octo/tide', 'https://github.com/octo/tide', 'main', 'PUBLIC', 'usr_bob', 1, 1)`,
       [projectId],
     );
-    const task = await app.createTask('usr_bob', projectId, { ...fields, repositoryId: 'claim_repo' }, { publish: true });
+    return app.createTask('usr_bob', projectId, { ...fields, repositoryId: 'claim_repo' }, { publish: true });
+  }
+
+  it('puts the matching public merge above its original claim and suppresses stale confirmations', async () => {
+    const task = await connectedQuest();
+    await app.claimTask('usr_alice', task.id, 'Review remains pending.');
+    const sha = 'acb102d8'.repeat(5);
+    const at = Date.UTC(2026, 11, 12, 9);
+    await testQuery(
+      `INSERT INTO gauntlet_pulls (id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, title,
+         html_url, pull_state, draft, head_sha, author_login, status, checks, changed_lines, budget, evaluated_sha, requested_at,
+         evaluated_at, publish_state, created_at, updated_at, check_run_id, check_run_sha, published_at)
+       VALUES ('outcome', 'github', '4343', 22, $1, 'claim_repo', $2, 'Add a night theme', 'https://github.com/octo/tide/pull/22',
+         'merged', false, $3, 'marin', 'PASSED', '[]', 40, 600, $3, 1, $4, 'PUBLISHED', 1, $4, '999', $3, $4)`,
+      [projectId, task.id, sha, at - 1000],
+    );
+    // Insert the same record shape as the service. The real database trigger closes the quest.
+    await testQuery(
+      `INSERT INTO quest_records (id, user_id, project_id, task_id, provider, provider_repository_id, pull_number,
+         html_url, merged_sha, merged_at, recorded_at)
+       VALUES ('verified', 'usr_alice', $1, $2, 'github', '4343', 22, 'https://github.com/octo/tide/pull/22', $3, $4, $5)`,
+      [projectId, task.id, sha, at, at + 86_400_000],
+    );
+    const html = await page(bob, task.id, 'released');
+    expect(html).toContain('data-stamp="merged">Merged<');
+    const ticket = html.split('data-stamp="merged"')[1]!.split('The site is readable at night.')[0]!;
+    expect(ticket).toContain('href="https://github.com/octo/tide/pull/22"');
+    expect(ticket).toContain('PR #22');
+    expect(ticket).toContain('Dec 12, 2026');
+    expect(ticket).toContain('@marin');
+    expect(ticket).toContain('acb102d8');
+    expect(ticket).toContain('PR head');
+    expect(ticket).not.toContain('Merge commit');
+    expect(ticket).toContain(`href="/u/${alice.username}#record-title"`);
+    expect(ticket.indexOf('PR #22')).toBeLessThan(ticket.indexOf('Claim history'));
+    expect(ticket).toMatch(/<details(?![^>]*\bopen\b)[^>]*>[\s\S]*?Claim history[\s\S]*?Review remains pending\.[\s\S]*?<\/details>/);
+    expect(html).not.toContain('The quest is open again.');
+    expect(html).not.toContain('Release their claim');
+    expect(await page(alice, task.id, 'published')).not.toContain('It is on the quest board for anyone to claim.');
+    expect(await page(bob, task.id, 'done')).not.toContain('<b>Marked done.</b>');
+  });
+
+  it('says how long a claim lasts', async () => {
+    const task = await connectedQuest();
     const before = await page(alice, task.id);
     expect(before).toContain('href="/me/settings#github-account-title"');
     expect(before).toContain('href="https://github.com/octo/tide"');

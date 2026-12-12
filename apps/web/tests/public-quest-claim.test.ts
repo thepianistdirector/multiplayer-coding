@@ -209,6 +209,7 @@ describe('public quest claim box', () => {
     expect(other).toContain('Claim note');
     expect(other).toContain('Dec 9, 2026');
     expect(other).toContain('Checks pending');
+    expect(other).not.toContain('Claim history');
     expect(other).not.toContain('/me/settings');
     const old = { ...open, status: 'CLAIMED', claim: { ...claim, claimedAt: Date.now() - 50 * 60 * 60_000 } } as never;
     const held = render((await publicClaimState(input({ task: old, viewerId: 'usr_b', app, repositoryMatched: false })))!);
@@ -232,6 +233,8 @@ describe('public quest claim box', () => {
     for (const status of ['DONE', 'CANCELLED']) {
       const html = await page(status);
       expect(html).toContain('Waiting for review');
+      expect(html).toMatch(/<details(?![^>]*\bopen\b)[^>]*>[\s\S]*?<summary[^>]*>Claim history[\s\S]*?Jan 1, 1970[\s\S]*?Waiting for review[\s\S]*?<\/details>/);
+      expect(html).not.toContain('Who’s on it');
       expect(html).not.toMatch(/Release this quest|Claimed\. Copy|Link GitHub|couldn’t check/);
     }
     expect(check).toHaveBeenCalledTimes(1);

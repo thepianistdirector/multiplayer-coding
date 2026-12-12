@@ -80,18 +80,21 @@ export async function publicClaimState({
   if (!claim && !open) return null;
   if (claim) {
     const mine = claim.userId === viewerId;
-    const working = !['DONE', 'CANCELLED'].includes(task.status);
-    return {
-      kind: 'claimed',
+    const attribution = {
       // The view falls back to the raw user ID when it has no name; never print that.
       name: claim.displayName && claim.displayName !== claim.userId ? claim.displayName : 'A contributor',
       profile: claim.username ? publicProfilePath(claim.username) : null,
       mine,
       since: formatDate(claim.claimedAt),
+      note: claim.note ?? null,
+    };
+    if (task.status === 'DONE' || task.status === 'CANCELLED') return { kind: 'history', ...attribution };
+    return {
+      kind: 'claimed',
+      ...attribution,
       // Only a plain claim runs out; work underway or in review keeps it.
       ends: task.status === 'CLAIMED' ? claimWindow(claim.claimedAt, mine, repositoryMatched) : null,
-      note: claim.note ?? null,
-      credit: mine && working && viewerId ? await claimCredit(app, viewerId, repositoryMatched) : null,
+      credit: mine && viewerId ? await claimCredit(app, viewerId, repositoryMatched) : null,
       justClaimed: mine && task.status === 'CLAIMED' && justClaimed,
       // Release needs a plain claim: work underway or in review is not handed back from here.
       canRelease: mine && task.status === 'CLAIMED',

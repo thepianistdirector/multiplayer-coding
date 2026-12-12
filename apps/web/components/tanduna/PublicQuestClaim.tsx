@@ -8,9 +8,12 @@ import { SubmitButton } from './SubmitButton';
 
 export type ClaimCredit = 'linked' | 'missing' | 'unknown' | 'unverified';
 
+type Attribution = { name: string; profile?: string | null; mine: boolean; since: string; note: string | null };
+
 /** What the public quest page can say about its claim, decided on the server from saved state. */
 export type PublicQuestClaimState =
-  | { kind: 'claimed'; name: string; profile?: string | null; mine: boolean; since: string; ends?: string | null; note: string | null; credit: ClaimCredit | null; justClaimed: boolean; canRelease: boolean }
+  | ({ kind: 'claimed'; ends?: string | null; credit: ClaimCredit | null; justClaimed: boolean; canRelease: boolean } & Attribution)
+  | ({ kind: 'history' } & Attribution)
   | { kind: 'waiting' }
   | { kind: 'unavailable' }
   | { kind: 'sign-in'; href: string; repositoryMatched: boolean }
@@ -63,6 +66,15 @@ export function PublicQuestClaim({
 }) {
   const releasing = state.kind === 'claimed';
   const { submit, error } = useClaimAction(releasing ? releaseAction : action, releasing);
+  if (state.kind === 'history') {
+    return (
+      <details className="td-claim-history">
+        <summary>Claim history · {state.since}</summary>
+        <p className="td-more"><Claimant attribution={state} /> claimed this quest.</p>
+        {state.note ? <p className="td-more whitespace-pre-wrap"><b>Original claim note</b> · {state.note}</p> : null}
+      </details>
+    );
+  }
   if (error) return <ClaimProblem message={error} slug={slug} taskId={taskId} />;
 
   return (
@@ -98,20 +110,24 @@ function CreditHint({ credit, slug }: { credit: ClaimCredit | 'visitor'; slug: s
   );
 }
 
+function Claimant({ attribution }: { attribution: Attribution }) {
+  const who = <b>{attribution.mine ? 'You' : attribution.name}</b>;
+  return attribution.profile ? <Link href={attribution.profile} className="td-link">{who}</Link> : who;
+}
+
 function ClaimBody({
   state,
   slug,
   taskId,
   submit,
 }: {
-  state: PublicQuestClaimState;
+  state: Exclude<PublicQuestClaimState, { kind: 'history' }>;
   slug: string;
   taskId: string;
   submit: (form: FormData) => void;
 }) {
   switch (state.kind) {
     case 'claimed': {
-      const who = <b>{state.mine ? 'You' : state.name}</b>;
       return (
         <>
           {state.justClaimed ? (
@@ -120,7 +136,7 @@ function ClaimBody({
             </p>
           ) : null}
           <p className="td-more !mt-0">
-            {state.profile ? <Link href={state.profile} className="td-link">{who}</Link> : who} · claimed {state.since}
+            <Claimant attribution={state} /> · claimed {state.since}
           </p>
           {state.note ? <p className="td-more"><b>Claim note</b> · {state.note}</p> : null}
           {state.ends ? <p className="td-more text-[12px]">{state.ends}</p> : null}
