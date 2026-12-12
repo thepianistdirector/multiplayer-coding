@@ -9,7 +9,7 @@ import { loadOrNotFound } from '../../../../../lib/not-found';
 import { QuestGauntlet, gauntletNotice } from '../../../../../components/tanduna/QuestGauntlet';
 import { rerunGauntletAction, saveGauntletRulesAction } from './gauntlet-actions';
 import { PublicQuestClaim } from '../../../../../components/tanduna/PublicQuestClaim';
-import { publicClaimState } from '../../../../../lib/public-quest-claim';
+import { publicClaimState, questRepositoryLinks } from '../../../../../lib/public-quest-claim';
 import { publicClaimAction, publicReleaseAction } from './claim-action';
 import { QuestControls, QuestNotice, QuestPublishForm } from '../../../../../components/tanduna/QuestControls';
 import { questControls } from '../../../../../lib/quest-controls';
@@ -49,6 +49,9 @@ export default async function PublicTaskPage({
   const gauntlet = await loadOrNotFound(() => app.getQuestGauntlet(project.slug, task.id, user?.id ?? null));
   // An unreadable connection only means the page cannot name the repository.
   const connection = await app.getProjectRepositoryConnection(project.slug, user?.id ?? null).catch(() => null);
+  const { repository, mergedHref } = questRepositoryLinks(
+    connection, project.id, task.fields.repositoryId, task.completion?.pullNumber ?? null,
+  );
   const questUrl = new URL(`/projects/${project.slug}/quests/${task.id}`, process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').href;
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   const claimState = await publicClaimState({
@@ -58,6 +61,7 @@ export default async function PublicTaskPage({
     publicationState: summary.publication?.state ?? null,
     prerequisites,
     viewerId: user?.id ?? null,
+    repositoryMatched: repository !== null,
     questPath: `/projects/${project.slug}/quests/${task.id}`,
     justClaimed: query.claim === 'claimed',
   });
@@ -74,8 +78,8 @@ export default async function PublicTaskPage({
         size={{ sizeClass: gauntlet.settings.maxChangedLines === null ? gauntlet.settings.sizeClass : null, budget: gauntlet.budget }}
         pulls={gauntlet.pulls}
         activity={gauntlet.activity}
-        repository={connection && task.fields.repositoryId === connection.id ? { fullName: connection.fullName, htmlUrl: connection.htmlUrl } : null}
-        mergedHref={connection && task.completion ? `${connection.htmlUrl}/pull/${task.completion.pullNumber}` : null}
+        repository={repository}
+        mergedHref={mergedHref}
         notice={<QuestNotice notice={query.notice} />}
         holding={claimState?.kind === 'claimed' && claimState.mine}
         claimKind={claimState?.kind ?? null}

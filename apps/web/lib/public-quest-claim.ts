@@ -1,6 +1,6 @@
 import { capabilitiesForProjectRole, CLAIM_LASTS_MS, type ProjectRole } from '@multiplayer/domain';
-import type { AppContract, TaskSummary } from '@multiplayer/server';
-import type { PublicQuestClaimState } from '../components/tanduna/PublicQuestClaim';
+import type { AppContract, ProjectRepositoryConnection, TaskSummary } from '@multiplayer/server';
+import type { ClaimCredit, PublicQuestClaimState } from '../components/tanduna/PublicQuestClaim';
 import { formatDate, formatMoment } from '../components/tanduna/labels';
 import { authReturnEntry } from './auth-return';
 import { publicProfilePath } from './profile-form';
@@ -9,6 +9,32 @@ import { prerequisiteHold, type TaskPrerequisite } from './task-prerequisites';
 type ClaimReadApp = Pick<AppContract, 'getSourceControlIdentity' | 'loadProjectWorkspace'>;
 /** One read (the scoped task view): status, holder ID, name, time and note always agree. */
 type ClaimTask = Pick<TaskSummary, 'status' | 'claim' | 'supersession'>;
+
+/** A new connection must not take over links saved against the previous repository. */
+export function questRepositoryLinks(
+  connection: Pick<ProjectRepositoryConnection, 'id' | 'projectId' | 'fullName' | 'htmlUrl'> | null,
+  projectId: string,
+  repositoryId: string | null,
+  pullNumber: number | null,
+) {
+  if (!connection || connection.projectId !== projectId || connection.id !== repositoryId) {
+    return { repository: null, mergedHref: null };
+  }
+  return {
+    repository: { fullName: connection.fullName, htmlUrl: connection.htmlUrl },
+    mergedHref: pullNumber === null ? null : `${connection.htmlUrl}/pull/${pullNumber}`,
+  };
+}
+
+/** Read only the viewer's own link and keep the provider identity on the server. */
+async function claimCredit(app: ClaimReadApp, viewerId: string, repositoryMatched: boolean): Promise<ClaimCredit> {
+  if (!repositoryMatched) return 'unverified';
+  try {
+    return await app.getSourceControlIdentity(viewerId) ? 'linked' : 'missing';
+  } catch {
+    return 'unknown';
+  }
+}
 
 /**
  * What the claim box says, from saved state only. The server still decides the claim itself;
@@ -20,6 +46,7 @@ export async function publicClaimState({
   task,
   publicationState,
   prerequisites,
+  repositoryMatched,
   viewerId,
   questPath,
   justClaimed,
@@ -29,6 +56,7 @@ export async function publicClaimState({
   task: ClaimTask;
   publicationState: string | null;
   prerequisites: readonly TaskPrerequisite[];
+  repositoryMatched: boolean;
   viewerId: string | null;
   questPath: string;
   justClaimed: boolean;
@@ -56,8 +84,8 @@ export async function publicClaimState({
           ? `Ends ${formatMoment(claim.claimedAt + CLAIM_LASTS_MS)} unless a pull request is open or merged for this quest under ${account}.`
           : `48 hours have passed. Only an open or merged pull request for this quest under ${account} keeps the claim.`,
       note: claim.note ?? null,
-      needsGitHub: mine && working && viewerId !== null && (await app.getSourceControlIdentity(viewerId)) === null,
-      justClaimed: mine && justClaimed,
+      credit: mine && working && viewerId ? await claimCredit(app, viewerId, repositoryMatched) : null,
+      justClaimed: mine && task.status === 'CLAIMED' && justClaimed,
       // Release needs a plain claim: work underway or in review is not handed back from here.
       canRelease: mine && task.status === 'CLAIMED',
     };
@@ -65,11 +93,12 @@ export async function publicClaimState({
   // Offer the claim only when every prerequisite is confirmed closed; an unread one is not assumed done.
   const hold = prerequisiteHold(prerequisites);
   if (hold) return { kind: hold === 'waiting' ? 'waiting' : 'unavailable' };
-  if (!viewerId) return { kind: 'sign-in', href: authReturnEntry('/auth/sign-in', questPath) };
+  if (!viewerId) return { kind: 'sign-in', href: authReturnEntry('/auth/sign-in', questPath), repositoryMatched };
   // Without the member list the right button (join or not, role or not) is unknown.
   const members = await app.loadProjectWorkspace(projectSlug, viewerId).then((view) => view.members, () => null);
   if (!members) return { kind: 'unavailable' };
   const membership = members.find((member) => member.userId === viewerId);
-  if (!membership) return { kind: 'join' };
-  return capabilitiesForProjectRole(membership.role as ProjectRole).has('channel.write') ? { kind: 'claim' } : { kind: 'no-role' };
+  if (membership && !capabilitiesForProjectRole(membership.role as ProjectRole).has('channel.write')) return { kind: 'no-role' };
+  const credit = await claimCredit(app, viewerId, repositoryMatched);
+  return membership ? { kind: 'claim', credit } : { kind: 'join', credit };
 }

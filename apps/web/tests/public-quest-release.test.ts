@@ -112,7 +112,7 @@ describe('who sees Release', () => {
   const idle = async () => ({ status: 'idle' }) as const;
   const render = (claim: PublicQuestClaimState, justReleased = false) =>
     renderToStaticMarkup(createElement(PublicQuestClaim, { state: claim, slug: 'demo', taskId: 'tsk_1', action: idle, releaseAction: idle, justReleased }));
-  const claimed = { kind: 'claimed', name: 'Bea', mine: true, since: '2026-12-09', note: null, needsGitHub: false, justClaimed: false, canRelease: true } as const;
+  const claimed = { kind: 'claimed', name: 'Bea', mine: true, since: '2026-12-09', note: null, credit: 'linked', justClaimed: false, canRelease: true } as const;
 
   it('only the holder of a plain claim', async () => {
     expect(render(claimed)).toContain('Release this quest');
@@ -120,14 +120,14 @@ describe('who sees Release', () => {
 
     const app = { getSourceControlIdentity: async () => ({ login: 'octo' }), loadProjectWorkspace: async () => ({ members: [] }) } as never;
     const task = (status: string) => ({ status, supersession: null, claim: { userId: 'usr_b', displayName: 'Bea', claimedAt: 0, note: null } }) as never;
-    const base = { app, projectSlug: 'demo', publicationState: 'PUBLISHED', prerequisites: [], questPath: '/projects/demo/quests/tsk_1', justClaimed: false };
+    const base = { app, repositoryMatched: true, projectSlug: 'demo', publicationState: 'PUBLISHED', prerequisites: [], questPath: '/projects/demo/quests/tsk_1', justClaimed: false };
     expect(await publicClaimState({ ...base, task: task('CLAIMED'), viewerId: 'usr_b' })).toMatchObject({ canRelease: true });
     expect(await publicClaimState({ ...base, task: task('CLAIMED'), viewerId: 'usr_c' })).toMatchObject({ canRelease: false });
     expect(await publicClaimState({ ...base, task: task('IN_PROGRESS'), viewerId: 'usr_b' })).toMatchObject({ canRelease: false });
   });
 
   it('confirms the release once the quest is open again', () => {
-    expect(render({ kind: 'claim' }, true)).toContain('Released. The quest is back on the board.');
+    expect(render({ kind: 'claim', credit: 'linked' }, true)).toContain('Released. The quest is back on the board.');
     expect(render(claimed, true)).not.toContain('Released.');
     // Someone else claimed it in between: the box names them instead.
     expect(render({ ...claimed, mine: false, canRelease: false }, true)).not.toContain('Released.');
