@@ -81,10 +81,11 @@ LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE SET search_path=pg_catalog,public,pg
   SELECT 'wave:'||encode(sha256(convert_to(jsonb_build_array(p_publication,p_id)::text,'UTF8')),'hex')
 $$;
 
--- An entry that left its original publication never inherits its old override.
+-- Closing preserves the last placement and edges. Reverting a cleared edge on closure
+-- could restore a dependency cycle. A replacement still starts without the old override.
 CREATE FUNCTION public.quest_plan_override(p_content jsonb,p_task text,p_publication text,p_supersession jsonb)
 RETURNS jsonb LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path=pg_catalog,public,pg_temp AS $$
-  SELECT CASE WHEN COALESCE(p_supersession,'null'::jsonb)='null'::jsonb
+  SELECT CASE WHEN (COALESCE(p_supersession,'null'::jsonb)='null'::jsonb OR p_supersession->>'kind'='closed')
       AND (p_content->'quests'->p_task->'publicationId')=COALESCE(to_jsonb(p_publication),'null'::jsonb)
     THEN p_content->'quests'->p_task ELSE '{}'::jsonb END
 $$;

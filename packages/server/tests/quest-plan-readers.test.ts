@@ -121,4 +121,28 @@ describe('live quest plan and immutable publication', () => {
     await expect(app.claimTask('owner', b)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     expect((await app.listPublicProjectCards([projectId]))[0]!.available).toBe(1);
   });
+
+  it('retains a cleared edge after closure and permits later unrelated edits', async () => {
+    const published = await publish();
+    const [a, b] = tasks as [string, string, string];
+    const wave = (await read()).waves[0]!;
+    await save({ quests: [
+      { questId: b, waveKey: wave.key, dependsOnQuestIds: [] },
+      { questId: a, dependsOnQuestIds: [b] },
+    ] });
+    const { task } = await app.getScopedTask('waves', b, 'owner');
+    if (task.status !== 'READY' && task.status !== 'BACKLOG') throw new Error('Expected an open quest');
+    await app.closeQuest('owner', 'waves', { taskId: b, reason: 'Retired after review', expected: {
+      revisionId: task.revisionId, revisionHash: task.revisionHash, status: task.status, modelRequirement: task.modelRequirement,
+    } });
+    expect((await app.claimTask('owner', a)).status).toBe('CLAIMED');
+    await testQuery("UPDATE tasks SET status='DONE' WHERE id=$1", [a]);
+    await expect(save({ waves: [{ action: 'add', key: 'new:later', name: 'Later work' }] })).resolves.toMatchObject({ verified: true });
+    const closed = (await read()).quests.find((quest) => quest.questId === b);
+    expect(closed).toMatchObject({ status: 'CANCELLED', editable: false, waveKey: wave.key, dependsOnQuestIds: [] });
+    const detail = (await app.getScopedTaskView('waves', b, null)).task.publication;
+    expect(detail).toMatchObject({ wave: { id: wave.id }, dependsOnTaskIds: [], reviewedDependsOnTaskIds: [a] });
+    const history = await app.getTaskPublication('waves', published.id, null);
+    expect(history.request).toEqual(published.request);
+  });
 });
