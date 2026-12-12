@@ -73,6 +73,7 @@ export default async function PublicTaskPage({
         prerequisites={prerequisites}
         size={{ sizeClass: gauntlet.settings.maxChangedLines === null ? gauntlet.settings.sizeClass : null, budget: gauntlet.budget }}
         pulls={gauntlet.pulls}
+        activity={gauntlet.activity}
         repository={connection && task.fields.repositoryId === connection.id ? { fullName: connection.fullName, htmlUrl: connection.htmlUrl } : null}
         mergedHref={connection && task.completion ? `${connection.htmlUrl}/pull/${task.completion.pullNumber}` : null}
         notice={<QuestNotice notice={query.notice} />}
@@ -122,4 +123,3 @@ export default async function PublicTaskPage({
     </SiteFrame>
   );
 }
-

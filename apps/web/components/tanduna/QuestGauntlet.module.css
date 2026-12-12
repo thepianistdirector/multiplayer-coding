@@ -23,6 +23,7 @@
 
 /* The same weight as the other headings of the quest page. */
 .head h2 {
+  scroll-margin-top: 11rem;
   margin: 0;
   font-size: 22px;
 }

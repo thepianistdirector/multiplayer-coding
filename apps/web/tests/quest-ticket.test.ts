@@ -195,6 +195,29 @@ describe('the quest page reads as a ticket', () => {
     expect(render()).toContain('<b>Claim it.</b>');
   });
 
+  it('links straight to the evidence and keeps the overall verdict beyond the detail limit', () => {
+    const html = render({
+      task: { ...open, status: 'CLAIMED' } as SavedTask, gauntlet: createElement('h2', { id: 'gauntlet-title' }, 'The Gauntlet'),
+      activity: {
+        total: 54, open: 51, drafts: 50, merged: 1, closed: 2, authors: 1, unknownAuthors: 0,
+        openPassed: 51, reviewable: 1, oldestPass: 1, ciPassed: 2,
+      },
+      pulls: Array.from({ length: 50 }, () => ({ pullState: 'open', draft: true, status: 'PASSED' })),
+    });
+    expect(html).toContain('data-stamp="passed">Passed<');
+    expect(html).toContain('href="#gauntlet-title"');
+    expect(html).toContain('54 linked pull requests');
+    expect(html.indexOf('54 linked pull requests')).toBeLessThan(html.indexOf('Done when'));
+    expect(render()).not.toContain('href="#gauntlet-title"');
+  });
+
+  it('lets the wave start on its own line without an orphan separator', () => {
+    const wave = { id: 'b', name: 'Build the model', position: 2 };
+    const html = render({ publication: { ...publication('PUBLISHED'), wave } });
+    expect(html).toContain('>Build the model</span>');
+    expect(html).not.toContain('· Build the model');
+  });
+
   it('does not label a maintainer reference as a verified merge', () => {
     const html = render({
       task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask,

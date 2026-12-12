@@ -83,9 +83,12 @@ describe('quest Gauntlet section', () => {
     expect(html).toContain('1 merged');
     expect(html).toContain('1 closed without merge');
     expect(html).toContain('1 GitHub author');
-    expect(html).toContain('1 PR without an author');
+    expect(html).toContain('Author unavailable for 1 PR');
     expect(html).toContain('1 awaiting review');
     expect(html).toContain('3 hours');
+    expect(html).not.toContain('awaiting review</b> · waiting');
+    expect(html).toContain('90 / 600 lines at check');
+    expect(html).toContain('2 open PRs passed the Gauntlet');
     expect(html).toContain('Closed without merge');
     expect(html).toContain('Draft');
     expect(html).toContain('Author unavailable');

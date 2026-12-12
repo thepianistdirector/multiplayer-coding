@@ -33,7 +33,7 @@ export function QuestGauntlet({
   return (
     <section aria-labelledby="gauntlet-title" className={styles.section}>
       <div className={styles.head}>
-        <h2 id="gauntlet-title">The Gauntlet</h2>
+        <h2 id="gauntlet-title" tabIndex={-1}>The Gauntlet</h2>
         <span className={styles.count}>{plural(view.activity.total, 'linked pull request')}</span>
       </div>
       {view.activity.total > 0 ? <PullSummary view={view} /> : null}
@@ -108,15 +108,16 @@ function PullSummary({ view }: { view: QuestGauntletView }) {
         <li>{a.merged} merged</li>
         <li>{a.closed} closed without merge</li>
       </ul>
+      {a.openPassed > 0 ? <p>{plural(a.openPassed, 'open PR')} passed the Gauntlet.</p> : null}
       {a.reviewable ? (
         <p className={styles.waiting}>
           <b>{a.reviewable} awaiting review</b>
-          {a.oldestPass !== null ? ` · ${a.reviewable > 1 ? 'oldest ' : ''}waiting ${waitedFor(a.oldestPass, Date.now())}` : null}
+          {a.oldestPass !== null ? ` · ${a.reviewable > 1 ? 'oldest ' : ''}${waitedFor(a.oldestPass, Date.now())}` : null}
         </p>
       ) : null}
       <p>
         {a.authors ? plural(a.authors, 'GitHub author') : 'Authors unavailable'}
-        {a.authors && a.unknownAuthors ? ` · ${plural(a.unknownAuthors, 'PR')} without an author` : null}
+        {a.authors > 0 && a.unknownAuthors > 0 ? ` · Author unavailable for ${plural(a.unknownAuthors, 'PR')}` : null}
       </p>
       <p>Proof commands unverified. Model and token usage not reported.</p>
       {view.pulls.length < a.total ? (
@@ -187,7 +188,7 @@ function PullVerdict({ pull, rerun }: { pull: GauntletPullView; rerun: RerunCont
       </div>
       <p className={styles.meta}>
         <span>{pull.authorLogin?.trim() ? `@${pull.authorLogin}` : 'Author unavailable'}</span>
-        {pull.changedLines !== null && pull.budget !== null ? <span>{pull.changedLines} / {pull.budget} lines in scope</span> : null}
+        {pull.changedLines !== null && pull.budget !== null ? <span>{pull.changedLines} / {pull.budget} lines at check</span> : null}
         <span>{pull.pullState === 'open' ? (pull.draft ? 'Draft' : 'Open') : pull.pullState === 'merged' ? 'Merged' : 'Closed without merge'}</span>
         <span>{ciLabel(pull)}</span>
         <span>{publishLabel(pull)}</span>

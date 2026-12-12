@@ -43,6 +43,8 @@
   font-size: 14px;
 }
 
+.from span { flex-basis: 100%; }
+
 .from a {
   color: var(--accent-primary);
   font-weight: 600;

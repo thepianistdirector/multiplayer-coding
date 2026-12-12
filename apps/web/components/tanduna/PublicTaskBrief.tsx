@@ -7,7 +7,7 @@ import { TaskPlanningRequirementsView } from './TaskPlanningRequirementsView';
 import { questStamp, type StampPull } from '../../lib/quest-stamp';
 import { TaskSupersessionNotice } from './TaskSupersessionNotice';
 import { useState, type ReactNode } from 'react';
-import type { AppContract, Project } from '@multiplayer/server';
+import type { AppContract, Project, PullActivity } from '@multiplayer/server';
 import { prerequisiteHold, type TaskPrerequisite } from '../../lib/task-prerequisites';
 import { taskWorkStatus } from '../../lib/task-work-status';
 import { TaskPrerequisites } from './TaskPrerequisites';
@@ -16,7 +16,7 @@ import { TaskPublicationStatus, hasPublishedProviderReview, type TaskPublication
 import { AgentSetupButton } from './AgentSetupButton';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
-import { humanize, licenseLabel, isOpenTask } from './labels';
+import { humanize, licenseLabel, isOpenTask, plural } from './labels';
 import { RepositoryName } from './RepositoryName';
 import { questBranch } from '@multiplayer/domain';
 import styles from './PublicTaskBrief.module.css';
@@ -76,7 +76,7 @@ function Terms({ values, none }: { values: readonly string[]; none: string }) {
  * is genuinely bound, and opens the project's current roadmap. `publish` and `controls` are the
  * maintainer's actions. The completion link is a maintainer's reference.
  */
-export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], notice, publish, controls, mergedHref, claimKind, holding = false }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined; claimKind?: PublicQuestClaimState['kind'] | null; holding?: boolean }) {
+export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], activity, notice, publish, controls, mergedHref, claimKind, holding = false }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; activity?: PullActivity; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined; claimKind?: PublicQuestClaimState['kind'] | null; holding?: boolean }) {
   const [claimProblem, reportClaimProblem] = useState<string | null>(null);
   const fields = task.fields;
   const goal = fields.goal.trim();
@@ -93,7 +93,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   const dependencies = publication?.dependsOnTaskIds ?? [];
   const loadedFirst = new Map((prerequisites ?? []).map((item) => [item.taskId, item]));
   const hold = prerequisiteHold(dependencies.map((id) => loadedFirst.get(id) ?? { taskId: id, title: null, status: null, read: 'not_loaded' }));
-  const stamp = questStamp(task, publication ?? null, pulls, hold);
+  const stamp = questStamp(task, publication ?? null, pulls, hold, activity);
   const canClaim = claimKind === undefined
     ? !task.claim && !hold && (task.status === 'READY' || task.status === 'BACKLOG')
     : claimKind === 'claim' || claimKind === 'join' || claimKind === 'sign-in';
@@ -124,13 +124,16 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
         <header className={styles.head}>
           <p className={styles.from}>
             <Link href={projectHref}>{project.name}</Link>
-            {publication?.wave ? <span>· {publication.wave.name}</span> : null}
+            {publication?.wave ? <span>{publication.wave.name}</span> : null}
           </p>
           <h1 className={styles.title}>{task.title}</h1>
         </header>
         <div className={styles.stub}>
           {claimProblem ? null : <p className={styles.stampLine}><span className={styles.stamp} data-stamp={stamp.tone}>{stamp.label}</span></p>}
           {closedLine ? <p className={styles.stubLine}>{closedLine}</p> : null}
+          {!claimProblem && gauntlet && activity && activity.total > 0 ? (
+            <p className={styles.stubLine}><a href="#gauntlet-title">{plural(activity.total, 'linked pull request')}</a></p>
+          ) : null}
           {publish ?? null}
           {claimProblem
             ? <ClaimProblem message={claimProblem} slug={project.slug} taskId={task.id} />
