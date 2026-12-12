@@ -12,6 +12,7 @@ const fixture = vi.hoisted(() => ({
     canEditProjectIdentity: vi.fn(),
     getProjectRepositoryConnection: vi.fn(),
     getQuestRule: vi.fn(),
+    getQuestPlanCapability: vi.fn(),
   },
 }));
 vi.mock('../lib/actor', () => ({ currentActor: fixture.actor, requireActor: fixture.actor }));
@@ -54,6 +55,7 @@ describe('project settings', () => {
     fixture.app.canEditProjectIdentity.mockResolvedValue(true);
     fixture.app.getProjectRepositoryConnection.mockResolvedValue(connection);
     fixture.app.getQuestRule.mockResolvedValue({ requireQuest: false, canChange: true });
+    fixture.app.getQuestPlanCapability.mockResolvedValue({ canPreview: false, canSave: false });
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -71,6 +73,14 @@ describe('project settings', () => {
     for (const href of editors) expect(markup.split(`href="${href}"`), href).toHaveLength(2);
     expect(fixture.app.getProjectRepositoryConnection).toHaveBeenCalledExactlyOnceWith('fixture', 'owner');
     expect(fixture.app.canEditProjectIdentity).toHaveBeenCalledExactlyOnceWith('owner', 'fixture');
+  });
+
+  it('links to waves and prerequisites only for a direct editor, including while saves are paused', async () => {
+    const href = 'href="/projects/fixture/settings/plan"';
+    expect(await html()).not.toContain(href);
+    fixture.app.getQuestPlanCapability.mockResolvedValue({ canPreview: true, canSave: false });
+    expect(await html()).toContain(href);
+    expect(fixture.app.getQuestPlanCapability).toHaveBeenCalledWith('owner', 'fixture');
   });
 
   it('offers each editor only to someone the server would let in', async () => {
