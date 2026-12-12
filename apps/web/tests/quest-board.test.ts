@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TaskSummary } from '@multiplayer/server';
 import { QuestBoard } from '../components/tanduna/QuestBoard';
-import { categoryLabel, countOpenQuests, loadQuestBoard, openQuestCount, questFilterHref, readQuestFilters, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../lib/quest-board';
+import { boardForDisplay, categoryLabel, countOpenQuests, loadQuestBoard, openQuestCount, questFilterHref, readQuestFilters, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../lib/quest-board';
 
 function task(over: Partial<TaskSummary> & { id: string; title: string }): TaskSummary {
   return {
@@ -53,7 +53,7 @@ describe('quest board markup', () => {
   // Components compile to classic React.createElement calls under this config.
   beforeAll(() => vi.stubGlobal('React', React));
   const render = (over: Partial<Board> = {}, filters: QuestBoardFilters = none) =>
-    renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: board(over), filters }));
+    renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: boardForDisplay(board(over)), filters }));
 
   it('shows each quest contract from saved fields and links to the public quest and its brief', () => {
     const html = render();
