@@ -7,19 +7,23 @@ import type { Task } from '../models.js';
 import type { PublicQuest, PublicQuestFacets, PublicQuestPage, PublicQuestQuery } from '../public-quests.js';
 import { type PgContext, type PoolClient, withActor } from './client.js';
 
+// The card query uses the same rules over a single batch of visible work.
+export const CANDIDATE = `t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.claim = 'null'::jsonb)
+  AND e.state IN ('PUBLISHED', 'LEGACY_UNREVIEWED')`;
+export const UNFINISHED = `pt.status IS DISTINCT FROM 'DONE' AND pt.status IS DISTINCT FROM 'CANCELLED'`;
+
 /**
  * A quest a contributor can claim now: published, unheld, every prerequisite done or cancelled.
  * Reads `tasks t` and `task_publication_entries e`.
  */
-export const CLAIMABLE = `(t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.claim = 'null'::jsonb)
-  AND e.state IN ('PUBLISHED', 'LEGACY_UNREVIEWED')
+export const CLAIMABLE = `(${CANDIDATE}
   AND NOT EXISTS (
     SELECT 1 FROM task_publications tp
     CROSS JOIN LATERAL jsonb_array_elements(tp.request->'snapshot'->'tasks') d(item)
     CROSS JOIN LATERAL jsonb_array_elements_text(d.item->'dependsOnTaskIds') dep(id)
     LEFT JOIN tasks pt ON pt.id = dep.id
     WHERE tp.id = e.publication_id AND d.item->>'taskId' = t.id
-      AND pt.status IS DISTINCT FROM 'DONE' AND pt.status IS DISTINCT FROM 'CANCELLED'))`;
+      AND ${UNFINISHED}))`;
 
 /** The task columns a summary shows (no body, fence detail or planning evidence), read by key from fields. */
 const TASK_SUMMARY_COLUMNS = `t.id, t.project_id, t.title, t.status, t.revision, t.revision_hash,
