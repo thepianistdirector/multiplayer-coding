@@ -215,7 +215,17 @@ export function searchPublicQuests(ctx: PgContext, query: PublicQuestQuery): Pro
     const matching = `LEFT JOIN task_publication_entries e ON e.task_id = t.id
        WHERE ${PUBLIC_OPEN}
          AND ($1::text = '' OR strpos(lower(t.title), lower($1)) > 0
-           OR strpos(lower(COALESCE(t.fields->>'goal', '')), lower($1)) > 0 OR strpos(lower(p.name), lower($1)) > 0)
+           OR strpos(lower(COALESCE(t.fields->>'goal', '')), lower($1)) > 0 OR strpos(lower(p.name), lower($1)) > 0
+           OR EXISTS (
+             SELECT 1 FROM jsonb_array_elements(
+               CASE WHEN jsonb_typeof(t.fields->'requiredCommands') = 'array' THEN t.fields->'requiredCommands' END
+             ) command(value)
+             WHERE jsonb_typeof(command.value) = 'string' AND strpos(lower(command.value #>> '{}'), lower($1)) > 0)
+           OR EXISTS (
+             SELECT 1 FROM jsonb_array_elements(
+               CASE WHEN jsonb_typeof(t.fields->'allowedPaths') = 'array' THEN t.fields->'allowedPaths' END
+             ) path(value)
+             WHERE jsonb_typeof(path.value) = 'string' AND strpos(lower(path.value #>> '{}'), lower($1)) > 0))
          AND (NOT $2::boolean OR ${CLAIMABLE})
          AND ($3::text = '' OR p.category = $3)
          AND ($4::text = '' OR EXISTS (SELECT 1 FROM quest_gauntlet_settings s WHERE s.task_id = t.id AND s.size_class = $4))`;

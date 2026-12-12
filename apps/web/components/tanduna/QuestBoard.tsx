@@ -16,7 +16,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
           <div className={`td-wrap ${styles.tools}`}>
             <div>
               <h1 className={styles.title}>Quest board</h1>
-              <p className={styles.lede}>Find a change you can make with your coding agent.</p>
+              <p id="quest-search-hint" className={styles.lede}>Search by project, title, goal, allowed file or proof command.</p>
             </div>
             <form action="/quests" method="get" className={styles.search} role="search">
               <label htmlFor="quest-q" className="sr-only">
@@ -24,7 +24,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
               </label>
               <div className="td-search">
                 <Icon name="search" size={17} />
-                <input id="quest-q" name="q" type="search" defaultValue={filters.q} placeholder="Search quests" className="td-input" />
+                <input key={filters.q} id="quest-q" name="q" type="search" aria-describedby="quest-search-hint" maxLength={120} defaultValue={filters.q} placeholder="Search quests" className="td-input" />
               </div>
               {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
               {filters.unclaimed ? <input type="hidden" name="open" value="1" /> : null}
@@ -99,16 +99,21 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
             ) : null}
             <p id="quest-count" className={styles.count} aria-live="polite">
               {filtered ? `${board.matching.toLocaleString('en-US')} of ${openQuestCount(board.open)}` : openQuestCount(board.open)}
-              {filtered ? (
+              {filtered && (board.quests.length > 0 || !board.open) ? (
                 <Link href="/quests" className={styles.clear}>
                   Clear filters
+                </Link>
+              ) : null}
+              {board.quests.length > 0 && !filters.size ? (
+                <Link className={styles.shortcut} href={questFilterHref(filters, { unclaimed: true, size: 'S' })}>
+                  Small, ready quests <Icon name="arrow-right" size={14} />
                 </Link>
               ) : null}
             </p>
             {board.quests.length > 0 ? (
               <ul className={styles.grid} aria-label="Quests">
                 {board.quests.map((entry) => (
-                  <QuestTicket key={entry.task.id} entry={entry} />
+                  <QuestTicket key={entry.task.id} entry={entry} query={filters.q} />
                 ))}
               </ul>
             ) : null}
@@ -160,8 +165,29 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
   );
 }
 
+/** Keep matches in long goals or folded contract details visible before opening a ticket. */
+function QuestDescription({ entry, query }: { entry: QuestBoardEntry; query: string }) {
+  const { project, task } = entry;
+  const goal = task.goal && task.goal !== task.title ? <p className={styles.goal}>{task.goal}</p> : null;
+  if (!query) return goal;
+  const match = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
+  if (match.test(project.name) || match.test(task.title)) return goal;
+  for (const [label, items] of [['Goal', [task.goal]], ['Proof', task.requiredCommands], ['Allowed file', task.allowedPaths]] as const) {
+    for (const text of items) {
+      const hit = match.exec(text);
+      if (!hit) continue;
+      const before = Array.from(text.slice(0, hit.index));
+      const after = Array.from(text.slice(hit.index + hit[0].length));
+      const context = <>{before.length > 48 ? '…' : ''}{before.slice(-48).join('')}<mark>{hit[0]}</mark>{after.slice(0, 72).join('')}{after.length > 72 ? '…' : ''}</>;
+      if (label === 'Goal') return <p className={styles.matchedGoal}>{context}</p>;
+      return <>{goal}<p className={styles.match}><span>{label}</span><code>{context}</code></p></>;
+    }
+  }
+  return goal;
+}
+
 /** One quest as a ticket. The title is the keyboard route; the brief is a secondary link. */
-export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
+export function QuestTicket({ entry, query = '' }: { entry: QuestBoardEntry; query?: string }) {
   const { project, task, sizeClass, prohibitedPaths } = entry;
   const href = `/projects/${project.slug}/quests/${task.id}`;
   const wave = task.publication?.wave ?? null;
@@ -178,7 +204,7 @@ export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
         <h2 className={styles.name}>
           <Link href={href}>{task.title}</Link>
         </h2>
-        {task.goal && task.goal !== task.title ? <p className={styles.goal}>{task.goal}</p> : null}
+        <QuestDescription entry={entry} query={query} />
         <ul className={styles.contract} aria-label="Contract">
           {sizeClass ? <li>Size {sizeClass}</li> : null}
           <li>{plural(task.acceptanceCriteria.length, 'criterion', 'criteria')}</li>

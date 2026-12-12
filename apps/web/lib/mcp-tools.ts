@@ -349,7 +349,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.quests.list',
       title: 'Find quests',
-      description: 'Each quest has an available flag. Set available to true to find unclaimed quests with all prerequisites done or closed. Without projectSlug, search open quests across public projects, unclaimed first. With projectSlug, filter by view (open by default, closed or all) and saved status too. Pass nextCursor (or page.nextCursor) back as cursor with the same filters for the next page.',
+      description: 'Each quest has an available flag. Set available to true to find unclaimed quests with all prerequisites done or closed. Without projectSlug, search open quests across public projects by project name, title, goal, allowed path or proof command. Unclaimed quests appear first. With projectSlug, filter by view (open by default, closed or all) and saved status too. Pass nextCursor (or page.nextCursor) back as cursor with the same filters for the next page.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), query: { type: 'string', maxLength: 200 }, available: { type: 'boolean', description: 'true keeps unclaimed quests with no unfinished prerequisites. Role and claim limits still apply.' }, limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 }, cursor: stringSchema('Cursor from the previous page.', 16000), view: { type: 'string', enum: ['open', 'closed', 'all'] }, status: { type: 'string', enum: TASK_STATUSES } }),
       annotations: readAnnotations,
     },

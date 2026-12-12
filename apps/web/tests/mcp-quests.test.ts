@@ -58,6 +58,18 @@ describe('MCP quest tools', () => {
     expect(names.filter((name) => name.startsWith('tanduna.tasks.'))).toEqual([]);
   });
 
+  it('finds the same public quest by command or allowed file in the board and MCP', async () => {
+    const { app, owner, newcomer } = await fixture();
+    const created = await owner('tanduna.quests.create', { projectSlug: 'parser', fields, publish: true });
+    const id = created.structuredContent.quest.id as string;
+    for (const query of ['PNPM', 'src/**']) {
+      const board = await loadQuestBoard(app, readQuestFilters({ q: query, open: '1' }));
+      expect(board.quests.map((row) => row.task.id)).toEqual([id]);
+      const fromTool = await newcomer('tanduna.quests.list', { query, available: true });
+      expect(fromTool.structuredContent).toMatchObject({ total: 1, quests: [{ id }], nextCursor: null });
+    }
+  });
+
   it('takes a new account from finding a quest to holding its brief', async () => {
     const { app, owner, newcomer } = await fixture();
     const created = await owner('tanduna.quests.create', { projectSlug: 'parser', fields, publish: true });
