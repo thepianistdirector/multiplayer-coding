@@ -131,7 +131,37 @@
 .otherSection { margin-top: 64px; padding-top: 32px; border-top: 1px solid var(--border-subtle); }
 .sectionHead { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
 .sectionHead h2 { font-size: clamp(21px,1.65vw,26px); font-weight: 640; letter-spacing: -.025em; }
-.sectionHead > span { color: var(--text-secondary); font-size: 14px; font-variant-numeric: tabular-nums; }
+.resultHeading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.resultHeading span { color: var(--text-secondary); font-size: 14px; font-variant-numeric: tabular-nums; }
+.order { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; background: var(--bg-rail); border-radius: 12px; }
+.order a {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 550;
+  text-decoration: none;
+  color: var(--text-secondary);
+}
+.order a:hover { color: var(--text-primary); }
+.order a[aria-current] {
+  color: var(--accent-primary);
+  border-color: var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: var(--ticket-shadow);
+}
+.orderHint { flex-basis: 100%; text-wrap: pretty; color: var(--text-secondary); font-size: 14px; line-height: 1.5; margin: 0; }
+@media (max-width: 640px) {
+  .order { width: 100%; margin-top: 6px; }
+  .order a { flex: 1 0 auto; min-height: 44px; padding-inline: 10px; }
+  .orderHint { font-size: 13px; }
+}
+@media (forced-colors: active) {
+  .order a[aria-current] { border-color: Highlight; text-decoration: underline; }
+}
 .grid, .otherGrid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 24px 16px; }
 .emptyResults { padding-block: 20px; }
 .card, .otherCard {

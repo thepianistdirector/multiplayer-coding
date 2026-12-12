@@ -2,9 +2,10 @@
  * What the home page reads, as an anonymous visitor: a fixed handful of reads however many
  * projects there are.
  */
-import type { AppContract, Project } from '@multiplayer/server';
+import type { AppContract } from '@multiplayer/server';
 import type { ProjectCardEntry } from '../components/tanduna/DiscoveryCampaigns';
 import { loadPublicDiscoveryCards } from './project-progress';
+import { orderedProjects } from './campaign-discovery';
 import { cachedPublicRead } from './public-read-cache';
 import { countOpenQuests } from './quest-board';
 
@@ -36,15 +37,13 @@ async function loadProjectsAndQuest(app: AppContract): Promise<Omit<LandingData,
     app.searchPublicQuests({ q: '', available: true, limit: 1, offset: 0 }),
   ]);
   const cards = await loadPublicDiscoveryCards(app, found);
-  const lastMoved = (project: Project) => cards.activity[project.id]?.at ?? 0;
   const next = claimable.quests[0];
   return {
     total: found.length,
     quest: next
       ? { title: next.task.title, project: next.project.name, href: `/projects/${next.project.slug}/quests/${next.task.id}` }
       : null,
-    projects: [...found]
-      .sort((a, b) => lastMoved(b) - lastMoved(a))
+    projects: orderedProjects(found, cards.activity)
       .slice(0, LANDING_PROJECTS)
       .map((project) => ({
         project,

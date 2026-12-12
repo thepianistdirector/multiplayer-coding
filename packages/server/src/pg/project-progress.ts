@@ -147,7 +147,10 @@ export function getProjectProgress(
 // anonymous reader may not see; the publication join keeps drafts out for every reader.
 const latestActivity = `WITH pulls AS (
        -- When it first arrived: re-runs and edits rewrite updated_at.
-       SELECT task_id, max(created_at) AS opened_at
+       SELECT task_id, max(created_at) AS opened_at,
+              max(COALESCE(passed_at, evaluated_at)) FILTER (
+                WHERE status='PASSED' AND evaluated_sha=head_sha
+              ) AS passed_at
          FROM gauntlet_pulls
         WHERE project_id=ANY($1::text[]) AND task_id IS NOT NULL AND pull_state='open' AND NOT draft
         GROUP BY task_id
@@ -163,11 +166,12 @@ const latestActivity = `WITH pulls AS (
          ('added', t.created_at),
          ('claimed', (t.claim->>'claimedAt')::bigint),
          ('review', pulls.opened_at),
+         ('passed', pulls.passed_at),
          ('merged', merges.merged_at),
          ('completed', (t.completion->>'markedAt')::bigint)
        ) AS event(kind, at)
       WHERE t.project_id=ANY($1::text[]) AND t.status<>'CANCELLED' AND event.at IS NOT NULL
-      ORDER BY t.project_id, event.at DESC, t.id`;
+      ORDER BY t.project_id, event.at DESC, t.id, (event.kind='passed') DESC, event.kind`;
 
 /**
  * When each quest's pull request merged. Only the service role reads quest_records; a person's public

@@ -67,6 +67,11 @@ describe('published project progress presentation', () => {
     expect(html).not.toContain('No published quests yet');
   });
 
+  it('labels a public project with a single quest in the singular', () => {
+    const html = renderToStaticMarkup(createElement(PlanMeter, { plan: { done: 0, active: 0, open: 1, total: 1 } }));
+    expect(html).toContain('0 of 1 quest delivered');
+  });
+
   it('keeps completed-only original geometry independent of active scope beyond the baseline', () => {
     const html = renderToStaticMarkup(createElement(PlanMeter, { plan: { done: 5, active: 20, open: 5, total: 30 }, originalTotal: 10 }));
     expect(html).toContain('Original plan 50%');

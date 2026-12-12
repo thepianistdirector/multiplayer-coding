@@ -17,6 +17,7 @@ export default async function ProjectsPage({
   const q = firstParam(params.q).trim();
   const kind = firstParam(params.kind);
   const category = firstParam(params.category);
+  const sort = firstParam(params.sort) === 'name' ? 'name' : 'activity';
   const user = await currentActor();
   const app = await getApp();
   const viewerId = user?.id ?? null;
@@ -52,7 +53,7 @@ export default async function ProjectsPage({
         activityByProject={cards.activity}
         kinds={kinds}
         categories={categories}
-        filters={{ q, kind, category }}
+        filters={{ q, kind, category, sort }}
         viewer={Boolean(user)}
       />
     </SiteFrame>

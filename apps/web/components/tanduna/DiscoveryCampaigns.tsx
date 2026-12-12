@@ -11,7 +11,7 @@ import { Icon } from './Icon';
 import { PlanMeter } from './PlanMeter';
 import type { ProgressSummary } from './ProjectProgress';
 import { Tag } from './Tag';
-import { exploreHref, type ExploreFilters } from '../../lib/campaign-discovery';
+import { exploreHref, orderedProjects, type ExploreFilters } from '../../lib/campaign-discovery';
 import type { PlanProgress } from '../../lib/plan-progress';
 import type { ProjectMedia } from '../../lib/project-media-form';
 import { kindLabel, plural, visibilityLabel } from './labels';
@@ -135,6 +135,7 @@ const ACTIVITY_LABELS: Record<ProjectActivity['kind'], string> = {
   added: 'Quest added',
   claimed: 'Claimed',
   review: 'Pull request opened',
+  passed: 'Gauntlet passed',
   merged: 'Merged',
   completed: 'Marked done',
 };
@@ -266,8 +267,9 @@ export function DiscoveryCampaigns({
   const resultCount = publicProjects.length + otherProjects.length;
   const activityFor = (project: Pick<Project, 'id'>): ProjectActivity | null =>
     Object.hasOwn(activityByProject, project.id) ? (activityByProject[project.id] ?? null) : null;
-  // Every project gets the same card; the ones where something happened lately come first.
-  const listed = [...publicProjects].sort((a, b) => (activityFor(b)?.at ?? 0) - (activityFor(a)?.at ?? 0));
+  const named = filters.sort === 'name';
+  const clearHref = named ? exploreHref({ sort: 'name' }) : '/projects';
+  const listed = orderedProjects(publicProjects, activityByProject, filters.sort);
 
   return (
     <main className={styles.page}>
@@ -292,6 +294,7 @@ export function DiscoveryCampaigns({
               className="td-input"
             />
           </div>
+          {named ? <input type="hidden" name="sort" value="name" /> : null}
           {filters.kind ? <input type="hidden" name="kind" value={filters.kind} /> : null}
           {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
           <button type="submit" className="td-btn td-btn-primary">
@@ -359,7 +362,7 @@ export function DiscoveryCampaigns({
             {filters.kind && kinds.includes(filters.kind) ? <span>{kindLabel(filters.kind)}</span> : null}
             {filters.category ? <span>{categoryLabel(filters.category)}</span> : null}
             {filtered ? (
-              <Link href="/projects" className={styles.clear}>
+              <Link href={clearHref} className={styles.clear}>
                 Clear filters
               </Link>
             ) : null}
@@ -369,10 +372,19 @@ export function DiscoveryCampaigns({
 
       <section id="campaigns" className={styles.gridSection} aria-labelledby="campaign-title">
         <div className={styles.sectionHead}>
-          <div>
+          <div className={styles.resultHeading}>
             <h2 id="campaign-title">{filters.kind ? `${kindLabel(filters.kind)} projects` : 'Public projects'}</h2>
+            <span>{plural(resultCount, 'result')}{otherProjects.length ? ' in total' : ''}</span>
           </div>
-          <span>{plural(resultCount, 'result')}</span>
+          {listed.length > 1 ? (
+            <nav className={styles.order} aria-label="Sort public projects">
+              <Link href={exploreHref({ ...filters, sort: 'activity' })} scroll={false} aria-current={named ? undefined : 'page'}>Recent activity</Link>
+              <Link href={exploreHref({ ...filters, sort: 'name' })} scroll={false} aria-current={named ? 'page' : undefined}>Name A–Z</Link>
+            </nav>
+          ) : null}
+          {!named && listed.length > 1 ? (
+            <p className={styles.orderHint}>Latest quest, claim, pull request, Gauntlet pass or merge first. Ties go by name.</p>
+          ) : null}
         </div>
 
         {listed.length > 0 ? (
@@ -393,7 +405,7 @@ export function DiscoveryCampaigns({
             body={filtered ? 'Try a shorter search or clear the filters.' : 'Projects with public visibility appear here.'}
             actions={
               filtered ? (
-                <Link href="/projects" className="td-btn td-btn-sm">
+                <Link href={clearHref} className="td-btn td-btn-sm">
                   Clear filters
                 </Link>
               ) : viewer ? (

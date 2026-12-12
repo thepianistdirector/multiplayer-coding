@@ -1,0 +1,59 @@
+import React from 'react';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import Projects from '../app/projects/page';
+
+const { mixed, cards, search } = vi.hoisted(() => {
+  const project = (slug: string, name: string) => ({
+    id: slug, slug, name, tagline: 'Choose a public project.', kind: 'OPEN_SOURCE', visibility: 'PUBLIC', category: 'science',
+  });
+  const mixed = [project('zero', 'Acorn'), project('z', 'beacon'), project('first', 'Waves'),
+    project('blue', 'Atlas'), project('amber', 'Atlas'), project('last', 'Delta')];
+  const event = (kind: string, at: number) => ({ kind, at, taskId: 'q', questTitle: 'A quest' });
+  const cards = { covers: {}, progress: {}, activity: {
+    z: event('claimed', 200), first: event('passed', 300), blue: event('merged', 200),
+    amber: event('added', 200), last: event('completed', 100), zero: null,
+  } };
+  return { mixed, cards, search: vi.fn(async () => mixed) };
+});
+vi.mock('../lib/actor', () => ({ currentActor: async () => null }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: search }) }));
+vi.mock('../lib/project-progress', () => ({ loadPublicDiscoveryCards: async () => cards, loadDiscoveryProgress: async () => ({}) }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/projects', useRouter: () => ({ refresh: () => {} }) }));
+
+async function view(params: Record<string, string | string[]>) {
+  return renderToStaticMarkup(await Projects({ searchParams: Promise.resolve(params) }));
+}
+
+function order(html: string) {
+  return [...html.matchAll(/<h3><a[^>]*href="\/projects\/([a-z]+)"/g)].map((m) => m[1]);
+}
+
+describe('public project order', () => {
+  beforeAll(() => vi.stubGlobal('React', React));
+  afterAll(() => vi.unstubAllGlobals());
+
+  it('starts with recent public work, breaking ties by name and slug, with quiet projects last', async () => {
+    const html = await view({});
+    expect(order(html)).toEqual(['first', 'amber', 'blue', 'z', 'last', 'zero']);
+    expect(html).toContain('Gauntlet passed');
+    expect(html).toContain('aria-label="Sort public projects"');
+    expect(html).toMatch(/<a[^>]+aria-current="page"[^>]*>Recent activity<\/a>/);
+    expect(html).toContain('href="/projects?sort=name"');
+    expect(mixed.map((p) => p.slug)).toEqual(['zero', 'z', 'first', 'blue', 'amber', 'last']);
+  });
+
+  it('preserves a search, filters and ordering across the form, sort links and empty results', async () => {
+    const html = await view({ q: 'sky view', category: 'science', kind: 'OPEN_SOURCE', sort: ['name', 'bad'] });
+    expect(order(html)).toEqual(['zero', 'amber', 'blue', 'z', 'last', 'first']);
+    expect(search).toHaveBeenCalledWith(null, 'sky view');
+    expect(html).toMatch(/<a[^>]+aria-current="page"[^>]*>Name A–Z<\/a>/);
+    expect(html).toContain('name="sort" value="name"');
+    expect(html).toContain('href="/projects?q=sky+view&amp;kind=OPEN_SOURCE&amp;category=science"');
+    expect(html).toContain('href="/projects?q=sky+view&amp;kind=OPEN_SOURCE&amp;sort=name"');
+    const empty = await view({ kind: 'absent', sort: 'name' });
+    expect(empty).toContain('No public projects match.');
+    expect(empty).toMatch(/href="\/projects\?sort=name"[^>]*>Clear filters/);
+    expect(order(await view({ sort: 'bad' }))).toEqual(order(await view({})));
+  });
+});
