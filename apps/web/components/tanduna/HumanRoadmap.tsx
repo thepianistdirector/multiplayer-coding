@@ -242,15 +242,18 @@ export function HumanRoadmap({
           <ol id="wave-quests" className={styles.waves}>
             {groups.flatMap((group) => [
               ...group.waves.map((wave) => {
+                const progress = wave.total
+                  ? `${wave.done} of ${wave.total} done`
+                  : wave.open ? 'Progress unavailable' : 'No current quests';
                 const heading = (
                   <h3 className={styles.waveName}>
                     {wave.name}{' '}
-                    <span>{wave.dates ? `· ${wave.dates} ` : null}· {wave.total ? `${wave.done} of ${wave.total} done` : 'No current quests'}</span>
+                    <span>{wave.dates ? `· ${wave.dates} ` : null}· {progress}</span>
                     {wave.ready ? <span className={styles.ready}>{wave.ready} ready{group.hidden ? ' here' : ''}</span> : null}
                   </h3>
                 );
-                // The wave can have a count even when its quests are beyond the page.
-                if (!wave.quests.length) return <li key={wave.key} className={styles.wave}>{heading}</li>;
+                // Keep off-page summaries in the default view. They cannot offer a ready link here.
+                if (!wave.quests.length) return <li key={wave.key} className={styles.wave} data-view="open">{heading}</li>;
                 return (
                   <li key={wave.key} className={styles.wave} data-view={wave.ready ? 'ready' : wave.open ? 'open' : 'all'}>
                     <details open={wave.key === (group.initial ?? fallback?.key)}>

@@ -117,6 +117,24 @@ describe('human roadmap', () => {
     expect(html).toContain('href="/projects/demo/quests/extra"');
   });
 
+  it('keeps an unmatched ready quest visible without counting an unloaded wave as ready', () => {
+    const html = renderToStaticMarkup(React.createElement(HumanRoadmap, {
+      roadmap: null, projectSlug: 'demo', available: new Set(['loose']),
+      plans: [{
+        header: { ...header([{ id: 'plan', name: 'Unloaded', total: 3, done: 3 }]), taskCount: 5 },
+        quests: [
+          { taskId: 'loose', waveId: 'missing', title: 'An open quest', goal: '', status: 'READY' },
+          { taskId: 'held', waveId: null, title: 'Taken', goal: '', status: 'CLAIMED' },
+        ],
+      }],
+    }));
+    expect(html).toContain('Ready, 1 quest');
+    expect(html).toMatch(/More quests[\s\S]*1 ready here/);
+    expect(html).not.toContain('No current quests');
+    expect(html).toMatch(/<li[^>]+data-view="open"><h3[^>]*>Unloaded/);
+    expect(html).toContain('3 more quests are in the');
+  });
+
   it('keeps an all-closed history readable and offers no empty ready filter', () => {
     const old = { taskId: 'old', title: 'Mapped', waveId: 'q', goal: '', status: 'DONE' as const };
     const allClosed = view({ roadmap: null, projectSlug: 'demo', plans: [{
