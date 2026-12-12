@@ -140,6 +140,41 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(await sweepInTwoDays()).toBe(1);
   });
 
+
+  it('keeps a delivery replayable on lock exhaustion and retries only the database writes', async () => {
+    const owner = ownerTestPool()!;
+    const facts = pull();
+    gate.putPullRequest(facts);
+    const send = () => deliver('pull_request', { ...pullEvent(facts) }, 'del_plan_conflict');
+    // A sequence survives rollback. Exhaust one request, then contend once at each
+    // subsequent stage, including the receipt after the external check was sent.
+    await owner.query(`
+      CREATE SEQUENCE test_pull_attempt;
+      CREATE FUNCTION test_pull_contention() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+        SET search_path=pg_catalog,public,pg_temp AS $$
+      DECLARE n bigint:=nextval('public.test_pull_attempt');
+      BEGIN
+        IF n<=4 THEN RAISE EXCEPTION 'busy' USING ERRCODE='55P03'; END IF;
+        IF n=6 THEN RAISE EXCEPTION 'race' USING ERRCODE='40001'; END IF;
+        IF n=8 THEN RAISE EXCEPTION 'deadlock' USING ERRCODE='40P01'; END IF;
+        RETURN NEW;
+      END $$;
+      REVOKE ALL ON FUNCTION test_pull_contention() FROM PUBLIC;
+      CREATE TRIGGER test_pull_contention BEFORE INSERT ON gauntlet_pulls FOR EACH ROW EXECUTE FUNCTION test_pull_contention();
+    `);
+    try {
+      await expect(send()).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(gate.published).toHaveLength(0);
+      expect((await owner.query("SELECT 1 FROM webhook_deliveries WHERE id='del_plan_conflict'")).rowCount).toBe(0);
+      expect((await send()).gauntlet).toMatchObject([{ status: 'PASSED', publishState: 'PUBLISHED' }]);
+      expect(await send()).toMatchObject({ duplicate: true, gauntlet: [] });
+      expect(gate.published).toHaveLength(1);
+      expect((await owner.query('SELECT last_value FROM test_pull_attempt')).rows[0].last_value).toBe('9');
+    } finally {
+      await owner.query('DROP TRIGGER test_pull_contention ON gauntlet_pulls; DROP FUNCTION test_pull_contention(); DROP SEQUENCE test_pull_attempt');
+    }
+  });
+
   it('passes a linked, claimed, fenced pull request and publishes one success check run', async () => {
     const facts = pull();
     gate.putPullRequest(facts);

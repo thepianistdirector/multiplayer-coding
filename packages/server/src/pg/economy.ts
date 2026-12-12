@@ -1,4 +1,4 @@
-import { runGauntletForWebhook } from './gauntlet.js';
+import { queueWebhook, withGauntletWrite } from './gauntlet.js';
 import type { GauntletOutcome } from '../gauntlet.js';
 import { assertCapability, CAPABILITIES, capabilitiesForOrgRole, DomainError, type Capability } from '@multiplayer/domain';
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
@@ -29,7 +29,7 @@ export async function applyGitHubWebhook(
   }
   const payload = JSON.parse(rawBody) as Record<string, unknown>;
   const event = ctx.adapters.github.normalizeWebhook(eventName, payload, deliveryId);
-  const duplicate = await withService(ctx.servicePool, null, async (tx) => {
+  const { duplicate, run } = await withGauntletWrite(ctx, async (tx) => {
     const inserted = await tx.query(
       `INSERT INTO webhook_deliveries (id, source, received_at)
        VALUES ($1, 'github', $2)
@@ -37,10 +37,10 @@ export async function applyGitHubWebhook(
        RETURNING id`,
       [event.deliveryId, now()],
     );
-    return (inserted.rowCount ?? 0) === 0;
+    if (!inserted.rowCount) return { duplicate: true, run: null };
+    return { duplicate: false, run: await queueWebhook(ctx, tx, eventName, payload) };
   });
-  // The delivery is committed first; the Gauntlet records its own request before any provider call.
-  const gauntlet = duplicate ? [] : await runGauntletForWebhook(ctx, eventName, payload);
+  const gauntlet = run ? await run() : [];
   return { ...event, duplicate, gauntlet };
 }
 

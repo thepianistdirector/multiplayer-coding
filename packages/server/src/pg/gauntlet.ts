@@ -3,7 +3,8 @@ import { DomainError, GAUNTLET_CHECK_NAME, type GauntletCheck, type GauntletSett
 import { gateTriggerFromWebhook } from '@multiplayer/github';
 import { loadConfig } from '@multiplayer/config';
 import {
-  handleGauntletTrigger,
+  queueGauntletTrigger,
+  runRequestedPulls,
   isQuestOpen,
   questGauntletView,
   reconcileGauntlet as reconcileShared,
@@ -80,8 +81,20 @@ function mapPull(row: Record<string, unknown>): GauntletPullRecord {
 }
 
 
-export function pgGauntletStore(ctx: PgContext): GauntletStore {
-  const service = <T>(fn: (tx: PoolClient) => Promise<T>) => withService(ctx.servicePool, null, fn);
+/** Retry rolled-back database transactions only. Never replay a provider action. */
+export async function withGauntletWrite<T>(ctx: PgContext, operation: (tx: PoolClient) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await withService(ctx.servicePool, null, operation);
+    } catch (error) {
+      if (attempt >= 3 || !(error instanceof DomainError && error.code === 'CONFLICT')) throw error;
+    }
+  }
+}
+
+export function pgGauntletStore(ctx: PgContext, delivery?: PoolClient): GauntletStore {
+  const service = <T>(fn: (tx: PoolClient) => Promise<T>) => delivery ? fn(delivery) : withService(ctx.servicePool, null, fn);
+  const persist = <T>(fn: (tx: PoolClient) => Promise<T>) => delivery ? fn(delivery) : withGauntletWrite(ctx, fn);
   return {
     connections: (providerRepositoryId) =>
       service(async (tx) => {
@@ -141,7 +154,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
         return result.rows[0]?.user_id ?? null;
       }),
     savePull: (record, { holder, clearRerunUpTo = null, questRecord = null } = {}) =>
-      service(async (tx) => {
+      persist(async (tx) => {
         const result = await tx.query(
           `INSERT INTO gauntlet_pulls (${PULL_COLUMNS}, evaluated_seq, rerun_attempt_seq, rerun_attempt_base, by_rule)
            VALUES ($1,'github',$2,$3,$4,$5,$6,$7::text[],$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$31,$33,$34,$35)
@@ -237,7 +250,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
         return (result.rowCount ?? 0) === 1;
       }),
     requestPull: (stub, at, rerun) =>
-      service(async (tx) => {
+      persist(async (tx) => {
         // Only the request is written on an existing row: a worker may be mid-pass on the rest of it.
         await tx.query(
           `INSERT INTO gauntlet_pulls (id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, linked_task_ids,
@@ -324,12 +337,13 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
   };
 }
 
-/** Runs after the delivery is recorded; provider failures are stored, not thrown. */
-export async function runGauntletForWebhook(ctx: PgContext, eventName: string, payload: unknown): Promise<GauntletOutcome[]> {
+/** Record the queued checks with the delivery. Run them only after commit. */
+export async function queueWebhook(ctx: PgContext, tx: PoolClient, eventName: string, payload: unknown) {
   const trigger = gateTriggerFromWebhook(eventName, payload, GAUNTLET_CHECK_NAME);
   const gate = ctx.adapters.pullRequestGate;
-  if (!trigger || !gate) return [];
-  return handleGauntletTrigger(pgGauntletStore(ctx), gate, trigger, loadConfig().appUrl);
+  if (!trigger || !gate) return null;
+  const requested = await queueGauntletTrigger(pgGauntletStore(ctx, tx), trigger);
+  return () => runRequestedPulls(pgGauntletStore(ctx), gate, trigger.providerRepositoryId, requested, loadConfig().appUrl);
 }
 
 export async function reconcileGauntlet(ctx: PgContext, limit = 25): Promise<GauntletOutcome[]> {

@@ -770,13 +770,10 @@ async function publishGauntletCheck(
   }
 }
 
-/** Runs the Gauntlet for the pull requests a verified, first-time webhook delivery names. */
-export async function handleGauntletTrigger(
-  store: GauntletStore,
-  gate: PullRequestGatePort,
-  trigger: GateWebhookTrigger,
-  appUrl: string,
-): Promise<GauntletOutcome[]> {
+type RequestedPull = Pick<GauntletOutcome, 'pullNumber' | 'status' | 'publishState'>;
+
+/** Queue all targets before leaving the delivery transaction. No provider calls here. */
+export async function queueGauntletTrigger(store: GauntletStore, trigger: GateWebhookTrigger): Promise<RequestedPull[]> {
   const connections = await store.connections(trigger.providerRepositoryId);
   if (connections.length === 0) return [];
   const targets = new Map<number, GauntletPullRecord | null>();
@@ -784,7 +781,7 @@ export async function handleGauntletTrigger(
   if (trigger.pullNumbers.length === 0 && trigger.headSha) {
     for (const record of await store.findPullsByHead(trigger.providerRepositoryId, trigger.headSha)) targets.set(record.pullNumber, record);
   }
-  const outcomes: GauntletOutcome[] = [];
+  const requested: RequestedPull[] = [];
   for (const [number, existing] of targets) {
     let home = connections[0]!;
     let byRule = false;
@@ -805,9 +802,24 @@ export async function handleGauntletTrigger(
     // Naming a quest ends "only the rule brought it in" as soon as GitHub says so, even if reading it then fails.
     const namesQuest = trigger.link !== null && parseQuestLink({ branch: trigger.link.headRef, body: trigger.link.body }).kind !== 'none';
     await store.requestPull(existing ? { ...existing, byRule: existing.byRule && !namesQuest } : stubRecord(home, number, trigger.headSha!, at, byRule), at, trigger.rerun);
-    const outcome = await runPull(store, gate, trigger.providerRepositoryId, number, appUrl);
+    requested.push({ pullNumber: number, status: existing?.status ?? null, publishState: existing?.publishState ?? 'NONE' });
+  }
+  return requested;
+}
+
+/** The requests are durable before a lease is acquired or GitHub is contacted. */
+export async function runRequestedPulls(
+  store: GauntletStore,
+  gate: PullRequestGatePort,
+  repoId: string,
+  requested: RequestedPull[],
+  appUrl: string,
+): Promise<GauntletOutcome[]> {
+  const outcomes: GauntletOutcome[] = [];
+  for (const pull of requested) {
+    const outcome = await runPull(store, gate, repoId, pull.pullNumber, appUrl);
     if (outcome === 'dropped') continue;
-    outcomes.push(outcome ?? { pullNumber: number, status: existing?.status ?? null, publishState: existing?.publishState ?? 'NONE', deferred: true });
+    outcomes.push(outcome ?? { ...pull, deferred: true });
   }
   return outcomes;
 }
