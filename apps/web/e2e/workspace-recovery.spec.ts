@@ -75,7 +75,7 @@ test('the mobile menu closes before keyboard focus leaves its panel', async ({ p
   await expect(summary).toBeFocused();
 });
 
-test('the agent guide keeps local commands separate and can copy a check without clipboard access', async ({ page }) => {
+test('agent setup keeps local commands separate and offers manual copy', async ({ page }) => {
   await signIn(page);
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
