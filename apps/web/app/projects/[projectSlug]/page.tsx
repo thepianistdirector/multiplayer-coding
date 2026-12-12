@@ -66,6 +66,7 @@ export default async function PublicProjectPage({
     canManage={await canManageProject(app, viewerId, project)}
     join={join}
     campaign={{
+      asOf: Date.now(),
       publishedProgress: projectProgressDisplay(projectProgress),
       images,
       roadmap,

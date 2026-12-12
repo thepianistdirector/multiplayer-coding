@@ -13,6 +13,7 @@ import { Avatar } from './Avatar';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { HumanRoadmap, type HumanRoadmapPlan } from './HumanRoadmap';
 import { InlineMarkdown, PlainMarkdown, parseBlocks } from './PlainMarkdown';
+import { PullSummary } from './PullSummary';
 import { PlanMeter } from './PlanMeter';
 import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
 import { planProgress } from '../../lib/plan-progress';
@@ -88,6 +89,7 @@ export function CampaignProject({
   joinHint,
   images = [],
   publishedProgress,
+  asOf = null,
   roadmap = null,
   plans = [],
 }: {
@@ -101,6 +103,8 @@ export function CampaignProject({
    * the task-list meter in the snapshot; owner-visible tasks never stand in for it.
    */
   publishedProgress?: ProgressSummary;
+  /** The server read time keeps review waits stable through hydration. */
+  asOf?: number | null;
   repository?: { htmlUrl: string; fullName: string; licenseSpdx: string | null } | null;
   /** The saved gallery in its order, first image as cover; empty or omitted when none is saved. */
   images?: ProjectMedia[];
@@ -145,6 +149,7 @@ export function CampaignProject({
   const uploadedCover = images[0] ?? null;
   const moreImages = images.length > 1;
   const cover = uploadedCover ? null : generatedCover(project.slug);
+  const linked = isPublic ? publishedProgress?.linkedPulls : null;
   const tasksHref = `/projects/${project.slug}/quests`;
   const taskHref = (taskId: string) => `${tasksHref}/${taskId}`;
 
@@ -198,23 +203,40 @@ export function CampaignProject({
         ) : null}
 
         <aside className={styles.snapshot} aria-label="Plan progress">
-          {publishedProgress ? (
-            <ProjectProgress summary={publishedProgress} heading="Project progress" />
-          ) : (
-            <PlanMeter plan={planProgress(tasks)} size="lg" />
-          )}
-          <dl>
-            <div>
-              <dt>Members</dt>
-              <dd>{members.length}</dd>
+          <div className={styles.comparison}>
+            <div className={styles.scopeColumn}>
+              {publishedProgress ? (
+                <ProjectProgress summary={publishedProgress} heading="Project progress" />
+              ) : (
+                <PlanMeter plan={planProgress(tasks)} size="lg" />
+              )}
+              <dl>
+                <div>
+                  <dt>Members</dt>
+                  <dd>{members.length}</dd>
+                </div>
+                {available.size > 0 ? (
+                  <div>
+                    <dt>Ready to claim</dt>
+                    <dd><Link href={`${tasksHref}?available=1`} aria-label={`${available.size} ready to claim`}>{available.size}</Link></dd>
+                  </div>
+                ) : null}
+              </dl>
             </div>
-            {available.size > 0 ? (
-              <div>
-                <dt>Ready to claim</dt>
-                <dd><Link href={`${tasksHref}?available=1`} aria-label={`${available.size} ready to claim`}>{available.size}</Link></dd>
-              </div>
+            {linked ? (
+              <section className={styles.linked} id="linked-pull-requests" tabIndex={-1} aria-labelledby="pull-count">
+                <div className={styles.pullHead}>
+                  <h2 id="pull-count">{linked.total ? plural(linked.total, 'linked PR') : 'No linked PRs'}</h2>
+                  {linked.total ? <span>Across {plural(linked.quests, 'quest')}</span> : null}
+                </div>
+                {linked.total > 0 ? <PullSummary activity={linked} asOf={asOf} /> : null}
+                <p>
+                  Only pull requests linked to current quests count here. Quests can predate the published plan.
+                  {repository ? <> <a href={`${repository.htmlUrl}/pulls`} rel="noreferrer">Browse repository PRs on GitHub</a></> : null}
+                </p>
+              </section>
             ) : null}
-          </dl>
+          </div>
         </aside>
       </header>
 

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { useId } from 'react';
+import type { LinkedPulls } from '@multiplayer/server';
 import { plural } from './labels';
 import styles from './ProjectProgress.module.css';
 
@@ -37,6 +38,8 @@ export interface ProgressCounts {
 }
 
 export interface ProgressSummary {
+  /** Missing when the linked counts were not read. */
+  linkedPulls?: LinkedPulls;
   progress: ProgressCounts;
   /** Named waves with positive current scope; done means every task of the wave is DONE. */
   waves: { total: number; done: number };

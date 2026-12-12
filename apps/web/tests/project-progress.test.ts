@@ -86,6 +86,18 @@ describe('published project progress presentation', () => {
     expect(over).toContain('style="width:100%"');
   });
 
+  it('passes only aggregate PR facts to public cards and the project view', () => {
+    const linkedPulls = {
+      total: 3, open: 2, drafts: 1, merged: 1, closed: 0, authors: 2, unknownAuthors: 0, openPassed: 1,
+      openBounced: 0, reviewable: 1, oldestPass: 84000, ciPassed: 1, quests: 2,
+    };
+    const source = { ...backend('one'), linkedPulls: { ...linkedPulls, rawIdentity: 'do not send' } };
+    const projected = projectProgressDisplay(source);
+    source.linkedPulls.authors = 8;
+    expect(projected.linkedPulls).toEqual(linkedPulls);
+    expect(JSON.stringify(projected)).not.toContain('do not send');
+  });
+
   it('drops extra data from the display and keeps its own copy of the counts', () => {
     const source = backend('one');
     const projected = projectProgressDisplay({ ...source, originalBaseline: { ...source.originalBaseline!, scope: 'private provenance' } } as BackendProgress);

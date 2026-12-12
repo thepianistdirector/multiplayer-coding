@@ -1,5 +1,6 @@
 import { TASK_STATUSES, DomainError, type TaskStatus } from '@multiplayer/domain';
 import type { Project } from './models.js';
+import type { PullActivity } from './gauntlet.js';
 import type { ProjectMedia } from './project-media.js';
 
 /** Execution status counts over current, published task identities only. */
@@ -21,8 +22,12 @@ export interface ConfirmProjectProgressBaselineResult {
   baseline: ProjectProgressBaseline;
   created: boolean;
 }
+export type LinkedPulls = PullActivity & { quests: number };
+
 export interface ProjectProgress {
   project: Project;
+  /** PRs on currently visible published quests, independent of task completion. */
+  linkedPulls?: LinkedPulls;
   originalBaseline: ProjectProgressBaseline | null;
   progress: TaskProgressCounts;
   waves: { total: number; done: number };

@@ -42,10 +42,13 @@ function ProjectInitials({ name }: { name: string }) {
  * stylesheet's max-width queries, also at fractional (zoomed) viewport widths.
  *
  * Cards: 3 columns with 16px gaps above 1024px, 2 above 680px, 1 at or below.
+ * Single-column cards use thumbnails except when showing an uploaded caption.
  * Other spaces: same columns with 12px gaps.
  */
-const CARD_COVER_SIZES =
-  '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), calc(100vw - 42px)';
+const CARD_COLUMNS =
+  '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px)';
+const CARD_COVER_SIZES = `${CARD_COLUMNS}, (max-width: 359px) 96px, 116px`;
+const CAPTIONED_SIZES = `${CARD_COLUMNS}, calc(100vw - 42px)`;
 const OTHER_COVER_SIZES =
   '(min-width: 1344px) 416.67px, not (max-width: 1024px) calc(33.334vw - 31.33px), (min-width: 768px) calc(50vw - 40px), not (max-width: 680px) calc(50vw - 28px), calc(100vw - 42px)';
 
@@ -119,15 +122,47 @@ function CardProgress({ summary, size }: { summary: ProgressSummary; size: 'sm' 
     open: Math.max(0, progress.total - progress.done - progress.active),
     total: progress.total,
   };
-  return (
-    <div className={styles.cardProgress}>
+  const breakdown = (
+    <>
       <PlanMeter plan={plan} size={size} originalTotal={summary.originalTaskCount} />
       {waves.total > 0 ? (
-        <p className={styles.cardWaves}>
-          {waves.done} of {plural(waves.total, 'wave')} complete
-        </p>
+        <p className={styles.cardWaves}>{waves.done} of {plural(waves.total, 'wave')} complete</p>
       ) : null}
-    </div>
+    </>
+  );
+  // Before the first delivery the percentage and both completion counts are
+  // zero. Keep all three within one tap, and surface work underway first.
+  if (plan.total > 0 && !plan.done && !summary.originalTaskCount) {
+    return (
+      <details className={styles.cardProgress}>
+        <summary className={styles.scope}>
+          <strong>{plural(plan.total, 'quest')}</strong>
+          {plan.active ? <span>{plan.active} in progress</span> : null}
+          {progress.blocked ? <span>{progress.blocked} blocked</span> : null}
+          <span className="sr-only">Progress breakdown</span>
+          <Icon name="chevron-down" size={15} />
+        </summary>
+        {breakdown}
+      </details>
+    );
+  }
+  return <div className={styles.cardProgress}>{breakdown}</div>;
+}
+
+/** A project may have additional repository work with no confirmed quest link. */
+function CardPulls({ project, summary }: { project: Project; summary: ProgressSummary | null }) {
+  const links = summary?.linkedPulls;
+  if (!links) return null;
+  const { total, open, closed, merged } = links;
+  if (!total) return <p className={styles.noLinks}>No linked PRs</p>;
+  return (
+    <Link href={`/projects/${project.slug}#linked-pull-requests`} className={styles.cardPulls} prefetch={false}>
+      <strong>{plural(total, 'linked PR')}<span className="sr-only"> for {project.name}</span></strong>
+      {open ? <span>{open} open</span> : null}
+      {merged ? <span>{merged} merged</span> : null}
+      {closed ? <span>{closed} closed<span className="sr-only"> without merge</span></span> : null}
+      <Icon name="arrow-right" size={14} />
+    </Link>
   );
 }
 
@@ -189,25 +224,30 @@ export function ProjectGrid({
     <div className={styles.grid}>
       {entries.map(({ project, cover, progress, activity, available }, index) => (
         <article key={project.id} className={styles.card}>
-          <Link href={`/projects/${project.slug}`} className={styles.cardCover} {...coverLinkA11y(cover)}>
-            <ProjectCover
-              project={project}
-              media={cover}
-              priority={priorityFirst && index === 0}
-              showCaption={showCaption}
-              sizes={CARD_COVER_SIZES}
-            />
-          </Link>
+          <div className={styles.cardIntro} data-caption={Boolean(showCaption && cover?.caption.trim())}>
+            <Link href={`/projects/${project.slug}`} className={styles.cardCover} {...coverLinkA11y(cover)} prefetch={false}>
+              <ProjectCover
+                project={project}
+                media={cover}
+                priority={priorityFirst && index === 0}
+                showCaption={showCaption}
+                sizes={showCaption && cover?.caption.trim() ? CAPTIONED_SIZES : CARD_COVER_SIZES}
+              />
+            </Link>
+            <div className={styles.cardName}>
+              <p className={styles.cardMeta}>
+                <span>{kindAndCategory(project)}</span>
+                <span>{declaredLicense(project.licenseSpdx)}</span>
+              </p>
+              <h3>
+                <Link href={`/projects/${project.slug}`}>{project.name}</Link>
+              </h3>
+            </div>
+          </div>
           <div className={styles.cardBody}>
-            <p className={styles.cardMeta}>
-              <span>{kindAndCategory(project)}</span>
-              <span>{declaredLicense(project.licenseSpdx)}</span>
-            </p>
-            <h3>
-              <Link href={`/projects/${project.slug}`}>{project.name}</Link>
-            </h3>
             <p className={styles.cardTagline}>{project.tagline}</p>
             {progress && progress.progress.total > 0 ? <CardProgress summary={progress} size="sm" /> : null}
+            <CardPulls project={project} summary={progress} />
             <CardActivity slug={project.slug} activity={activity} now={now} />
             <div className={styles.cardLinks}>
               <Link href={`/projects/${project.slug}/quests`} className={styles.questLink} aria-label={`View quests for ${project.name}`}>
@@ -292,7 +332,7 @@ export function DiscoveryCampaigns({
       <header className={styles.masthead}>
         <div className={styles.mastheadCopy}>
           <h1>Projects</h1>
-          <p>Explore roadmaps and see what each team needs next.</p>
+          <p>Find a roadmap and a way to help.</p>
         </div>
         <form action="/projects" method="get" role="search" className={styles.search}>
           <label htmlFor="explore-q" className="sr-only">
@@ -325,73 +365,72 @@ export function DiscoveryCampaigns({
         ) : null}
       </header>
 
-      {showKinds || showCategories || filtered ? (
-        <section className={styles.browse} aria-labelledby="browse-title">
-          <h2 id="browse-title" className="sr-only">
-            Filter projects
-          </h2>
-          <div className={styles.filterBar}>
-            {showKinds || showCategories ? (
-              <DisclosureMenu
-                label={<>Filter projects <Icon name="chevron-down" size={14} /></>}
-                className={`td-menu ${styles.filterMenu}`}
-                panelClassName={styles.filters ?? 'td-menu-panel'}
-              >
-                {showKinds ? <nav aria-label="Filter by project kind" className={styles.chips}>
-                  <Link
-                    href={exploreHref({ ...filters, kind: '' })}
-                    aria-current={filters.kind ? undefined : 'page'}
-                  >
-                    All projects
-                  </Link>
-                  {kinds.map((item) => (
-                    <Link
-                      key={item}
-                      href={exploreHref({ ...filters, kind: item })}
-                      aria-current={filters.kind === item ? 'page' : undefined}
-                    >
-                      {kindLabel(item)}
-                    </Link>
-                  ))}
-                </nav> : null}
-                {showCategories ? (
-                  <nav aria-label="Filter by category" className={styles.chips}>
-                    <Link
-                      href={exploreHref({ ...filters, category: '' })}
-                      aria-current={filters.category ? undefined : 'page'}
-                    >
-                      Every category
-                    </Link>
-                    {categories.map((item) => (
-                      <Link
-                        key={item}
-                        href={exploreHref({ ...filters, category: item })}
-                        aria-current={filters.category === item ? 'page' : undefined}
-                      >
-                        {categoryLabel(item)}
-                      </Link>
-                    ))}
-                  </nav>
-                ) : null}
-              </DisclosureMenu>
-            ) : null}
-            {filters.kind && kinds.includes(filters.kind) ? <span>{kindLabel(filters.kind)}</span> : null}
-            {filters.category ? <span>{categoryLabel(filters.category)}</span> : null}
-            {filtered ? (
-              <Link href={clearHref} className={styles.clear}>
-                Clear filters
-              </Link>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-
       <section id="campaigns" className={styles.gridSection} aria-labelledby="campaign-title">
         <div className={styles.sectionHead}>
           <div className={styles.resultHeading}>
             <h2 id="campaign-title">{filters.kind ? `${kindLabel(filters.kind)} projects` : 'Public projects'}</h2>
-            <span>{plural(resultCount, 'result')}{otherProjects.length ? ' in total' : ''}</span>
+            <span>{otherProjects.length ? `${plural(resultCount, 'result')} in total` : resultCount}</span>
           </div>
+          {showKinds || showCategories || filtered ? (
+            <section className={styles.browse} aria-labelledby="browse-title">
+              <h2 id="browse-title" className="sr-only">
+                Filter projects
+              </h2>
+              <div className={styles.filterBar}>
+                {showKinds || showCategories ? (
+                  <DisclosureMenu
+                    label={<>Filter projects <Icon name="chevron-down" size={14} /></>}
+                    className={`td-menu ${styles.filterMenu}`}
+                    panelClassName={styles.filters ?? 'td-menu-panel'}
+                  >
+                    {showKinds ? <nav aria-label="Filter by project kind" className={styles.chips}>
+                      <Link
+                        href={exploreHref({ ...filters, kind: '' })}
+                        aria-current={filters.kind ? undefined : 'page'}
+                      >
+                        All projects
+                      </Link>
+                      {kinds.map((item) => (
+                        <Link
+                          key={item}
+                          href={exploreHref({ ...filters, kind: item })}
+                          aria-current={filters.kind === item ? 'page' : undefined}
+                        >
+                          {kindLabel(item)}
+                        </Link>
+                      ))}
+                    </nav> : null}
+                    {showCategories ? (
+                      <nav aria-label="Filter by category" className={styles.chips}>
+                        <Link
+                          href={exploreHref({ ...filters, category: '' })}
+                          aria-current={filters.category ? undefined : 'page'}
+                        >
+                          Every category
+                        </Link>
+                        {categories.map((item) => (
+                          <Link
+                            key={item}
+                            href={exploreHref({ ...filters, category: item })}
+                            aria-current={filters.category === item ? 'page' : undefined}
+                          >
+                            {categoryLabel(item)}
+                          </Link>
+                        ))}
+                      </nav>
+                    ) : null}
+                  </DisclosureMenu>
+                ) : null}
+                {filters.kind && kinds.includes(filters.kind) ? <span>{kindLabel(filters.kind)}</span> : null}
+                {filters.category ? <span>{categoryLabel(filters.category)}</span> : null}
+                {filtered ? (
+                  <Link href={clearHref} className={styles.clear}>
+                    Clear filters
+                  </Link>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
           {listed.length > 1 ? (
             <nav className={styles.order} aria-label="Sort public projects">
               <Link href={exploreHref({ ...filters, sort: 'activity' })} scroll={false} aria-current={named ? undefined : 'page'}>Recent activity</Link>
