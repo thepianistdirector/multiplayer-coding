@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { CurrentPublishedTaskState, ProjectRoadmap, ProjectRoadmapQuarterStatus, PublishedTaskPlanHeader } from '@multiplayer/server';
 import { listedQuestStatus } from '../../lib/task-work-status';
 import { StatusTag } from './Tag';
+import { isOpenTask, plural } from './labels';
 import { waveDateRange } from './wave-dates';
 import styles from './HumanRoadmap.module.css';
 
@@ -100,6 +101,34 @@ function Goals({ goals }: { goals: string[] }) {
   );
 }
 
+type RoadmapQuest = HumanRoadmapPlan['quests'][number];
+
+/** A saved READY status alone says nothing about current prerequisites. */
+function waveView(quest: RoadmapQuest, available: ReadonlySet<string>) {
+  if (!quest.status || quest.movedTo || !isOpenTask(quest.status)) return 'all';
+  return (quest.status === 'READY' || quest.status === 'BACKLOG') && available.has(quest.taskId) ? 'ready' : 'open';
+}
+
+function WaveFilters({ open, ready, all }: { open: number; ready: number; all: number }) {
+  if (!open || (open === all && (!ready || ready === open))) return null;
+  const views = [
+    { name: 'Open', count: open },
+    ...(ready ? [{ name: 'Ready', count: ready }] : []),
+    ...(all !== open ? [{ name: 'All', count: all }] : []),
+  ];
+  return (
+    <fieldset className={styles.filters} aria-label="Filter quests in waves">
+      {views.map(({ name, count }) => (
+        <label key={name}>
+          <input type="radio" name="wave-view" value={name.toLowerCase()} defaultChecked={name === 'Open'}
+            aria-label={`${name}, ${plural(count, 'quest')}`} aria-controls="wave-quests" />
+          <span>{name} <b>{count}</b></span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 /**
  * The roadmap on the project page: vision, long-term horizons, quarters, then the published
  * waves with one line per quest. Everything here is saved project content; nothing is inferred,
@@ -118,15 +147,16 @@ export function HumanRoadmap({
   available: ReadonlySet<string>;
 }) {
   const groups = plans.map(({ header, quests }) => {
+    const entries = quests.map((quest) => ({ ...quest, view: waveView(quest, available) }));
     const waves = header.waves.map((wave) => ({
       key: `${header.id}:${wave.id}`,
       name: wave.name,
       dates: waveDateRange(wave),
       done: wave.progress.done,
       total: wave.progress.total,
-      quests: quests.filter((quest) => quest.waveId === wave.id),
+      quests: entries.filter((quest) => quest.waveId === wave.id),
     }));
-    const loose = quests.filter((quest) => quest.waveId === null || !header.waves.some((wave) => wave.id === quest.waveId));
+    const loose = entries.filter((quest) => quest.waveId === null || !header.waves.some((wave) => wave.id === quest.waveId));
     if (loose.length || header.unassignedProgress.total > 0)
       waves.push({
         key: `${header.id}:unassigned`,
@@ -136,10 +166,23 @@ export function HumanRoadmap({
         total: header.unassignedProgress.total,
         quests: loose,
       });
+    const counted = waves.map((wave) => ({
+      ...wave,
+      open: wave.quests.filter((q) => q.view !== 'all').length,
+      ready: wave.quests.filter((q) => q.view === 'ready').length,
+    }));
+    const initial = counted.find((wave) => wave.ready) ?? counted.find((wave) => wave.open);
     // Frozen count: cancelled quests stay in the plan, so compare against taskCount, not progress.
-    const initial = waves.find((wave) => wave.done < wave.total && wave.quests.length > 0) ?? waves.find((wave) => wave.quests.length);
-    return { key: header.id, waves, initial: initial?.key, hidden: Math.max(0, header.taskCount - quests.length) };
+    return { key: header.id, waves: counted, initial: initial?.key, hidden: Math.max(0, header.taskCount - quests.length) };
   });
+  const loaded = groups.flatMap((group) => group.waves);
+  const all = loaded.reduce((n, wave) => n + wave.quests.length, 0);
+  const open = loaded.reduce((n, wave) => n + wave.open, 0);
+  const ready = loaded.reduce((n, wave) => n + wave.ready, 0);
+  const partial = groups.some((group) => group.hidden > 0);
+  // A wholly historical roadmap remains usable. Older snapshots can lack live state.
+  const fallback = open ? undefined : loaded.find((w) => w.done < w.total && w.quests.length) ?? loaded.find((w) => w.quests.length);
+  const history = all > 0 && !open && !partial && loaded.every((w) => w.quests.every((q) => q.status || q.movedTo));
   const hasWaves = groups.some((group) => group.waves.length || group.hidden);
   if (!roadmap && !hasWaves) return null;
   return (
@@ -192,29 +235,35 @@ export function HumanRoadmap({
       {hasWaves ? (
         <section aria-labelledby="roadmap-waves" className={styles.section}>
           <h2 id="roadmap-waves" className={styles.sectionTitle}>
-            Next waves
+            {history ? 'Wave history' : 'Next waves'}
           </h2>
-          <ol className={styles.waves}>
+          <WaveFilters open={open} ready={ready} all={all} />
+          {partial ? <p className={styles.partial}>Counts cover the quests shown here. Each wave’s progress covers its full scope.</p> : null}
+          <ol id="wave-quests" className={styles.waves}>
             {groups.flatMap((group) => [
               ...group.waves.map((wave) => {
+                const progress = wave.total
+                  ? `${wave.done} of ${wave.total} done`
+                  : wave.open ? 'Progress unavailable' : 'No current quests';
                 const heading = (
                   <h3 className={styles.waveName}>
                     {wave.name}{' '}
-                    <span>{wave.dates ? `· ${wave.dates} ` : null}· {wave.done} of {wave.total} done</span>
+                    <span>{wave.dates ? `· ${wave.dates} ` : null}· {progress}</span>
+                    {wave.ready ? <span className={styles.ready}>{wave.ready} ready{group.hidden ? ' here' : ''}</span> : null}
                   </h3>
                 );
-                // The wave can have a count even when its quests are beyond the page.
-                if (!wave.quests.length) return <li key={wave.key} className={styles.wave}>{heading}</li>;
+                // Keep off-page summaries in the default view. They cannot offer a ready link here.
+                if (!wave.quests.length) return <li key={wave.key} className={styles.wave} data-view="open">{heading}</li>;
                 return (
-                  <li key={wave.key} className={styles.wave}>
-                    <details open={wave.key === group.initial}>
+                  <li key={wave.key} className={styles.wave} data-view={wave.ready ? 'ready' : wave.open ? 'open' : 'all'}>
+                    <details open={wave.key === (group.initial ?? fallback?.key)}>
                       <summary>{heading}</summary>
                       <ul className={styles.quests}>
                         {wave.quests.map((quest) => (
-                          <li key={quest.taskId} className={styles.quest}>
+                          <li key={quest.taskId} className={styles.quest} data-view={quest.view}>
                             {quest.status ? (
                               <>
-                                <StatusTag kind="task" status={listedQuestStatus(quest.status, available.has(quest.taskId))} />{' '}
+                                <StatusTag kind="task" status={quest.movedTo ? 'MOVED' : listedQuestStatus(quest.status, available.has(quest.taskId))} />{' '}
                               </>
                             ) : null}
                             <Link className="td-link" href={`/projects/${projectSlug}/quests/${quest.taskId}`} prefetch={false}>
