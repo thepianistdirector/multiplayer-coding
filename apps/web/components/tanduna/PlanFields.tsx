@@ -32,6 +32,7 @@ export function QuestFields({ slug, quest, plan, values, edit }: {
   const { links, waveKey } = values;
   const selected = new Set(links);
   const members = waveMembers(plan.quests);
+  const current = plan.waves.find(w => w.key === waveKey);
   const byId = new Map(plan.quests.map(q => [q.questId, q]));
   const term = query.trim().toLowerCase();
   const duplicates = duplicateTitles(plan.quests);
@@ -47,12 +48,22 @@ export function QuestFields({ slug, quest, plan, values, edit }: {
       </div>
       {quest.editable ? (
         <label className={styles.field}>Wave
-          <select className="td-input" value={waveKey ?? ''} onChange={e => edit({ ...values, waveKey: e.target.value || null })}>
-            <option value="">Outside waves</option>
-            {plan.waves.map(w => <option key={w.key} value={w.key}>
-              Position {w.position} · {waveContents(members.get(w.key))} · {w.name}
-            </option>)}
-          </select>
+          <span className={styles.waveChoice}>
+            <select value={waveKey ?? ''} onChange={e => edit({ ...values, waveKey: e.target.value || null })}>
+              <option value="">Outside waves</option>
+              {plan.waves.map(w => <option key={w.key} value={w.key}>
+                Position {w.position} · {waveContents(members.get(w.key))} · {w.name}
+              </option>)}
+            </select>
+            {/* The native picker handles input. Wrap the full selected name on narrow screens. */}
+            <span aria-hidden="true" className={styles.waveValue}>
+              <span>
+                {current ? <span className={styles.subtitle}>Position {current.position} · {waveContents(members.get(current.key))}</span> : null}
+                <span>{current?.name ?? 'Outside waves'}</span>
+              </span>
+              <Icon name="chevron-down" size={16} />
+            </span>
+          </span>
         </label>
       ) : (
         <div className={styles.notice}>

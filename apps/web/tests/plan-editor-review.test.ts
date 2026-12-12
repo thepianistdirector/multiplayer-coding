@@ -156,11 +156,16 @@ describe('reviewing a prerequisite', () => {
     await click('Quests 2');
     await click('Edit Choose a trail');
     const menu = container.querySelector<HTMLSelectElement>('dialog select')!;
+    const current = () => menu.parentElement!.querySelector('[aria-hidden="true"]')?.textContent;
+    expect(current()).toContain('Position 2 · 1 open');
+    expect(current()).toContain(name);
     expect(Array.from(menu.options, option => option.text)).toEqual([
       'Outside waves', 'Position 1 · History only · Wave 1 · Scanners',
       'Position 2 · 1 open · Wave 1 · Scanners', 'Position 3 · Empty · Public launch',
     ]);
     await act(async () => { menu.value = old.key; menu.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(current()).toContain('Position 1 · History only');
+    expect(current()).toContain(name);
     const move = { ...preview, changes: { waves: {}, quests: { a: { before: task, after: moved } } } };
     review.mockResolvedValue({ ...checked, preview: move });
     save.mockResolvedValue({ status: 'conflict' });
