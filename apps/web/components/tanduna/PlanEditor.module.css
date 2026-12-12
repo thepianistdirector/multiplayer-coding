@@ -55,7 +55,6 @@
 .field :is(input,select) { min-width: 0; font-weight: 420; }
 .summary { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; font-size: 14px; color: var(--text-secondary); }
 .summary a { display: inline-flex; align-items: center; gap: 5px; }
-.summary code { width: 100%; font: 12px/1.5 var(--font-mono); }
 .choices { min-width: 0; font-size: 14px; font-weight: 430; }
 .choices:empty { display: none; }
 .choices li { display: flex; gap: 14px; justify-content: space-between; align-items: center; padding: 12px 0; }

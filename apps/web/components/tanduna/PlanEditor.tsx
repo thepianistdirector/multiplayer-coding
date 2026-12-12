@@ -6,7 +6,7 @@ import { duplicateTitles, linkWarnings, waveLocked, type Plan, type Quest } from
 import { ContentTitle } from './LocationBar';
 import { Icon } from './Icon';
 import { PlanChange, type PlanActions } from './PlanChange';
-import { dates, label, status, type Target } from './PlanFields';
+import { dates, label, questLabel, status, type Target } from './PlanFields';
 import styles from './PlanEditor.module.css';
 
 const filters = {
@@ -118,7 +118,7 @@ export function PlanEditor({ slug, name, initial, ...actions }: Props) {
                     </p>
                   </div>
                   <span className={styles.state} data-ready={open(q) && q.available}>{status(q)}</span>
-                  <button className="td-btn td-btn-sm" type="button" aria-label={(q.editable ? 'Edit ' : 'Inspect ') + q.title}
+                  <button className="td-btn td-btn-sm" type="button" aria-label={(q.editable ? 'Edit ' : 'Inspect ') + questLabel(q.title, q.questId, index.repeated)}
                     onClick={() => show({ kind: 'quest', quest: q })}>
                     {q.editable ? 'Edit' : 'Inspect'} <Icon name="chevron-right" size={14} />
                   </button>

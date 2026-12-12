@@ -18,6 +18,9 @@ export function status(quest: Quest) {
   return quest.status.toLowerCase().replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
 }
 export const label = (wave?: Wave) => wave ? `Wave ${wave.position} · ${wave.name}` : 'Outside waves';
+export function questLabel(title: string, id: string, repeated: ReadonlySet<string>) {
+  return repeated.has(title) ? `${title} · ${id}` : title;
+}
 export const dates = ({ startsOn, endsOn }: WaveValues) =>
   waveDateRange({ ...(startsOn ? { startsOn } : {}), ...(endsOn ? { endsOn } : {}) }) ?? 'No dates set';
 
@@ -40,7 +43,6 @@ export function QuestFields({ slug, quest, plan, values, edit }: {
           View quest <Icon name="external" size={13} />
         </Link>
         <span>{status(quest)} · Revision {quest.revision}</span>
-        <code>{quest.questId}</code>
       </div>
       {quest.editable ? (
         <label className={styles.field}>Wave
@@ -69,7 +71,7 @@ export function QuestFields({ slug, quest, plan, values, edit }: {
                     {!q ? 'Missing · still blocks this quest' : q.status === 'CANCELLED' ? 'Closed · counts as finished' : status(q)}
                   </p>
                 </div>
-                {quest.editable ? <button type="button" className="td-btn td-btn-sm" aria-label={'Remove ' + title}
+                {quest.editable ? <button type="button" className="td-btn td-btn-sm" aria-label={'Remove ' + questLabel(title, id, duplicates)}
                   onClick={() => edit({ ...values, links: links.filter(x => x !== id) })}>Remove</button> : null}
               </li>
             );
@@ -90,7 +92,7 @@ export function QuestFields({ slug, quest, plan, values, edit }: {
                 <div><strong>{q.title}</strong>{duplicates.has(q.title) ? <code className={styles.id}>{q.questId}</code> : null}
                   <p className={styles.hint}>{status(q)} · {label(plan.waves.find(w => w.key === q.waveKey))}</p>
                 </div>
-                <button type="button" disabled={links.length >= 100} className="td-btn td-btn-sm" aria-label={'Add ' + q.title}
+                <button type="button" disabled={links.length >= 100} className="td-btn td-btn-sm" aria-label={'Add ' + questLabel(q.title, q.questId, duplicates)}
                   onClick={() => edit({ ...values, links: [...links, q.questId] })}>Add</button>
               </li>
             ))}
@@ -106,6 +108,7 @@ export function WaveFields({ plan, wave, values, edit, remove, toggle }: {
   plan: Plan; wave: Wave | null; values: WaveValues; edit: (values: WaveValues) => void; remove: boolean; toggle: () => void;
 }) {
   const locked = waveLocked(plan);
+  const repeated = duplicateTitles(plan.quests);
   const members = wave ? plan.quests.filter(q => q.waveKey === wave.key) : [];
   const fixed = wave && locked.has(wave.key);
   const removable = wave && canRemoveWave(plan, wave.key);
@@ -144,7 +147,9 @@ export function WaveFields({ plan, wave, values, edit, remove, toggle }: {
       {members.length ? <section className={styles.field}>
         <h3>Quests in this wave ({members.length})</h3>
         <ul className={styles.choices}>{members.map(q => <li key={q.questId}>
-          <div><strong>{q.title}</strong><p className={styles.hint}>{status(q)}{q.editable ? '' : ' · Protected'}</p></div>
+          <div><strong>{q.title}</strong>{repeated.has(q.title) ? <code className={styles.id}>{q.questId}</code> : null}
+            <p className={styles.hint}>{status(q)}{q.editable ? '' : ' · Protected'}</p>
+          </div>
         </li>)}</ul>
         {!fixed ? <p className={styles.hint}>Move these quests before removing the wave.</p> : null}
       </section> : null}

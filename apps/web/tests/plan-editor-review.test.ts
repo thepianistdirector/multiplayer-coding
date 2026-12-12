@@ -51,7 +51,7 @@ describe('reviewing a prerequisite', () => {
     await click('Preview changes');
     expect(document.querySelector('dialog')!.textContent).toContain('Waiting');
     expect(document.querySelector('dialog')!.textContent?.match(/Choose a trail/g)).toHaveLength(1);
-    expect(document.querySelector('dialog code')!.textContent).toContain(second.questId);
+    expect(document.querySelector('dialog section code')!.textContent).toBe(second.questId);
     await click('Back to edit');
     expect(button('Save changes')).toBeUndefined();
     await click('Preview changes');
@@ -99,6 +99,38 @@ describe('reviewing a prerequisite', () => {
     expect(details.textContent).toContain('legacy-id');
     expect(details.textContent).toContain('Collect observations');
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes duplicate titles from selection through preview and conflict comparison', async () => {
+    const items = [first, { ...first, questId: 'a2' }, second, { ...second, questId: 'b2' }];
+    const duplicatePlan = { ...initial, quests: items };
+    await act(async () => root.render(createElement(PlanEditor, { key: 'repeated', slug: 'atlas', name: 'Atlas',
+      initial: duplicatePlan, read, review, save })));
+    save.mockResolvedValue({ status: 'conflict' });
+    read.mockResolvedValue({ status: 'loaded', plan: { ...duplicatePlan, version: '2'.repeat(64) } });
+    expect(button('Edit Choose a trail · a2')).toBeDefined();
+    expect(button('Inspect Collect observations · b2')).toBeDefined();
+    const checkTarget = () => {
+      const dialog = container.querySelector('dialog')!;
+      const id = dialog.querySelector('header code')!;
+      expect(id?.textContent).toBe(first.questId);
+      expect(dialog.getAttribute('aria-labelledby')?.split(' ')).toContain(id.id);
+    };
+    await click('Edit Choose a trail · a');
+    checkTarget();
+    expect(button('Add Collect observations · b2')).toBeDefined();
+    await click('Add Collect observations · b');
+    expect(button('Remove Collect observations · b')).toBeDefined();
+    await click('Preview changes');
+    checkTarget();
+    expect(review).toHaveBeenCalledExactlyOnceWith(fields);
+    expect(container.querySelector('dialog section code')?.textContent).toBe(second.questId);
+    await click('Save changes');
+    await click('Check saved plan');
+    checkTarget();
+    expect(container.querySelector('dialog')?.textContent).toContain('Currently saved');
+    expect(save).toHaveBeenCalledExactlyOnceWith({ ...fields, digest: preview.digest });
+    expect(button('Save changes')).toBeUndefined();
   });
 
   it('requires a fresh page after the release switch changes', async () => {
