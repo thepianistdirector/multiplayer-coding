@@ -50,6 +50,8 @@ describe('reviewing a prerequisite', () => {
     await click('Add Collect observations');
     await click('Preview changes');
     expect(document.querySelector('dialog')!.textContent).toContain('Waiting');
+    expect(document.querySelector('dialog')!.textContent?.match(/Choose a trail/g)).toHaveLength(1);
+    expect(document.querySelector('dialog code')!.textContent).toContain(second.questId);
     await click('Back to edit');
     expect(button('Save changes')).toBeUndefined();
     await click('Preview changes');
@@ -60,6 +62,7 @@ describe('reviewing a prerequisite', () => {
     expect(read).toHaveBeenCalledOnce();
     expect(container.textContent).toContain('The saved plan matches your preview.');
     expect(document.querySelector('dialog')).toBeNull();
+    expect(container.querySelector('li h2')?.textContent).toBeTruthy();
     expect(save).toHaveBeenCalledOnce();
   });
 
@@ -70,11 +73,42 @@ describe('reviewing a prerequisite', () => {
     await click('Save changes');
     await click('Check saved plan');
     expect(container.querySelector('dialog')!.textContent).toContain('Collect observations');
+    expect(container.querySelector('dialog')!.textContent).toContain('Currently saved');
+    expect(container.querySelector('dialog')!.textContent).toContain('No prerequisites');
     expect(container.textContent).not.toContain('matches your preview');
     expect(button('Save changes')).toBeUndefined();
     await click('Open latest plan');
     expect(container.querySelector('dialog')).toBeNull();
     expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a missing prerequisite until the user explicitly removes it and previews the removal', async () => {
+    const stranded = { ...first, dependsOnQuestIds: ['legacy-id'], available: false };
+    await act(async () => root.render(createElement(PlanEditor, { key: 'other', name: 'Atlas', slug: 'atlas',
+      initial: { ...initial, quests: [stranded, second] }, read, review, save })));
+    await click('Edit Choose a trail');
+    await click('Add Collect observations');
+    expect(container.textContent).toContain('legacy-id');
+    expect(button('Preview changes')!.disabled).toBe(true);
+    expect(container.textContent).toContain('Remove the missing or replaced links');
+    await click('Remove legacy-id');
+    review.mockResolvedValue({ ...checked, preview: { ...preview, changes: { waves: {}, quests: { a: { before: stranded, after } } } } });
+    await click('Preview changes');
+    const details = container.querySelector('dialog')!;
+    expect(details.textContent).toContain('Remove prerequisite');
+    expect(details.textContent).toContain('legacy-id');
+    expect(details.textContent).toContain('Collect observations');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('requires a fresh page after the release switch changes', async () => {
+    await act(async () => root.render(createElement(PlanEditor, { key: 'paused', slug: 'atlas', name: 'Atlas',
+      initial: { ...initial, writesEnabled: false }, read, review, save })));
+    await click('Edit Choose a trail');
+    await click('Add Collect observations');
+    await click('Preview changes');
+    expect(button('Save changes')).toBeUndefined();
+    expect(container.querySelector('dialog')!.textContent).toContain('Saving is paused');
   });
 
   it('can inspect a change while saves are paused', async () => {

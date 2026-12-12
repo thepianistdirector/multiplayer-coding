@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
-import { linkWarnings, waveLocked, type Plan, type Quest } from '../../lib/plan-editor';
+import { duplicateTitles, linkWarnings, waveLocked, type Plan, type Quest } from '../../lib/plan-editor';
 import { ContentTitle } from './LocationBar';
 import { Icon } from './Icon';
 import { PlanChange, type PlanActions } from './PlanChange';
@@ -28,6 +28,7 @@ export function PlanEditor({ slug, name, initial, ...actions }: Props) {
   const index = useMemo(() => {
     const quests = new Map(plan.quests.map(q => [q.questId, q]));
     const waves = new Map(plan.waves.map(w => [w.key, w]));
+    const repeated = duplicateTitles(plan.quests);
     const warnings = new Map(plan.quests.map(q => [q.questId, linkWarnings(q, quests).length]));
     const counts = new Map<string, number>();
     for (const { waveKey } of plan.quests) if (waveKey) counts.set(waveKey, (counts.get(waveKey) ?? 0) + 1);
@@ -37,7 +38,7 @@ export function PlanEditor({ slug, name, initial, ...actions }: Props) {
       || a.questId.localeCompare(b.questId, 'en'));
     const active = ordered.filter(open);
     return {
-      quests, waves, counts, warnings, locked: waveLocked(plan),
+      repeated, waves, counts, warnings, locked: waveLocked(plan),
       lists: {
         active, available: active.filter(q => q.available),
         waiting: active.filter(q => !q.available && ['READY', 'BACKLOG'].includes(q.status)),
@@ -62,21 +63,18 @@ export function PlanEditor({ slug, name, initial, ...actions }: Props) {
   const flagged = index.lists.links.length;
   return (
     <div className={styles.editor}>
-      <ContentTitle title="Waves and prerequisites" sub={name}
-        actions={<Link className="td-btn" href={`/projects/${slug}`}>View roadmap <Icon name="arrow-right" size={14} /></Link>} />
+      <ContentTitle title="Waves and prerequisites" />
       {message ? <p role="status" ref={notice} tabIndex={-1} className={styles.success}>{message}</p> : null}
       {!plan.writesEnabled ? <p className={styles.notice}>Saving is paused. You can still preview a change.</p> : null}
       <div className={styles.overview}>
         <div>
-          <p className={styles.kicker}>Published work</p>
-          <h2>{index.lists.available.length} ready to claim <span>of {index.lists.active.length} open</span></h2>
-          <p>Group work into waves. Add a prerequisite when one quest must wait for another.</p>
+          <p><strong>{index.lists.available.length} ready to claim</strong> · {index.lists.active.length} open</p>
+          <Link href={`/projects/${slug}`} aria-label={`View ${name} roadmap`}>Roadmap <Icon name="arrow-right" size={14} /></Link>
         </div>
         {flagged ? (
           <button type="button" className={styles.inspect} onClick={() => { setTab('quests'); setQuery(''); setFilter('links'); }}>
             <Icon name="info" size={18} />
-            <span><strong>{flagged} {flagged === 1 ? 'quest has' : 'quests have'} links to check</strong>
-              <span>Review closed or missing prerequisites</span></span>
+            <span>{flagged} {flagged === 1 ? 'quest has' : 'quests have'} links to check</span>
             <Icon name="arrow-right" size={16} />
           </button>
         ) : null}
@@ -102,7 +100,7 @@ export function PlanEditor({ slug, name, initial, ...actions }: Props) {
               {Object.entries(filters).map(([key, text]) => <option key={key} value={key}>{text} ({index.lists[key as keyof typeof filters].length})</option>)}
             </select>
           </div>
-          <p className={styles.help} role="status">{visible.length} {visible.length === 1 ? 'quest' : 'quests'} shown. Protected work stays in place.</p>
+          <p className={styles.help} role="status">{visible.length} {visible.length === 1 ? 'quest' : 'quests'} shown<span> · Protected work stays in place</span></p>
           {filter === 'links' ? (
             <p className={styles.notice}>A closed quest counts as finished. A missing prerequisite still blocks the quest. Check each link against the brief before changing it.</p>
           ) : null}
@@ -113,7 +111,8 @@ export function PlanEditor({ slug, name, initial, ...actions }: Props) {
                 <li key={q.questId}>
                   <div className={styles.description}>
                     <span className={styles.subtitle}>{label(index.waves.get(q.waveKey ?? ''))}</span>
-                    <h3>{q.title}</h3>
+                    <h2>{q.title}</h2>
+                    {index.repeated.has(q.title) ? <code className={styles.id}>{q.questId}</code> : null}
                     <p>{q.dependsOnQuestIds.length} {q.dependsOnQuestIds.length === 1 ? 'prerequisite' : 'prerequisites'}
                       {issues ? <span className={styles.warning}> · {issues} to check</span> : null}
                     </p>
@@ -143,7 +142,7 @@ export function PlanEditor({ slug, name, initial, ...actions }: Props) {
                 <li key={w.key}>
                   <div className={styles.description}>
                     <span className={styles.subtitle}>Wave {w.position} · {count} {count === 1 ? 'quest' : 'quests'}</span>
-                    <h3>{w.name}</h3>
+                    <h2>{w.name}</h2>
                     <p>{dates(w)}</p>
                   </div>
                   <span className={styles.state}>{locked ? 'Protected' : count ? 'Editable' : 'Empty'}</span>

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  linkWarnings, matchesPreview, questEdits, waveEdits, waveLocked,
+  matchesPreview, questEdits, waveEdits, waveLocked,
   type Plan, type Problem, type ReadResult, type Receipt, type Request, type ReviewResult, type SaveResult,
 } from '../../lib/plan-editor';
-import { ChangeList, QuestFields, WaveFields, type QuestValues, type Target, type WaveValues } from './PlanFields';
+import { ChangeList, QuestFields, SavedValues, WaveFields, type QuestValues, type Target, type WaveValues } from './PlanFields';
 import styles from './PlanEditor.module.css';
 
 export type PlanActions = {
@@ -56,9 +56,10 @@ export function PlanChange({ plan, slug, target, close, updated, read, review, s
   const edits = original ? questEdits(original, quest.waveKey, quest.links) : remove
     ? { waves: [{ action: 'remove', key: wave!.key }] }
     : waveEdits(plan.waves, { ...values, name: values.name.trim() });
-  const dirty = Boolean(edits) && (original || wave || values.name || values.startsOn || values.endsOn);
-  const unavailableLinks = original && edits && 'quests' in edits && edits.quests[0]?.dependsOnQuestIds
-    && linkWarnings({ ...original, dependsOnQuestIds: quest.links }, new Map(plan.quests.map(q => [q.questId, q]))).length > 0;
+  const dirty = Boolean(edits && (original || wave || values.name || values.startsOn || values.endsOn));
+  // The server accepts an inherited historic link on a move but a replacement list must stand on its own.
+  const unavailableLinks = Boolean(edits && 'quests' in edits && edits.quests[0]?.dependsOnQuestIds
+    && quest.links.some(id => !plan.quests.some(q => q.questId === id && q.current)));
   const blocked = uncertain || problem?.status === 'conflict' || problem?.status === 'unavailable';
 
   useEffect(() => {
@@ -90,7 +91,7 @@ export function PlanChange({ plan, slug, target, close, updated, read, review, s
     else close();
   }
   async function inspect() {
-    if (busy || blocked || !edits || locked) return;
+    if (busy || blocked || !edits || locked || unavailableLinks) return;
     const id = ++sequence.current;
     const request = Object.freeze({ version: plan.version, edits: JSON.stringify(edits) });
     setBusy('preview');
@@ -99,7 +100,7 @@ export function PlanChange({ plan, slug, target, close, updated, read, review, s
     if (sequence.current !== id) return;
     setBusy(null);
     if (result.status === 'preview') {
-      setChecked({ ...result, receipt: Object.freeze({ ...request, digest: result.preview.digest }) });
+      setChecked({ ...result, canSave: plan.writesEnabled && result.canSave, receipt: Object.freeze({ ...request, digest: result.preview.digest }) });
     } else setProblem(result);
   }
 
@@ -159,22 +160,26 @@ export function PlanChange({ plan, slug, target, close, updated, read, review, s
               {problem ? <p className={styles.notice} role="alert">{explain(problem)}</p> : null}
               {uncertain ? <p className={styles.notice} role="alert">We couldn’t confirm the current plan. Check it before making another change.</p> : null}
               {readError ? <p className={styles.notice} role="alert">{readError}</p> : null}
-              {latest ? <p className={styles.notice} role="status">The latest plan differs from this preview or no newer version is visible. Opening it discards this draft.</p> : null}
+              {latest ? <>
+                <p className={styles.notice} role="status">Compare the saved values with this draft. Opening the latest plan discards the draft.</p>
+                <SavedValues target={target} plan={latest} preview={checked?.preview ?? null} />
+              </> : null}
               {checked ? (
                 <>
-                  {!checked.canSave ? <p className={styles.notice}>Saving is paused. This is a preview only.</p> : null}
+                  {!checked.canSave ? <p className={styles.notice}>Saving is paused. Reload the plan when saving resumes.</p> : null}
+                  {latest ? <p className={styles.kicker}>Your preview</p> : null}
                   <ChangeList preview={checked.preview} plan={plan} />
                   {!blocked ? <p className={styles.hint}>Only these changes will be saved. Quest text, claims and earlier reviews stay intact.</p> : null}
                 </>
               ) : (
                 <form id="plan-draft" onSubmit={e => { e.preventDefault(); void inspect(); }}>
                   <fieldset className={styles.fields} disabled={disabled}>
+                    {unavailableLinks ? <p role="alert" className={styles.notice}>Remove the missing or replaced links to change the prerequisite list. Moving the quest alone keeps the original links.</p> : null}
                     {original ? <QuestFields slug={slug} plan={plan} quest={original} values={quest}
                       edit={q => { invalidate(); setQuest(q); }} /> : (
                       <WaveFields plan={plan} wave={wave} values={values} edit={v => { invalidate(); setValues(v); }}
                         remove={remove} toggle={() => { invalidate(); setRemove(!remove); }} />
                     )}
-                    {unavailableLinks ? <p className={styles.notice}>Check the flagged links before changing the list. No link is removed automatically.</p> : null}
                   </fieldset>
                 </form>
               )}
@@ -191,7 +196,7 @@ export function PlanChange({ plan, slug, target, close, updated, read, review, s
                   {busy === 'read' ? 'Verifying…' : busy ? 'Saving…' : 'Save changes'}
                 </button> : null
               ) : locked ? null : (
-                <button className="td-btn td-btn-primary" type="submit" form="plan-draft" disabled={!edits || Boolean(busy) || (!original && !remove && !values.name.trim())}>
+                <button className="td-btn td-btn-primary" type="submit" form="plan-draft" disabled={!edits || unavailableLinks || Boolean(busy) || (!original && !remove && !values.name.trim())}>
                   {busy ? 'Checking…' : 'Preview changes'}
                 </button>
               )}

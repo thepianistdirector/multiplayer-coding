@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
-import { canMoveWave, canRemoveWave, waveLocked, type Plan, type Preview, type Quest, type Wave } from '../../lib/plan-editor';
+import { canMoveWave, canRemoveWave, duplicateTitles, waveLocked, type Plan, type Preview, type Quest, type Wave } from '../../lib/plan-editor';
 import { Icon } from './Icon';
+import { waveDateRange } from './wave-dates';
 import styles from './PlanEditor.module.css';
 
 export type Target = { kind: 'quest'; quest: Quest } | { kind: 'wave'; wave: Wave | null; key: string };
@@ -17,8 +18,8 @@ export function status(quest: Quest) {
   return quest.status.toLowerCase().replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
 }
 export const label = (wave?: Wave) => wave ? `Wave ${wave.position} · ${wave.name}` : 'Outside waves';
-export const dates = ({ startsOn, endsOn }: WaveValues) => startsOn && endsOn
-  ? startsOn + ' – ' + endsOn : startsOn ? 'Starts ' + startsOn : endsOn ? 'Ends ' + endsOn : 'No dates set';
+export const dates = ({ startsOn, endsOn }: WaveValues) =>
+  waveDateRange({ ...(startsOn ? { startsOn } : {}), ...(endsOn ? { endsOn } : {}) }) ?? 'No dates set';
 
 export function QuestFields({ slug, quest, plan, values, edit }: {
   slug: string; quest: Quest; plan: Plan; values: QuestValues; edit: (q: QuestValues) => void;
@@ -29,6 +30,7 @@ export function QuestFields({ slug, quest, plan, values, edit }: {
   const selected = new Set(links);
   const byId = new Map(plan.quests.map(q => [q.questId, q]));
   const term = query.trim().toLowerCase();
+  const duplicates = duplicateTitles(plan.quests);
   const results = plan.quests.filter(q => q.current && q.questId !== quest.questId && !selected.has(q.questId)
     && !['DONE', 'CANCELLED'].includes(q.status) && (q.title.toLowerCase().includes(term) || q.questId.toLowerCase().includes(term)));
   return (
@@ -62,7 +64,7 @@ export function QuestFields({ slug, quest, plan, values, edit }: {
             const title = q?.title ?? id;
             return (
               <li key={id}>
-                <div><strong>{title}</strong>
+                <div><strong>{title}</strong>{duplicates.has(title) ? <code className={styles.id}>{id}</code> : null}
                   <p className={!q || !q.current || q.status === 'CANCELLED' ? styles.warning : styles.hint}>
                     {!q ? 'Missing · still blocks this quest' : q.status === 'CANCELLED' ? 'Closed · counts as finished' : status(q)}
                   </p>
@@ -85,7 +87,7 @@ export function QuestFields({ slug, quest, plan, values, edit }: {
           <ul className={styles.choices}>
             {results.slice(0, limit).map(q => (
               <li key={q.questId}>
-                <div><strong>{q.title}</strong>
+                <div><strong>{q.title}</strong>{duplicates.has(q.title) ? <code className={styles.id}>{q.questId}</code> : null}
                   <p className={styles.hint}>{status(q)} · {label(plan.waves.find(w => w.key === q.waveKey))}</p>
                 </div>
                 <button type="button" disabled={links.length >= 100} className="td-btn td-btn-sm" aria-label={'Add ' + q.title}
@@ -166,11 +168,11 @@ export function ChangeList({ plan, preview }: { plan: Plan; preview: Preview }) 
         const removed = before.dependsOnQuestIds.filter(k => !after.dependsOnQuestIds.includes(k));
         return (
           <section className={styles.diff} key={id}>
-            <h3>{after.title}</h3>
+            <h3>Availability</h3>
             <p>{status(before)} {before.available !== after.available ? <>→ <strong>{status(after)}</strong></> : '(unchanged)'}</p>
             {before.waveKey !== after.waveKey ? <p>{wave(before.waveKey)} → <strong>{wave(after.waveKey)}</strong></p> : null}
-            {added.map(k => <p key={k}><strong>Add prerequisite</strong> · {quests.get(k)?.title ?? k}</p>)}
-            {removed.map(k => <p key={k}><strong>Remove prerequisite</strong> · {quests.get(k)?.title ?? k}</p>)}
+            {added.map(k => <p key={k}><strong>Add prerequisite</strong> · {quests.get(k)?.title ?? 'Missing quest'}<code className={styles.id}>{k}</code></p>)}
+            {removed.map(k => <p key={k}><strong>Remove prerequisite</strong> · {quests.get(k)?.title ?? 'Missing quest'}<code className={styles.id}>{k}</code></p>)}
             {!added.length && !removed.length && before.waveKey === after.waveKey ? <p>Reorder prerequisites</p> : null}
           </section>
         );
@@ -183,5 +185,33 @@ export function ChangeList({ plan, preview }: { plan: Plan; preview: Preview }) 
         </section>
       ))}
     </div>
+  );
+}
+
+/** Show the observed values alongside the retained draft. Never assume which writer changed them. */
+export function SavedValues({ target, plan, preview }: { target: Target; plan: Plan; preview: Preview | null }) {
+  const quests = new Map(plan.quests.map(q => [q.questId, q]));
+  const waves = new Map(plan.waves.map(w => [w.key, w]));
+  const selected = target.kind === 'quest' ? quests.get(target.quest.questId) : null;
+  const changedWaves = preview ? Object.keys(preview.changes.waves) : target.kind === 'wave' ? [target.key] : [];
+  return (
+    <section className={styles.diff}>
+      <h3>Currently saved</h3>
+      {target.kind === 'quest' ? selected ? (
+        <>
+          <p>{selected.title} · Revision {selected.revision}</p>
+          <p>{status(selected)} · {label(waves.get(selected.waveKey ?? ''))}</p>
+          {selected.dependsOnQuestIds.length ? selected.dependsOnQuestIds.map(id => (
+            <p key={id}>Prerequisite · {quests.get(id)?.title ?? 'Missing quest'}<code className={styles.id}>{id}</code></p>
+          )) : <p>No prerequisites</p>}
+        </>
+      ) : <p>The quest is no longer in the published plan.</p> : null}
+      {changedWaves.map(key => {
+        const wave = waves.get(key);
+        const expected = preview?.changes.waves[key];
+        return <p key={key}>{wave ? label(wave) + ' · ' + dates(wave)
+          : (expected?.before?.name ?? expected?.after?.name ?? 'This wave') + ' is absent from the plan.'}</p>;
+      })}
+    </section>
   );
 }

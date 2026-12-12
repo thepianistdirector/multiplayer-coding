@@ -13,6 +13,16 @@ export type ReviewResult = Problem | { status: 'preview'; preview: Preview; canS
 export type ReadResult = Problem | { status: 'loaded'; plan: Plan };
 export type SaveResult = Problem | { status: 'saved'; version: string };
 
+export function duplicateTitles(quests: Quest[]) {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const q of quests) {
+    if (seen.has(q.title)) repeated.add(q.title);
+    seen.add(q.title);
+  }
+  return repeated;
+}
+
 export function linkWarnings(quest: Quest, quests: ReadonlyMap<string, Quest>): string[] {
   return quest.dependsOnQuestIds.filter(id => {
     const link = quests.get(id);
