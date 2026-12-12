@@ -25,7 +25,7 @@ function ReviewLabel({ count }: { count: number | undefined }) {
   return (
     <>
       Review
-      <span className="td-review-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>
+      <span className="td-review-count" aria-hidden="true">{count > 999 ? '999+' : count}</span>
       <span className="sr-only">{` ${count} pull ${count === 1 ? 'request' : 'requests'} awaiting review`}</span>
     </>
   );

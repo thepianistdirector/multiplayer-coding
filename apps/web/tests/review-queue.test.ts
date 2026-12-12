@@ -69,12 +69,39 @@ describe('Review in the site bar, menu and queue', () => {
     for (const link of reviewLinks(html)) expect(link).toContain('1 pull request awaiting review');
   });
 
+  it('preserves partial size evidence and never renders a blank login as an author', async () => {
+    mocks.listReviewQueue.mockResolvedValueOnce([
+      { ...item(1), authorLogin: '   ', budget: 250 },
+      { ...item(2), authorLogin: 'mira', changedLines: 1 },
+      { ...item(3), changedLines: 0, budget: 300 },
+    ]);
+    const html = renderToStaticMarkup(await Review());
+    expect(html).toContain('Author unavailable · Size unavailable · 250-line budget at check');
+    expect(html).toContain('@mira · 1 line at check · Budget unavailable');
+    expect(html).toContain('0 of 300 lines at check');
+  });
+
+  it.each([null, 95])('does not present a capped list as a total on a failed or racing read (%s)', async (total) => {
+    mocks.listReviewQueue.mockResolvedValueOnce(Array.from({ length: 100 }, (_, index) => item(index + 1)));
+    if (total === null) mocks.countReviewQueue.mockRejectedValueOnce(new Error('private error'));
+    else mocks.countReviewQueue.mockResolvedValueOnce(total);
+    const html = renderToStaticMarkup(await Review());
+    expect(html).toContain('Showing the first 100 pull requests');
+    expect(html).not.toContain('td-review-count');
+    expect(html).not.toContain('private error');
+    expect(html).not.toMatch(/<h1[^>]*>Review[^<]*<span/);
+    expect(mocks.countReviewQueue).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the exact total separate from the first 100 rows', async () => {
     mocks.listReviewQueue.mockResolvedValueOnce(Array.from({ length: 100 }, (_, index) => item(index + 1)));
     mocks.countReviewQueue.mockResolvedValueOnce(107);
     const html = renderToStaticMarkup(await Review());
     expect(reviewLinks(html)).toHaveLength(2);
-    for (const link of reviewLinks(html)) expect(link).toContain('107 pull requests awaiting review');
+    for (const link of reviewLinks(html)) {
+      expect(link).toContain('107 pull requests awaiting review');
+      expect(link).toMatch(/td-review-count[^>]*>107</);
+    }
     expect(html).toContain('Showing the first 100 of 107');
     expect(html.indexOf('/tide/pull/1/files')).toBeLessThan(html.indexOf('/tide/pull/100/files'));
     expect(html).not.toContain('/tide/pull/101/files');
