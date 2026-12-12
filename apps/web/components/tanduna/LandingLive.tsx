@@ -43,8 +43,9 @@ export async function LandingFacts({ data }: Live) {
   if (!live || live.total === 0) return null;
   return (
     <p className={styles.heroFacts}>
-      <span>{plural(live.total, 'public project')}</span>
-      {live.openQuests > 0 ? <span>{openQuestCount(live.openQuests)}</span> : null}
+      <Link href="/quests?open=1">{live.readyQuests.toLocaleString('en-US')} ready to claim</Link>
+      {live.openQuests > 0 && live.openQuests >= live.readyQuests ? <Link href="/quests">{openQuestCount(live.openQuests)}</Link> : null}
+      <Link href="/projects">{plural(live.total, 'public project')}</Link>
     </p>
   );
 }

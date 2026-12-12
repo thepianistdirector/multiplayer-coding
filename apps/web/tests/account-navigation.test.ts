@@ -28,12 +28,12 @@ describe('ordinary account navigation', () => {
 
   it.each(frames)('reaches every signed-in destination from the %s top bar', (_name, frame) => {
     const html = renderToStaticMarkup(createElement(frame, { viewer, children: 'Page' }));
-    expect(primaryLinks(html)).toEqual(['/me', '/review', '/me/inbox', '/quests', '/projects', '/docs']);
+    expect(primaryLinks(html)).toEqual(['/me', '/review', '/me/inbox', '/quests?open=1', '/projects', '/docs']);
   });
 
   it.each(frames)('shows a visitor the public destinations in the %s top bar', (_name, frame) => {
     const html = renderToStaticMarkup(createElement(frame, { viewer: null, children: 'Page' }));
-    expect(primaryLinks(html)).toEqual(['/quests', '/projects', '/how-it-works', '/start', '/docs']);
+    expect(primaryLinks(html)).toEqual(['/quests?open=1', '/projects', '/how-it-works', '/start', '/docs']);
   });
 
   it('closes site pages with the footer and lets signed-in management pages leave it out', () => {

@@ -12,7 +12,9 @@ type QuestBoardEntry = Board['quests'][number];
 
 /** Search, compare and inspect quests without losing the current results. */
 export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: Board; filters: QuestBoardFilters }) {
-  const filtered = Boolean(filters.q || filters.category || filters.unclaimed || filters.size);
+  const narrowed = Boolean(filters.q || filters.category || filters.size);
+  const filtered = narrowed || filters.unclaimed;
+  const onlyReady = filters.unclaimed && !narrowed;
   return (
     <SiteFrame viewer={viewer}>
       <main className={styles.page}>
@@ -38,11 +40,11 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
               </button>
             </form>
             <nav aria-label="Quest filters" className={styles.chips}>
-              <Link href={questFilterHref(filters, { unclaimed: false })} className={styles.chip} aria-current={!filters.unclaimed ? 'true' : undefined}>
-                All open
-              </Link>
               <Link href={questFilterHref(filters, { unclaimed: true })} className={styles.chip} aria-current={filters.unclaimed ? 'true' : undefined}>
                 <span className={styles.readyDot} aria-hidden="true" />Ready to claim
+              </Link>
+              <Link href={questFilterHref(filters, { unclaimed: false })} className={styles.chip} aria-current={!filters.unclaimed ? 'true' : undefined}>
+                All open
               </Link>
             </nav>
             <DisclosureMenu
@@ -103,7 +105,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
             ) : null}
             <p id="quest-count" className={styles.count} aria-live="polite">
               {filtered ? `${board.matching.toLocaleString('en-US')} of ${openQuestCount(board.open)}` : openQuestCount(board.open)}
-              {filtered && (board.quests.length > 0 || !board.open) ? (
+              {narrowed && (board.quests.length > 0 || !board.open) ? (
                 <Link href="/quests" className={styles.clear}>
                   Clear filters
                 </Link>
@@ -141,12 +143,12 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
             {board.quests.length > 0 ? null : (
               <div className={styles.empty}>
                 <div className={styles.emptyBody}>
-                  <p className={styles.emptyTitle}>{board.open > 0 ? 'No quest matches.' : 'No open quests yet.'}</p>
-                  <p>{board.open > 0 ? 'Try another word or clear the filters.' : 'A quest shows up here when a maintainer publishes it.'}</p>
+                  <p className={styles.emptyTitle}>{!board.open ? 'No open quests yet.' : onlyReady ? 'No quests ready to claim.' : 'No quest matches.'}</p>
+                  <p>{!board.open ? 'A quest shows up here when a maintainer publishes it.' : onlyReady ? 'See what’s in progress or waiting on other work.' : 'Try another word or clear the filters.'}</p>
                   <div className={styles.emptyActions}>
                     {board.open > 0 ? (
                       <Link href="/quests" className="td-btn td-btn-lg">
-                        Clear filters
+                        {onlyReady ? 'View all open quests' : 'Clear filters'}
                       </Link>
                     ) : null}
                     <Link href="/start" className={board.open > 0 ? 'td-btn td-btn-ghost td-btn-lg' : 'td-btn td-btn-hero'}>
@@ -170,10 +172,10 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
 }
 
 /** Keep matches in long goals or folded contract details visible before opening a ticket. */
-function QuestDescription({ entry, query }: { entry: QuestBoardEntry; query: string }) {
+function SearchContext({ entry, query }: { entry: QuestBoardEntry; query: string }) {
   const { project, task } = entry;
   const goal = task.goal && task.goal !== task.title ? <p className={styles.goal}>{task.goal}</p> : null;
-  if (!query) return goal;
+  if (!query) return null;
   const match = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
   if (match.test(project.name) || match.test(task.title)) return goal;
   for (const [label, items] of [['Goal', [task.goal]], ['Proof', task.requiredCommands], ['Allowed file', task.allowedPaths]] as const) {
@@ -202,21 +204,14 @@ function QuestTicket({ entry, query = '' }: { entry: QuestBoardEntry; query?: st
     <li className={styles.ticket} data-claimed={task.claim ? 'true' : undefined}>
       <p className={styles.kicker}>
         <Link href={`/projects/${project.slug}`}>{project.name}</Link>
-        {wave !== null ? <span>{wave}</span> : null}
       </p>
       <div className={styles.work}>
         <h2 className={styles.name}>
           <Link href={href}>{task.title}</Link>
         </h2>
-        <QuestDescription entry={entry} query={query} />
-        <ul className={styles.contract} aria-label="Contract">
-          {sizeClass ? <li>Size {sizeClass}</li> : null}
-          <li>{plural(task.criteriaCount, 'criterion', 'criteria')}</li>
-          <li>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual check'}</li>
-          {scope ? <li className={styles.fence} title={fence.join(', ') || undefined}>{scope}</li> : null}
-          {exclusions ? <li>{exclusions}</li> : null}
-        </ul>
+        <SearchContext entry={entry} query={query} />
       </div>
+      {sizeClass ? <ul aria-label="Quest size" className={styles.size}><li>Size {sizeClass}</li></ul> : null}
       <div className={styles.stub}>
         {task.claim ? (
           <span className={styles.claimed}>Claimed · {task.claim.displayName}</span>
@@ -238,6 +233,14 @@ function QuestTicket({ entry, query = '' }: { entry: QuestBoardEntry; query?: st
         <summary>Preview <span className="sr-only">{task.title}</span><Icon name="chevron-down" size={14} /></summary>
         <div className={styles.previewBody}>
           <div>
+            {wave ? <p className={styles.wave}>{wave}</p> : null}
+            {task.goal && task.goal !== task.title && !query ? <p className={styles.goal}>{task.goal}</p> : null}
+            <ul className={styles.contract} aria-label="Contract">
+              <li>{plural(task.criteriaCount, 'criterion', 'criteria')}</li>
+              <li>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual check'}</li>
+              {scope ? <li className={styles.fence} title={fence.join(', ') || undefined}>{scope}</li> : null}
+              {exclusions ? <li>{exclusions}</li> : null}
+            </ul>
             <h3>Done when</h3>
             {task.criteriaCount ? (
               <ul>{task.acceptanceCriteria.map((criterion, i) => <li key={i}>{criterion}</li>)}</ul>

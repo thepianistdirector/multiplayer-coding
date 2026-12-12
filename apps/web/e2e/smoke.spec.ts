@@ -8,12 +8,59 @@ test('landing and the project list render', async ({ page }) => {
   await expect(
     page.getByRole('heading', { level: 2, name: /we built the bouncer/i }),
   ).toBeVisible();
-  await expect(page.locator('main a[href="/quests"]').first()).toHaveText('Find a quest');
+  const findQuest = page.getByRole('link', { name: 'Find a quest', exact: true }).first();
+  await expect(findQuest).toHaveAttribute('href', '/quests?open=1');
+  await findQuest.click();
+  await expect(page.getByRole('link', { name: 'Ready to claim', exact: true })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  const primary = page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Quests', exact: true });
+  await expect(primary).toHaveAttribute('aria-current', 'page');
+  await expect(primary).toHaveAttribute('href', '/quests?open=1');
+  await page.getByRole('link', { name: 'All open', exact: true }).click();
+  await expect(page).toHaveURL(/\/quests$/);
+  await expect(primary).toHaveAttribute('aria-current', 'page');
   await page.goto('/projects');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Projects', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Neon Colony' })).toBeVisible();
+});
+
+test('the server-rendered quest board keeps a search typed while loading', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  let resume!: () => void;
+  const paused = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route('**/_next/static/**/*.js', async (route) => {
+    await paused;
+    await route.continue();
+  });
+  try {
+    await page.goto('/quests', { waitUntil: 'commit' });
+    const field = page.getByRole('searchbox', { name: 'Search quests' });
+    await field.fill('reef');
+    const initial = await field.evaluateHandle((input) => input);
+    resume();
+    await page.waitForLoadState('networkidle');
+    const filters = page.getByText('Filters', { exact: true });
+    await filters.click();
+    await page.keyboard.press('Escape');
+    await expect(filters).toBeFocused();
+    await expect(field).toHaveValue('reef');
+    expect(await initial.evaluate((input) => input === document.getElementById('quest-q'))).toBe(
+      true,
+    );
+    expect(errors).toEqual([]);
+  } finally {
+    resume();
+  }
 });
 
 test('the example Gauntlet distinguishes a failed fence, a warning and unfinished CI', async ({

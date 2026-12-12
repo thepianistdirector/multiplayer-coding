@@ -69,6 +69,23 @@ describe('quest board markup', () => {
     expect(html).toContain('Ready to claim');
   });
 
+  it('keeps the essentials in the row and the full instructions inside its preview', () => {
+    const html = render({ quests: [{ ...entries[0]!, sizeClass: 'M' }] });
+    const ticket = html.split('<h2').at(-1)!;
+    const [row, details] = ticket.split('<details');
+    expect(row).toContain('Export the timeline to WebM');
+    expect(row).toContain('Ready to claim');
+    expect(row).toContain('Size M');
+    expect(row).toContain('/quests/t1/brief');
+    expect(row).not.toContain('2 criteria');
+    expect(row).not.toContain('src/export/**');
+    expect(details).toContain('Make the cut');
+    expect(details).toContain('2 criteria');
+    expect(details).toContain('1 proof command');
+    expect(details).toContain('src/export/**');
+    expect(details).toContain('pnpm test');
+  });
+
   it('lets people inspect the saved criteria and proof before leaving their filtered results', () => {
     const html = render({}, { ...none, size: 'S', q: 'timeline' });
     expect(html).toContain('href="/quests?q=timeline&amp;open=1&amp;size=S"');
@@ -145,6 +162,10 @@ describe('quest board markup', () => {
     const empty = render({ quests: [], matching: 0 }, { ...none, q: 'zzz' });
     expect(empty).toContain('No quest matches.');
     expect(empty.match(/>Clear filters</g)).toHaveLength(1);
+    const waiting = render({ quests: [], matching: 0 }, { ...none, unclaimed: true });
+    expect(waiting).toContain('No quests ready to claim.');
+    expect(waiting).toMatch(/href="\/quests"[^>]*>View all open quests</);
+    expect(waiting).not.toContain('Try another word');
     const noWork = { quests: [], open: 0, matching: 0, categories: [] };
     expect(render(noWork)).toContain('No open quests yet.');
     expect(render(noWork, { ...none, q: 'zzz' })).toContain('Clear filters');

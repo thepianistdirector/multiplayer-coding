@@ -44,7 +44,7 @@ describe('landing data', () => {
     twentyTwoProjects();
     const data = await loadLandingData(mocks as never);
     expect(data.projects.map((entry) => entry.project.slug)).toEqual([21, 20, 19, 18, 17, 16].map((n) => `project-${n}`));
-    expect(data).toMatchObject({ total: 22, openQuests: 640, quest: { title: 'Fix the parser', project: 'Project 3', href: '/projects/project-3/quests/t1' } });
+    expect(data).toMatchObject({ total: 22, openQuests: 640, readyQuests: 600, quest: { title: 'Fix the parser', project: 'Project 3', href: '/projects/project-3/quests/t1' } });
     expect(mocks.searchPublicQuests).toHaveBeenCalledWith({ q: '', available: true, limit: 1, offset: 0 });
     for (const read of Object.values(mocks)) expect(read).toHaveBeenCalledTimes(1);
   });
@@ -76,6 +76,10 @@ describe('landing page', () => {
     expect(html).toMatch(/Open now<\/span><a[^>]*href="\/projects\/project-3\/quests\/t1"/);
     expect(html).toContain('22 public projects');
     expect(html).toContain('640 open quests');
+    expect(html).toMatch(/href="\/quests\?open=1"[^>]*>600 ready to claim<\/a>/);
+    expect(html.indexOf('600 ready to claim')).toBeLessThan(html.indexOf('640 open quests'));
+    const destinations = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>Find a quest/g)];
+    expect(destinations.map(([, url]) => url)).toEqual(['/quests?open=1', '/quests?open=1']);
     expect(html).toContain('Link your GitHub account before opening a pull request.');
     expect(html).toContain('Quest of p21');
     expect(html).toContain('href="/projects/project-21/quests?available=1"');
@@ -105,6 +109,17 @@ describe('landing page', () => {
     const html = await wholePage();
     expect(html).toContain('No activity yet');
     expect(html).not.toContain('Recently active projects');
+  });
+
+  it('distinguishes no available work from a failed read', async () => {
+    twentyTwoProjects();
+    mocks.searchPublicQuests.mockResolvedValue({ total: 0, quests: [] });
+    const html = await wholePage();
+    expect(html).toContain('0 ready to claim');
+    expect(html).toContain('640 open quests');
+    expect(html).not.toContain('Open now');
+    const { LandingFacts } = await import('../components/tanduna/LandingLive');
+    expect(await LandingFacts({ data: Promise.resolve(null) })).toBeNull();
   });
 
   it('offers the first seat, with no counts, while no project is public', async () => {

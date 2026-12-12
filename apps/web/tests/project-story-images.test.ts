@@ -52,7 +52,7 @@ describe('uploaded images in project stories', () => {
   });
   it('uses an uploaded landing cover and keeps its authored words in the reading order', async () => {
     const project = { id: 'project', slug: 'vital-rehearsal', name: 'Vital', tagline: 'Research', category: 'science', kind: 'OPEN_SOURCE', visibility: 'PUBLIC', licenseSpdx: 'MIT' } as unknown as Project;
-    const html = renderToStaticMarkup(await LandingProjects({ data: Promise.resolve({ total: 1, openQuests: 0, quest: null, projects: [{ project, cover: media, progress: null, activity: null, available: null }] }), signedIn: false }));
+    const html = renderToStaticMarkup(await LandingProjects({ data: Promise.resolve({ total: 1, openQuests: 0, readyQuests: 0, quest: null, projects: [{ project, cover: media, progress: null, activity: null, available: null }] }), signedIn: false }));
     expect(html).toContain('src="/api/v1/project-media/pim_saved"'); expect(html).toContain('Saved caption');
     const coverLink = html.match(/<a\b[^>]*href="\/projects\/vital-rehearsal"[^>]*>[\s\S]*?<\/a>/)?.[0];
     expect(coverLink).toContain('alt="Saved description"'); expect(coverLink).not.toContain('aria-hidden="true"'); expect(coverLink).toContain('tabindex="-1"');
