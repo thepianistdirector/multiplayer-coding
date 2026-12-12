@@ -51,7 +51,15 @@ describe('project quest plan via authenticated MCP', () => {
     expect(tools).toHaveLength(12);
     const tool = (op: string) => tools.find((t: { name: string }) => t.name === 'tanduna.projects.' + op);
     expect(tool('get').annotations.readOnlyHint).toBe(true);
-    expect(tool('get').inputSchema.properties.questPlan.properties.edits.properties.quests.items.properties)
+    // The hosted connector rejected a valid preview as matching both branches of the former oneOf.
+    const plan = tool('get').inputSchema.properties.questPlan;
+    expect(plan).not.toHaveProperty('oneOf');
+    expect(plan.anyOf[0].properties).not.toHaveProperty('edits');
+    expect(plan.anyOf[0].additionalProperties).toBe(false);
+    expect(plan.anyOf[1]).toMatchObject({ required: ['expectedVersion', 'edits'], maxProperties: 2 });
+    expect(plan).toMatchObject({ type: 'object', additionalProperties: false,
+      properties: { expectedVersion: { type: 'string' }, limit: { type: 'integer' }, offset: { type: 'integer' } } });
+    expect(plan.properties.edits.properties.quests.items.properties)
       .toMatchObject({ dependsOnQuestIds: { type: 'array' }, waveKey: { anyOf: expect.any(Array) } });
     expect(tool('update').inputSchema.properties.questPlan.required).toEqual(['expectedVersion', 'edits', 'previewDigest']);
     expect(tool('update').annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
@@ -121,7 +129,7 @@ describe('project quest plan via authenticated MCP', () => {
       expect((await call('projects.get', { questPlan: {} }, who)).structuredContent.error.code).toBe('FORBIDDEN');
     }
     const expectedVersion = (await read()).structuredContent.questPlan.version;
-    for (const invalid of [{ edits }, { offset: 1 }, { expectedVersion, edits, offset: 1 }, { limit: 101 },
+    for (const invalid of [{ edits }, { offset: 1 }, { expectedVersion, edits, offset: 1 }, { expectedVersion, edits, limit: 10 }, { limit: 101 },
       { expectedVersion, edits: { force: true } }, { expectedVersion, edits: { quests: [{ questId: a.id, fields }] } },
       { expectedVersion, edits: { waves: [{ ...wave, key: 'new:bad', name: '' }] } }])
       expect((await read(invalid)).structuredContent.error.code).toBe('INVALID_INPUT');

@@ -280,14 +280,16 @@ const planEdits = {
   minProperties: 1,
   description: 'At most 64 KiB. Use only editable quests. Never rewrite a review, claim, requirement or narrative.',
 };
+const planPage = {
+  expectedVersion: versionSchema,
+  offset: { type: 'integer', minimum: 0, description: 'Use nextOffset with the same expectedVersion to continue the read.' },
+  limit: { type: 'integer', minimum: 1, maximum: 100, default: 50 },
+};
 const planRead = {
-  ...objectSchema({
-    expectedVersion: versionSchema, edits: planEdits,
-    offset: { type: 'integer', minimum: 0, description: 'Use nextOffset with the same expectedVersion to continue the read.' },
-    limit: { type: 'integer', minimum: 1, maximum: 100, default: 50 },
-  }),
+  ...objectSchema({ ...planPage, edits: planEdits }),
   description: 'An empty object reads the current waves and a page of quests. For a preview send only expectedVersion and edits. No write.',
-  oneOf: [{ not: { required: ['edits'] } }, { required: ['expectedVersion', 'edits'], maxProperties: 2 }],
+  // A closed page shape avoids relying on the connector evaluating a negated condition.
+  anyOf: [objectSchema(planPage), { type: 'object', required: ['expectedVersion', 'edits'], maxProperties: 2 }],
 };
 const planSave = {
   ...objectSchema({
