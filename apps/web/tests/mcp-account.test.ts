@@ -122,7 +122,7 @@ describe('MCP account, review and project tools', () => {
 
     const two = await owner('tanduna.projects.update', { projectSlug: 'parser', removeImage: { imageId: 'x' }, category: { expected: 'developer tools', content: 'games' } });
     expect(two.isError).toBe(true);
-    expect(two.content[0].text).toBe('Send exactly one of story, identity, category, roadmap, addImage or removeImage.');
+    expect(two.content[0].text).toBe('Send exactly one of story, identity, category, roadmap, questPlan, addImage or removeImage.');
 
     const stranger = await newcomer('tanduna.projects.update', { projectSlug: 'parser', category: { expected: 'developer tools', content: 'games' } });
     expect(stranger.structuredContent.error.code).toBe('FORBIDDEN');
