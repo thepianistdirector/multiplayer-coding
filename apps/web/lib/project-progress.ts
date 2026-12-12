@@ -8,7 +8,14 @@ export function progressCountsDisplay(counts: TaskProgressCounts): ProgressCount
 }
 
 export function projectProgressDisplay(value: ProjectProgress): ProgressSummary {
+  const links = value.linkedPulls;
   return {
+    ...(links ? { linkedPulls: {
+      total: links.total, open: links.open, drafts: links.drafts, merged: links.merged, closed: links.closed,
+      authors: links.authors, unknownAuthors: links.unknownAuthors, openPassed: links.openPassed,
+      openBounced: links.openBounced, reviewable: links.reviewable, oldestPass: links.oldestPass,
+      ciPassed: links.ciPassed, quests: links.quests,
+    } } : {}),
     progress: progressCountsDisplay(value.progress),
     waves: { total: value.waves.total, done: value.waves.done },
     originalTaskCount: value.originalBaseline?.taskCount ?? null,

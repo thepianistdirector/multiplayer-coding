@@ -74,6 +74,52 @@ describe('recent activity on a public project card', () => {
     return task;
   }
 
+  it('counts distinct visible work and public authors once across quests, with identical card and detail totals', async () => {
+    const first = await questWithPull('open', true);
+    const second = await app.createTask('usr_bob', projectId, { ...fields, title: 'Polish the preview' });
+    await app.publishQuest('usr_bob', second.id);
+    const hidden = await app.createTask('usr_bob', projectId, { ...fields, title: 'Unpublished brief' });
+    const head = 'a'.repeat(40);
+    await testQuery(
+      "UPDATE gauntlet_pulls SET author_login='Anna',status='PASSED',evaluated_sha=head_sha,evaluated_at=$1 WHERE id='gpr_activity'",
+      [START],
+    );
+    await testQuery(
+      `INSERT INTO gauntlet_pulls
+         (id,provider,provider_repository_id,pull_number,project_id,connection_id,task_id,title,html_url,pull_state,draft,
+          head_sha,author_login,status,checks,requested_at,evaluated_at,evaluated_sha,publish_state,created_at,updated_at)
+       SELECT 'extra_'||i,'github','4242',i,$1,'conn_activity',
+         CASE WHEN i=6 THEN $4::text WHEN i=7 THEN NULL WHEN i=2 THEN $2::text ELSE $3::text END,
+         'Pull '||i,'https://github.com/octo/activity/pull/'||i,
+         CASE i WHEN 2 THEN 'merged' WHEN 3 THEN 'closed' ELSE 'open' END,false,
+         $5::text,CASE WHEN i=3 THEN NULL WHEN i=2 THEN 'ANNA' WHEN i>5 THEN 'Unpublished' ELSE 'ben' END,
+         'PASSED','[{"key":"ci","status":"pass","summary":"CI passed.","details":[]}]'::jsonb,1,$6::bigint,
+         CASE WHEN i=5 THEN repeat('b',40) ELSE $5::text END,'NONE',1,1 FROM generate_series(2,7) AS i`,
+      [projectId, first.id, second.id, hidden.id, head, START + HOUR],
+    );
+    const expected = {
+      total: 5, open: 3, drafts: 1, merged: 1, closed: 1, authors: 2, unknownAuthors: 1,
+      openPassed: 2, openBounced: 0, reviewable: 1, oldestPass: START + HOUR, ciPassed: 3, quests: 2,
+    };
+    const [card] = await app.listPublicProjectCards([projectId, projectId]);
+    expect(card?.progress.linkedPulls).toEqual(expected);
+    for (const reader of [null, 'usr_bob']) {
+      expect((await app.getProjectProgress('neon-colony', reader)).linkedPulls).toEqual(expected);
+    }
+    const other = await app.createSeedProject('usr_bob', {
+      name: 'Other', slug: 'other-activity', tagline: 'Tools', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
+    });
+    const otherCard = (await app.listPublicProjectCards([other.id]))[0]!;
+    expect(otherCard.progress.linkedPulls).toMatchObject({ total: 0, open: 0, authors: 0, quests: 0, oldestPass: null });
+    await testQuery("UPDATE tasks SET status='CANCELLED' WHERE id=$1", [second.id]);
+    expect((await app.getProjectProgress('neon-colony', null)).linkedPulls).toMatchObject({
+      total: 2, drafts: 1, merged: 1, authors: 1, quests: 1, oldestPass: null,
+    });
+    await testQuery("UPDATE projects SET visibility='PRIVATE' WHERE id=$1", [projectId]);
+    expect(await app.listPublicProjectCards([projectId])).toEqual([]);
+    await expect(app.getProjectProgress('neon-colony', null)).rejects.toBeDefined();
+  });
+
   it('says a quest is in review only once its pull request leaves draft', async () => {
     const task = await questWithPull('open', true);
     expect(await activity()).toMatchObject({ kind: 'added' });

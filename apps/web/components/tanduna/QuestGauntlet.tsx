@@ -1,6 +1,6 @@
 import type { QuestGauntletView, GauntletPullView } from '@multiplayer/server';
 import { GAUNTLET_REASON_MAX, GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES, questBranch, raisedBudgetReason, type GauntletCheck } from '@multiplayer/domain';
-import { waitedFor } from '../../lib/review-queue';
+import { PullSummary } from './PullSummary';
 import { plural } from './labels';
 import styles from './QuestGauntlet.module.css';
 
@@ -36,7 +36,7 @@ export function QuestGauntlet({
         <h2 id="gauntlet-title" tabIndex={-1}>The Gauntlet</h2>
         <span className={styles.count}>{plural(view.activity.total, 'linked pull request')}</span>
       </div>
-      {view.activity.total > 0 ? <PullSummary view={view} /> : null}
+      {view.activity.total > 0 ? <PullSummary activity={view.activity} shown={view.pulls.length} /> : null}
       <p className={styles.lede}>Tanduna checks the pull request against this quest. GitHub runs the repository’s checks. A maintainer decides what to merge.</p>
 
       <details className={styles.fold}>
@@ -96,35 +96,6 @@ export function QuestGauntlet({
 
       {view.canManage && saveAction ? <GauntletRulesForm view={view} projectSlug={projectSlug} taskId={taskId} action={saveAction} /> : null}
     </section>
-  );
-}
-
-function PullSummary({ view }: { view: QuestGauntletView }) {
-  const a = view.activity;
-  return (
-    <div className={styles.activity}>
-      <ul className={styles.breakdown} aria-label="Linked pull requests">
-        <li>{a.open} open{a.drafts ? <span> · {plural(a.drafts, 'draft')}</span> : null}</li>
-        <li>{a.merged} merged</li>
-        <li>{a.closed} closed without merge</li>
-      </ul>
-      {a.openPassed > 0 ? <p>{plural(a.openPassed, 'open PR')} passed the Gauntlet.</p> : null}
-      {a.reviewable ? (
-        <p className={styles.waiting}>
-          <b>{a.reviewable} awaiting review</b>
-          {a.oldestPass !== null ? ` · ${a.reviewable > 1 ? 'oldest ' : ''}${waitedFor(a.oldestPass, Date.now())}` : null}
-        </p>
-      ) : null}
-      <p>
-        {a.authors ? plural(a.authors, 'GitHub author') : 'Authors unavailable'}
-        {a.authors > 0 && a.unknownAuthors > 0 ? ` · Author unavailable for ${plural(a.unknownAuthors, 'PR')}` : null}
-      </p>
-      <p>{a.ciPassed ? `${plural(a.ciPassed, 'PR')} with a reported CI pass.` : 'No CI passes reported.'} Proof commands unverified.</p>
-      <p>Model and token usage not reported.</p>
-      {view.pulls.length < a.total ? (
-        <p>Showing {view.pulls.length} of {a.total}. Open first, then most recently updated.</p>
-      ) : null}
-    </div>
   );
 }
 

@@ -32,7 +32,7 @@ const project = {
 } as unknown as Project;
 const task = (id: string, title: string) =>
   ({ id, projectId: 'prj', title, status: 'READY', revision: 1, acceptanceCriteria: ['one'], claim: null, publication: null }) as unknown as TaskSummary;
-const render = (extra: Pick<Parameters<typeof CampaignProject>[0], 'roadmap' | 'plans'>) =>
+const render = (extra: Pick<Parameters<typeof CampaignProject>[0], 'roadmap' | 'plans' | 'publishedProgress' | 'repository'>) =>
   renderToStaticMarkup(
     createElement(CampaignProject, {
       project,
@@ -46,6 +46,33 @@ const render = (extra: Pick<Parameters<typeof CampaignProject>[0], 'roadmap' | '
       ...extra,
     }),
   );
+
+it('explains linked pull activity separately from completed tasks and the entire repository', () => {
+  const html = render({
+    roadmap: null, plans: [],
+    repository: { fullName: 'team/demo', htmlUrl: 'https://github.com/team/demo', licenseSpdx: 'MIT' },
+    publishedProgress: {
+      progress: counts(5), waves: { total: 0, done: 0 }, originalTaskCount: null,
+      linkedPulls: {
+        total: 7, open: 4, drafts: 1, merged: 2, closed: 1, authors: 3, unknownAuthors: 1, openPassed: 2,
+        openBounced: 0, reviewable: 1, oldestPass: Date.now() - 2 * 60 * 60_000, ciPassed: 3, quests: 4,
+      },
+    },
+  });
+  expect(html).toContain('id="linked-pull-requests"');
+  expect(html).toContain('7 linked PRs');
+  expect(html).toContain('4 quests');
+  expect(html).toContain('1 draft');
+  expect(html).toContain('2 merged');
+  expect(html).toContain('1 closed without merge');
+  expect(html).toContain('3 GitHub authors');
+  expect(html).toContain('1 awaiting review');
+  expect(html).toContain('2 hours');
+  expect(html).toContain('3 PRs with a reported CI pass');
+  expect(html).toContain('href="https://github.com/team/demo/pulls"');
+  expect(html).toContain('0 of 5 quests');
+  expect(html).not.toContain('2 quests completed');
+});
 
 it('reads top to bottom: the story, where the project is going, its waves, then the other open quests', () => {
   const html = render({

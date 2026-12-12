@@ -134,6 +134,36 @@ describe('campaign discovery helpers', () => {
       expect(html).not.toContain('/projects/hidden/quests?available=1');
     });
 
+    it('shows linked activity on cards without inventing a zero for a missing read', () => {
+      const facts = { kind: 'OPEN_SOURCE', visibility: 'PUBLIC', licenseSpdx: 'MIT' };
+      const linkedPulls = {
+        total: 5, open: 3, drafts: 1, merged: 1, closed: 1, authors: 2, unknownAuthors: 0, openPassed: 2,
+        openBounced: 0, reviewable: 1, oldestPass: 1000, ciPassed: 4, quests: 2,
+      };
+      const progress = {
+        progress: { total: 10, active: 3, done: 0, blocked: 0, cancelled: 2 },
+        waves: { total: 4, done: 0 }, originalTaskCount: null,
+      };
+      const html = renderToStaticMarkup(createElement(DiscoveryCampaigns, {
+        publicProjects: ['piano', 'quiet', 'missing'].map((slug) => project(slug, facts)), otherProjects: [],
+        kinds: ['OPEN_SOURCE'], categories: [], filters: noFilters, viewer: false,
+        progressByProject: {
+          'id-piano': { ...progress, linkedPulls },
+          'id-quiet': { ...progress, linkedPulls: { ...linkedPulls, total: 0, open: 0, merged: 0, closed: 0, drafts: 0, openPassed: 0, reviewable: 0, ciPassed: 0, authors: 0, quests: 0, oldestPass: null } },
+          'id-missing': null,
+        },
+      }));
+      expect(html).toContain('href="/projects/piano#linked-pull-requests"');
+      expect(html).toContain('5 linked PRs');
+      expect(html).toContain('3 open');
+      expect(html).toContain('1 merged');
+      expect(html).toContain('1 closed');
+      expect(html.match(/No linked PRs/g)).toHaveLength(1);
+      expect(html).not.toContain('/projects/missing#linked-pull-requests');
+      expect(html).not.toContain('Current scope 0%');
+      expect(html).toContain('3 in progress');
+    });
+
     it('gives every project the same card, the most recently active first', () => {
       const now = Date.UTC(2026, 11, 10);
       const day = 86_400_000;

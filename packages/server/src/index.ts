@@ -106,7 +106,7 @@ export { contactEmailConfigFromEnv, createContactEmailService, createResendConta
 export type { ContactEmailConfig, ContactEmailService } from './contact-email.js';
 export { createPgContactEmailStore } from './pg/contact-email.js';
 
-export type { ProjectProgressBaseline, ConfirmProjectProgressBaselineResult, ProjectProgress, ProjectActivity, PublicProjectCard, TaskProgressCounts, CurrentPublishedTaskState } from './project-progress.js';
+export type { ProjectProgressBaseline, ConfirmProjectProgressBaselineResult, ProjectProgress, LinkedPulls, ProjectActivity, PublicProjectCard, TaskProgressCounts, CurrentPublishedTaskState } from './project-progress.js';
 export type { ProjectRoadmap, ProjectRoadmapHorizon, ProjectRoadmapQuarter, ProjectRoadmapQuarterStatus, ProjectRoadmapView, UpdateProjectRoadmapInput } from './project-roadmap.js';
 export { PROJECT_ROADMAP_LIMITS, PROJECT_ROADMAP_QUARTER_STATUSES, parseUpdateProjectRoadmapInput } from './project-roadmap.js';
 

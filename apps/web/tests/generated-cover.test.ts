@@ -124,7 +124,7 @@ describe('generated cover rendering', () => {
 
   it('serves the same PNG through the image optimizer with responsive width candidates and the given sizes', () => {
     const sizes =
-      '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), calc(100vw - 42px)';
+      '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), (max-width: 359px) 96px, 116px';
     const html = renderToStaticMarkup(createElement(GeneratedCover, { cover: commonwild, sizes }));
     const [img] = images(html);
     expect(img).toBeDefined();
@@ -214,7 +214,7 @@ describe('generated cover call sites', () => {
     expect(first?.attrs.sizes).toBe(card?.attrs.sizes);
     expect(card?.attrs.loading).toBe('lazy');
     expect(card?.attrs.sizes).toBe(
-      '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), calc(100vw - 42px)',
+      '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), (max-width: 359px) 96px, 116px',
     );
     expect(other?.attrs.loading).toBe('lazy');
     // The other-spaces grid has 12px gaps where the main grid has 16px, so its columns are a little wider.
@@ -283,7 +283,7 @@ describe('generated cover call sites', () => {
       expect(card.attrs.loading).toBe('lazy');
       expect(card.attrs.fetchpriority).toBeUndefined();
       expect(card.attrs.sizes).toBe(
-        '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), calc(100vw - 42px)',
+        '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), (max-width: 359px) 96px, 116px',
       );
     }
   });

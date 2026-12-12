@@ -7,9 +7,11 @@ import type {
   PublicationProgress,
   PublicProjectCard,
   ProjectActivity,
+  LinkedPulls,
 } from '../project-progress.js';
 import { addTaskProgress, emptyPublicationProgress } from '../project-progress.js';
 import { loadVisibleProjectBySlug, mapProject } from './authz.js';
+import { PULL_ACTIVITY_COLUMNS, readPullActivity } from './pull-activity.js';
 import { mediaRow } from './project-media.js';
 import { publishedProgressPredicate, questReadiness } from './quest-readiness.js';
 import { withActor, withService, type PgContext, type PoolClient, type Pool } from './client.js';
@@ -118,6 +120,7 @@ export function getProjectProgress(
     );
     return {
       project,
+      linkedPulls: projectPulls(row.linked),
       progress: mapCounts(row),
       waves: { total: Number(row.wave_total), done: Number(row.wave_done) },
       originalBaseline: baseline.rows[0] ? mapBaseline(baseline.rows[0]) : null,
@@ -127,13 +130,29 @@ export function getProjectProgress(
 
 const emptyCounts = { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0, wave_total: 0, wave_done: 0 };
 
+function projectPulls(value: unknown): LinkedPulls {
+  if (value == null) return {
+    total: 0, open: 0, drafts: 0, merged: 0, closed: 0, authors: 0, unknownAuthors: 0, openPassed: 0,
+    openBounced: 0, reviewable: 0, oldestPass: null, ciPassed: 0, quests: 0,
+  };
+  const data = value as Record<string, unknown>;
+  return { ...readPullActivity(data), quests: Number(data.quests) };
+}
+
 /**
  * Resolve each visible plan's review and schema once, before expanding its tasks.
  * Only reviewed members and one-step publications count toward progress. Legacy
  * entries can still be claimable. A missing prerequisite must block a candidate.
+ * Pulls belong to visible, current quests even when they predate the published plan.
  */
 const cardCounts = `WITH ${questReadiness('cards')}, ready AS (
       SELECT project_id, count(*) AS available FROM eligible GROUP BY project_id
+    ), links AS (
+      SELECT p.project_id, count(DISTINCT p.task_id) AS quests, ${PULL_ACTIVITY_COLUMNS}
+        FROM gauntlet_pulls p JOIN effective t ON t.id=p.task_id AND t.project_id=p.project_id
+       WHERE p.project_id=ANY($1::text[]) AND t.status<>'CANCELLED'
+         AND (t.supersession IS NULL OR t.supersession='null'::jsonb)
+       GROUP BY p.project_id
     ), groups AS (
       SELECT project_id,wave_id,${counts} FROM effective WHERE counted GROUP BY project_id,wave_id
     ), progress AS (
@@ -142,8 +161,9 @@ const cardCounts = `WITH ${questReadiness('cards')}, ready AS (
         count(*) FILTER(WHERE wave_id IS NOT NULL AND total>0) AS wave_total,
         count(*) FILTER(WHERE wave_id IS NOT NULL AND total>0 AND done=total) AS wave_done FROM groups GROUP BY project_id
     ) SELECT project_id, progress.total, progress.done, progress.active, progress.blocked, progress.cancelled,
-        progress.wave_total, progress.wave_done, COALESCE(ready.available,0) AS available
-      FROM progress FULL JOIN ready USING (project_id)`;
+        progress.wave_total, progress.wave_done, COALESCE(ready.available,0) AS available,
+        to_jsonb(links) - 'project_id' AS linked
+      FROM progress FULL JOIN ready USING (project_id) FULL JOIN links USING (project_id)`;
 
 /**
  * Discovery cards share a bounded set of reads. Project visibility, progress, available work,
@@ -232,6 +252,7 @@ export async function listPublicProjectCards(ctx: PgContext, projectIds: string[
         available: Number(progressBy.get(id)?.available ?? 0),
         progress: {
           project,
+          linkedPulls: projectPulls(progressBy.get(id)?.linked),
           progress: mapCounts(row),
           waves: { total: Number(row.wave_total), done: Number(row.wave_done) },
           originalBaseline: baseline ? mapBaseline(baseline) : null,

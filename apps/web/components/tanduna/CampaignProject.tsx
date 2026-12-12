@@ -13,6 +13,7 @@ import { Avatar } from './Avatar';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { HumanRoadmap, type HumanRoadmapPlan } from './HumanRoadmap';
 import { InlineMarkdown, PlainMarkdown, parseBlocks } from './PlainMarkdown';
+import { PullSummary } from './PullSummary';
 import { PlanMeter } from './PlanMeter';
 import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
 import { planProgress } from '../../lib/plan-progress';
@@ -145,6 +146,7 @@ export function CampaignProject({
   const uploadedCover = images[0] ?? null;
   const moreImages = images.length > 1;
   const cover = uploadedCover ? null : generatedCover(project.slug);
+  const linked = isPublic ? publishedProgress?.linkedPulls : null;
   const tasksHref = `/projects/${project.slug}/quests`;
   const taskHref = (taskId: string) => `${tasksHref}/${taskId}`;
 
@@ -198,11 +200,26 @@ export function CampaignProject({
         ) : null}
 
         <aside className={styles.snapshot} aria-label="Plan progress">
-          {publishedProgress ? (
-            <ProjectProgress summary={publishedProgress} heading="Project progress" />
-          ) : (
-            <PlanMeter plan={planProgress(tasks)} size="lg" />
-          )}
+          <div className={styles.comparison}>
+            {publishedProgress ? (
+              <ProjectProgress summary={publishedProgress} heading="Project progress" />
+            ) : (
+              <PlanMeter plan={planProgress(tasks)} size="lg" />
+            )}
+            {linked ? (
+              <section className={styles.linked} id="linked-pull-requests" tabIndex={-1} aria-labelledby="pull-count">
+                <div className={styles.pullHead}>
+                  <h2 id="pull-count">{linked.total ? plural(linked.total, 'linked PR') : 'No linked PRs'}</h2>
+                  {linked.total ? <span>Across {plural(linked.quests, 'quest')}</span> : null}
+                </div>
+                {linked.total > 0 ? <PullSummary activity={linked} /> : null}
+                <p>
+                  Only pull requests linked to current quests count here.
+                  {repository ? <> <a href={`${repository.htmlUrl}/pulls`} rel="noreferrer">Browse repository PRs on GitHub</a></> : null}
+                </p>
+              </section>
+            ) : null}
+          </div>
           <dl>
             <div>
               <dt>Members</dt>
