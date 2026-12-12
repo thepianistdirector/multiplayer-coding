@@ -172,6 +172,8 @@ export interface ProjectTaskListView {
 }
 
 export interface ScopedTaskView {
+  /** Opaque precondition for a maintainer releasing the claim shown on the quest page. */
+  claimVersion?: string;
   project: Project;
   task: TaskSummary;
   pledges: PledgeSummary[];

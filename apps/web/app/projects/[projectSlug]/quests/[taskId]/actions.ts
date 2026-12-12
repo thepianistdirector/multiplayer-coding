@@ -77,9 +77,12 @@ export async function releaseAction(
   const slug = String(formData.get('slug'));
   const taskId = String(formData.get('taskId'));
   try {
-    await loadOrNotFound(() => app.releaseTaskClaim(user.id, taskId));
+    const version = formData.get('claimVersion');
+    if (typeof version !== 'string' || !/^[a-f0-9]{64}$/.test(version))
+      return { status: 'error', message: 'This claim may have changed. Check its current status.' };
+    await loadOrNotFound(() => app.releaseTaskClaim(user.id, taskId, { projectSlug: slug, version }));
   } catch (error) {
-    if (isStaleError(error))
+    if (isStaleError(error) || (isDomainError(error) && error.code === 'CONFLICT'))
       return {
         status: 'error',
         message: 'This claim changed. Check its current status before trying again.',

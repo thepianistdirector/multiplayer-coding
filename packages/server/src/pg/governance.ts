@@ -1,7 +1,7 @@
 import { requireNotSuperseded } from '../task-supersession.js';
 import * as taskPublications from './task-publications.js';
 import { getProjectRepositoryConnection } from './source-control.js';
-import { capabilitiesForProjectRole, CLAIM_LASTS_MS, DomainError, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, PLEDGE_STATUSES, TASK_STATUSES, type PledgeStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
+import { capabilitiesForProjectRole, CLAIM_LASTS_MS, DomainError, executionRelevantChanged, sha256Hex, hashTaskRevision, invalidatePledgeOnRevisionChange, PLEDGE_STATUSES, TASK_STATUSES, type PledgeStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
 import { createId, now } from '../ids.js';
 import type { NewQuestOptions, Project, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
 import { requireClaimablePublicationState, requireClosedPrerequisites, normalizeTaskNote, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from '../task-claims.js';
@@ -325,13 +325,32 @@ function throwTaskClaimError(error: unknown): never {
   throw error;
 }
 
+// A claim can return to the same holder without changing the task revision. The task
+// generation (0086) changes on every update, including a release and a new claim.
+function claimVersion(slug: string, taskId: string, generation: unknown) {
+  return sha256Hex(JSON.stringify([slug, taskId, String(generation)]));
+}
+
 export async function releaseTaskClaim(
   ctx: PgContext,
   userId: string,
   taskId: string,
+  expected?: { projectSlug: string; version: string },
 ): Promise<Task | TaskReleaseReceipt> {
   return withActor(ctx.pool, userId, async (tx) => {
     try {
+      if (expected) {
+        // Hold the same row until the existing database function checks the actor and releases it.
+        const result = await tx.query(
+          `SELECT t.quest_plan_generation FROM tasks t JOIN projects p ON p.id = t.project_id
+           WHERE t.id = $1 AND p.slug = $2 FOR UPDATE OF t`,
+          [taskId, expected.projectSlug],
+        );
+        const row = result.rows[0];
+        if (!row) throw new DomainError('NOT_FOUND', 'Task not found');
+        if (expected.version !== await claimVersion(expected.projectSlug, taskId, row.quest_plan_generation))
+          throw new DomainError('CONFLICT', 'This claim changed.');
+      }
       const result = await tx.query<{ released_task: Record<string, unknown> | null }>(
         'SELECT release_task_claim_guarded($1) AS released_task', [taskId],
       );
@@ -491,6 +510,9 @@ export async function getScopedTaskView(
     return {
       project,
       task: await taskSummary(tx, task),
+      ...(viewerId && task.claim && task.status === 'CLAIMED' && task.claim.userId !== viewerId
+        ? { claimVersion: await claimVersion(project.slug, task.id, taskRow.quest_plan_generation) }
+        : {}),
       pledges: pledges.rows.map((pledge) => ({
         id: pledge.id,
         status: pledge.status,

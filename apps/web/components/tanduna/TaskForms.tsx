@@ -5,6 +5,7 @@ import type { TaskEffortLevel, TaskModelRequirement } from '@multiplayer/server'
 import { guardFormAction } from '../../lib/conversation-form';
 import type { TaskActionState, TaskFormAction } from '../../lib/task-form';
 import { SubmitButton } from './SubmitButton';
+import { ClaimProblem, useClaimAction } from './PublicQuestClaim';
 import { providerName } from './TaskModel';
 
 const MODEL_SUGGESTIONS = [
@@ -49,20 +50,14 @@ function useTaskAction(action: TaskFormAction) {
 type CommonProps = { action: TaskFormAction; slug: string; taskId: string };
 
 /** A maintainer releasing a claim someone else holds. */
-export function TaskReleaseForm({ action, slug, taskId }: CommonProps) {
-  const { state, formAction, errorRef } = useTaskAction(action);
+export function TaskReleaseForm({ action, slug, taskId, claimVersion }: CommonProps & { claimVersion: string }) {
+  const { submit, error } = useClaimAction(action, true);
+  if (error) return <ClaimProblem message={error} slug={slug} taskId={taskId} />;
   return (
-    <form key={state.responseNumber} action={formAction} className="grid gap-2">
+    <form action={submit} className="grid gap-2">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="taskId" value={taskId} />
-      {state.status === 'error' ? (
-        <div ref={errorRef} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone="danger">
-          {state.message}{' '}
-          <a href={`/projects/${slug}/quests/${taskId}`} target="_blank" rel="noreferrer">
-            Check saved quest
-          </a>
-        </div>
-      ) : null}
+      <input type="hidden" name="claimVersion" value={claimVersion} />
       <div>
         <SubmitButton pendingLabel="Releasing…" className="td-btn">Release their claim</SubmitButton>
       </div>

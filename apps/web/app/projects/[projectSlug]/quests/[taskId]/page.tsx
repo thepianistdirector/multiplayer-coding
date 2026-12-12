@@ -44,7 +44,7 @@ export default async function PublicTaskPage({
   const { project, task } = await loadOrNotFound(() =>
     app.getScopedTask(projectSlug, taskId, user?.id ?? null),
   );
-  const { task: summary, pledges } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, user?.id ?? null));
+  const { task: summary, pledges, claimVersion } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, user?.id ?? null));
   const prerequisites = await loadTaskPrerequisites(app, project.slug, summary.publication?.dependsOnTaskIds ?? [], user?.id ?? null);
   const gauntlet = await loadOrNotFound(() => app.getQuestGauntlet(project.slug, task.id, user?.id ?? null));
   // An unreadable connection only means the page cannot name the repository.
@@ -66,7 +66,7 @@ export default async function PublicTaskPage({
   return (
     <SiteFrame viewer={viewer} subnav={<ProjectBar project={project} canManage={canManage} />}>
       <PublicTaskBrief
-        key={`${task.id}:${task.revision}:${claimState?.kind}:${task.claim?.claimedAt ?? ''}`}
+        key={task.id}
         project={project}
         task={task}
         publication={summary.publication ?? null}
@@ -83,6 +83,7 @@ export default async function PublicTaskPage({
           controls ? (
             <QuestControls
               controls={controls}
+              claimVersion={claimVersion}
               slug={project.slug}
               taskId={task.id}
               requirement={task.modelRequirement ?? null}

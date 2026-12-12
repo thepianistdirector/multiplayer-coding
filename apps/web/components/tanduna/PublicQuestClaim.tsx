@@ -17,7 +17,33 @@ export type PublicQuestClaimState =
   | { kind: 'no-role' };
 
 /** The ticket's stamp and handoff instructions are also stale after an unsuccessful write. */
-export const ClaimRecovery = createContext<((required: boolean) => void) | null>(null);
+export const ClaimRecovery = createContext<((message: string) => void) | null>(null);
+
+export function useClaimAction(action: TaskFormAction, releasing: boolean) {
+  const report = useContext(ClaimRecovery);
+  const guarded = useMemo(() => guardFormAction<TaskActionState>(action, () => ({
+    status: 'error',
+    message: releasing ? 'The server did not confirm the release.' : 'The server did not confirm the claim.',
+  })), [action, releasing]);
+  const [result, submit] = useActionState(guarded, { status: 'idle' });
+  const error = result.status === 'error' ? result.message : null;
+  useEffect(() => {
+    if (error) report?.(error);
+  }, [report, error]);
+  return { submit, error: report ? null : error };
+}
+
+export function ClaimProblem({ message, slug, taskId }: { message: string; slug: string; taskId: string }) {
+  const alert = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { alert.current?.focus(); }, []);
+  // A plain link reads the canonical page without replaying the action or an old confirmation.
+  return (
+    <div className="grid gap-3">
+      <p ref={alert} role="alert" tabIndex={-1} className="td-notice text-sm" data-tone="accent">{message}</p>
+      <a href={`/projects/${slug}/quests/${taskId}`} className="td-btn td-btn-primary td-btn-lg">Check quest status</a>
+    </div>
+  );
+}
 
 export function PublicQuestClaim({
   state,
@@ -34,30 +60,9 @@ export function PublicQuestClaim({
   releaseAction: TaskFormAction;
   justReleased?: boolean;
 }) {
-  const report = useContext(ClaimRecovery);
   const releasing = state.kind === 'claimed';
-  const guarded = useMemo(() => guardFormAction<TaskActionState>(releasing ? releaseAction : action, () => ({
-    status: 'error',
-    message: releasing ? 'The server did not confirm the release.' : 'The server did not confirm the claim.',
-  })), [action, releaseAction, releasing]);
-  const [result, submit] = useActionState(guarded, { status: 'idle' });
-  const alert = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (result.status === 'error') {
-      report?.(true);
-      alert.current?.focus();
-    }
-  }, [report, result]);
-
-  if (result.status === 'error') {
-    // A plain link reads the canonical page without replaying the action or an old confirmation.
-    return (
-      <div className="grid gap-3">
-        <p ref={alert} role="alert" tabIndex={-1} className="td-notice text-sm" data-tone="warning">{result.message}</p>
-        <a href={`/projects/${slug}/quests/${taskId}`} className="td-btn td-btn-primary td-btn-lg">Check quest status</a>
-      </div>
-    );
-  }
+  const { submit, error } = useClaimAction(releasing ? releaseAction : action, releasing);
+  if (error) return <ClaimProblem message={error} slug={slug} taskId={taskId} />;
 
   return (
     <section className="min-w-0" aria-labelledby="quest-claim-title">

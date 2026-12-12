@@ -137,6 +137,26 @@ describe('task claims and model requirements', () => {
     expect((await savedTask()).modelRequirement).toBeNull();
   });
 
+  it('binds a maintainer release to the displayed claim, even after release and reclaim', async () => {
+    await app.claimTask('usr_alice', task.id);
+    const version = async () => (await app.getScopedTaskView('task-claims', task.id, 'usr_owner')).claimVersion!;
+    const old = { projectSlug: 'task-claims', version: await version() };
+    await app.releaseTaskClaim('usr_owner', task.id, old);
+    const next = await app.claimTask('usr_bob', task.id);
+    await expect(app.releaseTaskClaim('usr_owner', task.id, old)).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect((await savedTask()).claim).toEqual(next.claim);
+    const second = { ...old, version: await version() };
+    expect(second.version).toMatch(/^[a-f0-9]{64}$/);
+    await expect(app.releaseTaskClaim('usr_owner', task.id, { ...second, projectSlug: 'other' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(app.releaseTaskClaim('usr_alice', task.id, second)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect((await savedTask()).claim).toEqual(next.claim);
+    await app.releaseTaskClaim('usr_owner', task.id, second);
+    const sameHolder = await app.claimTask('usr_bob', task.id);
+    expect(await version()).not.toBe(second.version);
+    await expect(app.releaseTaskClaim('usr_owner', task.id, second)).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect((await savedTask()).claim).toEqual(sameHolder.claim);
+  });
+
   it('rejects another claimant and an ordinary member releasing another person’s task', async () => {
     const original = structuredClone(await app.claimTask('usr_alice', task.id));
     await expect(app.claimTask('usr_bob', task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });

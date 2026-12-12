@@ -43,6 +43,7 @@ export function QuestPublishForm({ slug, taskId, action }: { slug: string; taskI
 /** Everything a maintainer can do to a quest, below what a contributor reads. */
 export function QuestControls({
   controls,
+  claimVersion,
   slug,
   taskId,
   requirement,
@@ -52,6 +53,7 @@ export function QuestControls({
   modelAction,
 }: {
   controls: QuestControlsState;
+  claimVersion: string | undefined;
   slug: string;
   taskId: string;
   requirement: TaskModelRequirement | null;
@@ -76,7 +78,7 @@ export function QuestControls({
           {closeHref ? <Link href={closeHref} className="td-btn">Close quest</Link> : null}
         </div>
       ) : null}
-      {releaseOther ? <TaskReleaseForm action={releaseAction} slug={slug} taskId={taskId} /> : null}
+      {releaseOther && claimVersion ? <TaskReleaseForm action={releaseAction} slug={slug} taskId={taskId} claimVersion={claimVersion} /> : null}
       {markDone ? (
         <details className="td-details">
           <summary>Mark done</summary>
