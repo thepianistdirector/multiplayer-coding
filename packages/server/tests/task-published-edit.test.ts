@@ -123,7 +123,7 @@ describe('editing the text of a published quest', () => {
     const task = await app.createTask('owner', projectId, fields);
     const poll = await app.createProposal('owner', projectId, 'Pending plan', 'Saved context');
     await app.submitTaskPublication('owner', projectId, { proposalId: poll.id, optionKey: 'yes', taskIds: [task.id] });
-    await expect(app.updateTask('owner', task.id, textEdit(task.fields))).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('immutable') });
+    await expect(app.updateTask('owner', task.id, textEdit(task.fields))).rejects.toMatchObject({ code: 'INVALID_STATE', message: 'Submitted task content is immutable. Create a new quest with the revised text.' });
     await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
 
     const published = (await publish()).task;

@@ -45,26 +45,18 @@ describe('MCP errors name the argument and the tool that fixes it', () => {
     const dangling: string[] = [];
     for (const file of files) {
       for (const call of readFileSync(path.join(root, file), 'utf8').matchAll(/(?:planningError|invalid)\(([\s\S]*?)\);/g))
-        for (const tool of call[1]!.matchAll(/'(tanduna\.[a-z_]+\.[a-z_]+)'/g)) {
+        for (const tool of call[1]!.matchAll(/['"`](tanduna\.[a-z_]+\.[a-z_]+)['"`]/g)) {
           const name = tool[1]!;
           named.add(name);
-          // Nothing calls plan review any more; its server files keep their old hints until they are deleted.
-          const retired = file.includes('task-publication') && /^tanduna\.(proposals|task_publications|task_plans)\./.test(name);
-          if (!known.has(name) && !retired) dangling.push(`${file}: ${name}`);
+          if (!known.has(name)) dangling.push(`${file}: ${name}`);
         }
     }
     // The scan must be finding every hint, or the check below passes on nothing.
     expect([...named].sort()).toEqual([
       'tanduna.projects.get',
-      'tanduna.proposals.create',
-      'tanduna.proposals.get',
-      'tanduna.proposals.list',
       'tanduna.quests.create',
       'tanduna.quests.get',
       'tanduna.quests.list',
-      'tanduna.task_plans.get_draft',
-      'tanduna.task_plans.save_draft',
-      'tanduna.task_publications.get',
     ]);
     expect(dangling).toEqual([]);
   });

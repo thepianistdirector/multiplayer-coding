@@ -36,7 +36,7 @@ export async function requireEditableTaskPublication(
   if (result.rows[0]?.publication_id != null)
     throw planningError(
       'INVALID_STATE',
-      'A quest submitted in an earlier plan cannot be edited. Create a new quest with the revised text.',
+      'Submitted task content is immutable. Create a new quest with the revised text.',
       'questId',
       'tanduna.quests.create',
     );
