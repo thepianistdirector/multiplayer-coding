@@ -1,5 +1,6 @@
 import type { QuestGauntletView, GauntletPullView } from '@multiplayer/server';
-import { GAUNTLET_REASON_MAX, GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES, questBranch, raisedBudgetReason, type GauntletCheck } from '@multiplayer/domain';
+import { GAUNTLET_REASON_MAX, GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES, questBranch, raisedBudgetReason } from '@multiplayer/domain';
+import { checkLabel, deliveryLabel, PullChecks, sizeAtCheck } from './PullChecks';
 import { PullSummary } from './PullSummary';
 import { plural } from './labels';
 import styles from './QuestGauntlet.module.css';
@@ -137,12 +138,12 @@ export function gauntletNotice(value: string | string[] | undefined): GauntletNo
 }
 
 const STAMP: Record<'PASSED' | 'BOUNCED' | 'PENDING', string> = { PASSED: 'Passed', BOUNCED: 'Bounced', PENDING: 'Waiting for CI' };
-const CHECK_LABEL: Record<GauntletCheck['key'], string> = { link: 'Link', claim: 'Claim', fence: 'Fence', size: 'Size', ci: 'CI' };
 
 type RerunControl = { action: (formData: FormData) => Promise<void>; projectSlug: string; taskId: string };
 
 function PullVerdict({ pull, rerun }: { pull: GauntletPullView; rerun: RerunControl | null }) {
-  const failing = pull.checks.filter((check) => check.status === 'fail' || check.status === 'pending' || check.status === 'warn');
+  const current = pull.status !== null;
+  const failing = current ? pull.checks.filter((check) => check.status === 'fail' || check.status === 'pending' || check.status === 'warn') : [];
   const state = pull.status ?? 'NONE';
   return (
     <li className={styles.pull} data-status={state}>
@@ -160,16 +161,17 @@ function PullVerdict({ pull, rerun }: { pull: GauntletPullView; rerun: RerunCont
       </div>
       <p className={styles.meta}>
         <span>{pull.authorLogin?.trim() ? `@${pull.authorLogin}` : 'Author unavailable'}</span>
-        {pull.changedLines !== null && pull.budget !== null ? <span>{pull.changedLines} / {pull.budget} lines at check</span> : null}
+        {current ? <span>{sizeAtCheck(pull, '/')}</span> : null}
         <span>{pull.pullState === 'open' ? (pull.draft ? 'Draft' : 'Open') : pull.pullState === 'merged' ? 'Merged' : 'Closed without merge'}</span>
-        <span>{ciLabel(pull)}</span>
-        <span>{publishLabel(pull)}</span>
+        {current ? <span>{ciLabel(pull)}</span> : null}
+        <span>{current ? deliveryLabel(pull.publishState) : 'Reading from GitHub'}</span>
       </p>
+      <PullChecks number={pull.number} evidence={pull} metadata={pull} current={current} />
       {failing.length > 0 ? (
         <ul className={styles.checks}>
           {failing.map((check) => (
             <li key={check.key} data-status={check.status}>
-              <b>{CHECK_LABEL[check.key]}</b> {check.summary}
+              <b>{checkLabel[check.key]}</b> {check.summary}
               {check.status === 'warn' && check.details.length > 0 ? (
                 <span className={styles.justification}>
                   {check.details.map((line, index) => (
@@ -200,21 +202,6 @@ function PullVerdict({ pull, rerun }: { pull: GauntletPullView; rerun: RerunCont
       ) : null}
     </li>
   );
-}
-
-/** Honest delivery state: only "On GitHub" once the provider confirmed the check run. */
-function publishLabel(pull: GauntletPullView): string {
-  if (pull.status === null) return 'Reading from GitHub';
-  switch (pull.publishState) {
-    case 'PUBLISHED':
-      return 'On GitHub';
-    case 'FAILED':
-      return 'Not on GitHub yet: retrying';
-    case 'PENDING':
-      return 'Sending to GitHub';
-    default:
-      return 'Not sent to GitHub';
-  }
 }
 
 function GauntletRulesForm({ view, projectSlug, taskId, action }: { view: QuestGauntletView; projectSlug: string; taskId: string; action: (formData: FormData) => Promise<void> }) {

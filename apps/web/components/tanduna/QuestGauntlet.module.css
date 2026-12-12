@@ -142,7 +142,7 @@
 }
 
 .stamp[data-status='PASSED'] {
-  color: var(--success);
+  color: var(--text-secondary);
 }
 
 .stamp[data-status='BOUNCED'] {

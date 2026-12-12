@@ -55,6 +55,11 @@ describe('review page', () => {
     expect(shown).toContain('Correct the tide offsets');
     expect(shown).toContain(`href="/projects/neon-colony/quests/${quest.id}"`);
     expect(shown).toContain('@omar');
+    expect(shown).toContain('Partial details');
+    expect(shown).toContain('Check details');
+    expect(shown).toContain('Not sent to GitHub');
+    expect(shown).toContain('a'.repeat(40));
+    expect(shown).toContain('<dt>CI</dt><dd>Unavailable</dd>');
     expect(shown).toContain('40 of 600 lines at check');
     expect(shown.match(/1 pull request awaiting review/g)).toHaveLength(2);
     expect(shown).toContain('waiting 3 hours');
@@ -79,6 +84,7 @@ describe('review page', () => {
     expect(outsider).toContain('Nothing waits for review.');
     expect(outsider).not.toContain('Correct the tide offsets');
     expect(outsider).not.toContain('td-review-count');
+    expect(outsider).not.toContain('a'.repeat(40));
     await expect(scoped('neon-colony')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
     mock.actor.mockResolvedValue(null);
     await expect(scoped('neon-colony')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');

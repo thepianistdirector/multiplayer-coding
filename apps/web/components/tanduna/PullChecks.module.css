@@ -1,0 +1,90 @@
+.checks {
+  min-width: 0;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.checks summary {
+  cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 0;
+  font-weight: 625;
+  color: var(--accent-primary);
+}
+
+.checks summary code,
+.checks summary span:not(:global(.sr-only)),
+.checks summary strong {
+  display: inline-block;
+  margin-left: 10px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.checks summary strong {
+  color: var(--warning);
+  font-weight: 650;
+}
+
+.body {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 0;
+  border-block: 1px dashed var(--border-strong);
+}
+
+.body code {
+  font-size: 12px;
+  color: var(--text-primary);
+  user-select: all;
+}
+
+.body p,
+.body dl,
+.body dd {
+  margin: 0;
+}
+
+.body dl {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.body dt {
+  color: var(--text-muted);
+}
+
+.body dd {
+  font-weight: 625;
+  color: var(--text-primary);
+}
+
+@container (max-width: 450px) {
+  .body dl {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+
+  .body dl div {
+    display: grid;
+    grid-template-columns: 5.5rem auto;
+  }
+
+  .body code {
+    display: block;
+  }
+}
+
+@container (max-width: 300px) {
+  .body code {
+    max-width: 20ch;
+    letter-spacing: 0;
+  }
+}

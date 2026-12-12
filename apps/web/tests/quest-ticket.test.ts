@@ -160,6 +160,7 @@ describe('the quest page reads as a ticket', () => {
   it('keeps the saved work status readable when a verdict takes the stamp', () => {
     const html = render({ task: { ...open, status: 'BLOCKED' } as SavedTask, pulls: [{ number: 3, draft: false, pullState: 'open', status: 'PASSED' }] });
     expect(html).toContain('data-stamp="passed">Passed<');
+    expect(html).toContain('Gauntlet only. Review happens on GitHub.');
     expect(html).toContain('<dt>Status</dt><dd>Blocked</dd>');
   });
 

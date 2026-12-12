@@ -12,7 +12,12 @@ export function PullSummary({ activity: a, shown, asOf }: { activity: PullActivi
         <li>{a.merged} merged</li>
         <li>{a.closed} closed without merge</li>
       </ul>
-      {a.openPassed > 0 ? <p>{plural(a.openPassed, 'open PR')} passed the Gauntlet.</p> : null}
+      {a.openPassed > 0 ? (
+        <p>
+          {plural(a.openPassed, 'open PR')} passed the Gauntlet.
+          {a.reviewable === 0 && a.openPassed <= a.drafts ? ' Only drafts passed. No PR is ready for review.' : null}
+        </p>
+      ) : null}
       {a.reviewable ? (
         <p className={styles.waiting}>
           <b>{a.reviewable} awaiting review</b>

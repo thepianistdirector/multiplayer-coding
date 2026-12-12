@@ -3,13 +3,8 @@ import type { ReviewQueueItem } from '@multiplayer/server';
 import { REVIEW_QUEUE_LIMIT, waitedFor } from '../../lib/review-queue';
 import { ContentTitle } from './LocationBar';
 import { Empty } from './Empty';
+import { completePass, PullChecks, sizeAtCheck } from './PullChecks';
 import { Tag } from './Tag';
-
-function sizeAtCheck({ changedLines, budget }: ReviewQueueItem): string {
-  if (changedLines === null) return budget === null ? 'Size unavailable' : `Size unavailable · ${budget}-line budget at check`;
-  if (budget === null) return `${changedLines} ${changedLines === 1 ? 'line' : 'lines'} at check · Budget unavailable`;
-  return `${changedLines} of ${budget} ${budget === 1 ? 'line' : 'lines'} at check`;
-}
 
 /** The page has already authorized the actor and selected the matching rows in PostgreSQL. */
 export function ReviewQueue({ items, projectSlug, total }: { items: ReviewQueueItem[]; projectSlug?: string; total?: number | null }) {
@@ -49,9 +44,10 @@ export function ReviewQueue({ items, projectSlug, total }: { items: ReviewQueueI
                   </Link>
                   {` · ${item.authorLogin?.trim() ? '@' + item.authorLogin.trim() : 'Author unavailable'} · ${sizeAtCheck(item)}`}
                 </p>
+                <PullChecks number={item.pullNumber} evidence={item.evidence} metadata={item} queue />
               </div>
               <div className="td-row-meta">
-                <Tag tone="success">Gauntlet passed</Tag>
+                <Tag tone={completePass(item.evidence, item) ? 'success' : 'neutral'}>Gauntlet passed</Tag>
                 <span className="text-[12px] text-[var(--text-muted)]">{`waiting ${waitedFor(item.passedAt, now)}`}</span>
                 <a href={`${item.htmlUrl}/files`} className="td-btn td-btn-primary" target="_blank" rel="noreferrer">
                   Review files<span className="sr-only"> for {item.title} #{item.pullNumber} on GitHub</span>

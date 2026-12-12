@@ -475,7 +475,12 @@ export async function reviewQueue(ctx: PgContext, userId: string, projectId?: st
   return withActor(ctx.pool, userId, async (tx) => {
     const result = await tx.query(
       `SELECT pr.slug, pr.name, p.task_id, t.title AS quest_title, p.pull_number, p.title, p.html_url, p.author_login,
-              p.changed_lines, p.budget, COALESCE(p.passed_at, p.evaluated_at) AS passed_at
+              p.changed_lines, p.budget, COALESCE(p.passed_at, p.evaluated_at) AS passed_at,
+              p.head_sha, p.publish_state,
+              (SELECT jsonb_agg(jsonb_build_object('key', c->>'key', 'status', c->>'status') ORDER BY ord)
+                 FROM jsonb_array_elements(p.checks) WITH ORDINALITY AS checks(c, ord)
+                WHERE c->>'key' IN ('link','claim','fence','size','ci')
+                  AND c->>'status' IN ('pass','fail','pending','skip','warn')) AS outcomes
          ${REVIEWABLE_PULLS}
           AND ($1::text IS NULL OR p.project_id = $1)
         ORDER BY COALESCE(p.passed_at, p.evaluated_at), p.id
@@ -494,6 +499,11 @@ export async function reviewQueue(ctx: PgContext, userId: string, projectId?: st
       changedLines: num(row.changed_lines),
       budget: num(row.budget),
       passedAt: Number(row.passed_at),
+      evidence: {
+        headSha: String(row.head_sha),
+        publishState: row.publish_state as GauntletPullRecord['publishState'],
+        checks: (row.outcomes as ReviewQueueItem['evidence']['checks'] | null) ?? [],
+      },
     }));
   });
 }

@@ -19,6 +19,7 @@ function item(n: number): ReviewQueueItem {
   return {
     pullNumber: n, title: 'Correct the offsets', htmlUrl: `https://github.com/org/tide/pull/${n}`,
     taskId: 'task-' + n, questTitle: 'Fix the tide table', projectSlug: 'tide', projectName: 'Tide',
+    evidence: { headSha: 'a'.repeat(40), publishState: 'FAILED', checks: [{ key: 'ci', status: 'pass' }] },
     authorLogin: null, changedLines: null, budget: null, passedAt: Date.now() - (101 - n) * 60_000,
   };
 }
@@ -65,8 +66,30 @@ describe('Review in the site bar, menu and queue', () => {
     expect(mocks.countReviewQueue).not.toHaveBeenCalled();
     expect(html).toContain('Author unavailable');
     expect(html).toContain('Size unavailable');
+    expect(html).toContain('Partial details');
+    expect(html).toContain('Not on GitHub yet: retrying');
+    expect(html).toContain('<dt>CI</dt><dd>Passed</dd>');
+    expect(html).toContain('<dt>Claim</dt><dd>Unavailable</dd>');
+    expect(html).not.toContain('data-tone="success"');
     expect(html).toContain('https://github.com/org/tide/pull/1/files');
     for (const link of reviewLinks(html)) expect(link).toContain('1 pull request awaiting review');
+  });
+
+  it('retains a recorded size warning without treating it as a failed verdict', async () => {
+    mocks.listReviewQueue.mockResolvedValueOnce([{
+      ...item(2), authorLogin: 'mia', changedLines: 330, budget: 250,
+      evidence: {
+        headSha: 'b'.repeat(40), publishState: 'PUBLISHED',
+        checks: ['link', 'claim', 'fence', 'size', 'ci'].map((key) => ({ key, status: key === 'size' ? 'warn' : 'pass' })),
+      },
+    }]);
+    const html = renderToStaticMarkup(await Review());
+    expect(html).toContain('Gauntlet passed');
+    expect(html).toContain('Size warning');
+    expect(html).toContain('b'.repeat(40));
+    expect(html).toContain('On GitHub');
+    expect(html).toContain('Check proof commands, model and independent reviews on GitHub.');
+    expect(html).not.toContain('data-tone="success"');
   });
 
   it('preserves partial size evidence and never renders a blank login as an author', async () => {

@@ -137,7 +137,7 @@ describe('review queue and Gauntlet notices', () => {
 
   it('lists what passed on its current head, longest wait first, to maintainers only', async () => {
     await pull(4);
-    await pull(2);
+    await pull(2, { checks: JSON.stringify([{ key: 'ci', status: 'pass', summary: 'Skip check prose.', details: ['path.ts'] }]) });
     await pull(5, { draft: true });
     await pull(6, { status: 'BOUNCED' });
     await pull(7, { pull_state: 'merged' });
@@ -149,6 +149,7 @@ describe('review queue and Gauntlet notices', () => {
     expect(queue[0]).toEqual({
       projectSlug: 'queue', projectName: 'Queue', taskId, questTitle: 'Queue quest', pullNumber: 2, title: 'Pull 2',
       htmlUrl: 'https://github.com/octo/queue/pull/2', authorLogin: 'omar', changedLines: 40, budget: 600, passedAt: 20,
+      evidence: { headSha: HEAD, checks: [{ key: 'ci', status: 'pass' }], publishState: 'NONE' },
     });
     expect((await app.listReviewQueue('usr_reviewer')).map((item) => item.pullNumber)).toEqual([2, 4]);
     expect(await app.listReviewQueue('usr_observer')).toEqual([]);

@@ -189,7 +189,10 @@
   color: var(--accent-primary);
 }
 
-.stamp[data-stamp='passed'],
+.stamp[data-stamp='passed'] {
+  color: var(--text-secondary);
+}
+
 .stamp[data-stamp='merged'],
 .stamp[data-stamp='done'] {
   color: var(--success);

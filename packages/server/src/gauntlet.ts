@@ -204,6 +204,10 @@ export interface ReviewQueueItem {
   changedLines: number | null;
   budget: number | null;
   passedAt: number;
+  /** Current head only. No free text, file lists or check delivery errors. */
+  evidence: Pick<GauntletPullView, 'headSha' | 'publishState'> & {
+    checks: Pick<GauntletCheck, 'key' | 'status'>[];
+  };
 }
 
 export interface ClaimedQuest {
