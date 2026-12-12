@@ -60,6 +60,15 @@ describe('landing page', () => {
     expect(html).toContain('aria-busy="true"');
   });
 
+  it('resolves equal activity by project name before limiting the landing to six cards', async () => {
+    twentyTwoProjects();
+    mocks.searchProjects.mockResolvedValue([20, 11, 4, 2, 5, 3, 12].map(project));
+    mocks.listPublicProjectCards.mockImplementation(async (ids: string[]) =>
+      ids.map((id) => ({ ...card(id), activity: { ...card(id).activity, at: 5000 } })));
+    const data = await loadLandingData(mocks as never);
+    expect(data.projects.map((entry) => entry.project.name)).toEqual([2, 3, 4, 5, 11, 12].map((n) => `Project ${n}`));
+  });
+
   it('then shows a quest to take, the counts and what moved', async () => {
     twentyTwoProjects();
     const html = await wholePage();

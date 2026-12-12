@@ -86,6 +86,27 @@ describe('recent activity on a public project card', () => {
     expect(await activity()).toEqual({ kind: 'review', taskId: task.id, questTitle: fields.title, at: START + HOUR });
   });
 
+  it('dates a pass from the current head, ignoring reruns, drafts and old verdicts', async () => {
+    const task = await questWithPull('open', false);
+    const markPassed = (hour: number) => testQuery(
+      "UPDATE gauntlet_pulls SET status='PASSED', evaluated_sha=head_sha, evaluated_at=$1 WHERE id='gpr_activity'",
+      [START + hour * HOUR],
+    );
+    await markPassed(2);
+    const event = { kind: 'passed', taskId: task.id, questTitle: fields.title, at: START + 2 * HOUR };
+    expect(await activity()).toEqual(event);
+    await markPassed(4);
+    expect(await activity()).toEqual(event);
+    await testQuery("UPDATE gauntlet_pulls SET head_sha=$1 WHERE id='gpr_activity'", ['c'.repeat(40)]);
+    expect(await activity()).toMatchObject({ kind: 'review', at: START + HOUR });
+    await markPassed(6);
+    expect(await activity()).toEqual({ ...event, at: START + 6 * HOUR });
+    await testQuery("UPDATE gauntlet_pulls SET draft=true WHERE id='gpr_activity'");
+    expect(await activity()).toMatchObject({ kind: 'added' });
+    await testQuery("UPDATE gauntlet_pulls SET draft=false, status='BOUNCED' WHERE id='gpr_activity'");
+    expect(await activity()).toMatchObject({ kind: 'review' });
+  });
+
   it('dates a merge from the quest record, whatever touches the pull request later', async () => {
     const task = await questWithPull('merged', false);
     await testQuery(

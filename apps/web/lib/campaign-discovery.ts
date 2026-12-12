@@ -1,8 +1,32 @@
+import type { Project, ProjectActivity } from '@multiplayer/server';
+
 export type ExploreFilters = {
   q: string;
   kind: string;
   category: string;
+  sort?: 'activity' | 'name';
 };
+
+const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+/** Use the same order before the landing takes its six projects and when browsing the full list. */
+export function orderedProjects(
+  projects: readonly Project[],
+  events: Record<string, ProjectActivity | null>,
+  sort: ExploreFilters['sort'] = 'activity',
+): Project[] {
+  const activity = (id: string) => Object.hasOwn(events, id) ? events[id] : null;
+  return [...projects].sort((a, b) => {
+    if (sort !== 'name') {
+      const left = activity(a.id);
+      const right = activity(b.id);
+      if (left && right && left.at !== right.at) return right.at - left.at;
+      if (!left && right) return 1;
+      if (left && !right) return -1;
+    }
+    return byName.compare(a.name, b.name) || a.slug.localeCompare(b.slug, 'en');
+  });
+}
 
 export function firstParam(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? '';
@@ -13,6 +37,7 @@ export function exploreHref(filters: Partial<ExploreFilters>): string {
   if (filters.q) params.set('q', filters.q);
   if (filters.kind) params.set('kind', filters.kind);
   if (filters.category) params.set('category', filters.category);
+  if (filters.sort === 'name') params.set('sort', 'name');
   const query = params.toString();
   return query ? `/projects?${query}` : '/projects';
 }
