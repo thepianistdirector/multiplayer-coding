@@ -32,7 +32,7 @@ const failures = {
   conflict: 'Someone changed this roadmap. Your draft is still here.',
   unavailable: 'You need project editing access to save this roadmap.',
   invalid: 'Check the draft for missing or invalid fields.',
-  unknown: 'We could not confirm this save. Check the project before trying again.',
+  unknown: 'We could not confirm this save. Your draft is still here.',
 };
 
 function download(roadmap: ProjectRoadmap) {
@@ -197,7 +197,11 @@ export function RoadmapEditor({ name, slug, initial, save }: Props) {
         <p id="roadmap-result" tabIndex={-1} role="status" className={styles.saved}>Roadmap saved. <Link href={href}>View project</Link></p>
       ) : result ? (
         <p id="roadmap-result" tabIndex={-1} role="alert" className={styles.error}>
-          {failures[result.status]} {blocked ? <>Download your draft before you <a href={href + '/settings/roadmap'}>reload the roadmap</a>.</> : null}
+          {failures[result.status]}{' '}
+          {result.status === 'conflict' || result.status === 'unknown' ? (
+            <><a href={href} target="_blank" rel="noopener noreferrer">Check saved roadmap in a new tab</a>.{' '}</>
+          ) : null}
+          {blocked ? <>Download your draft before you <a href={href + '/settings/roadmap'}>reload the roadmap</a>.</> : null}
         </p>
       ) : null}
       <fieldset disabled={busy} className={styles.content}>
