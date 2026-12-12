@@ -8,14 +8,19 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Projects · Tanduna' };
 
-function card({ id, slug, name, tagline, category, kind, licenseSpdx, visibility }: Project) {
-  return { id, slug, name, tagline, category, kind, licenseSpdx, visibility };
+function publicCard({ id, slug, name, tagline, category, kind, licenseSpdx }: Project) {
+  return { id, slug, name, tagline, category, kind, licenseSpdx };
 }
 
-function displayMap<T, U>(projects: Project[], values: Record<string, T | null>, select: (value: T) => U) {
-  return Object.fromEntries(projects.map(({ id }) => {
+function otherCard({ id, slug, name, tagline, category, kind, visibility }: Project) {
+  return { id, slug, name, tagline, category, kind, visibility };
+}
+
+function displayMap<T, U>(projects: Project[], values: Record<string, T | null>, select: (value: T, project: Project) => U) {
+  return Object.fromEntries(projects.map((project) => {
+    const { id } = project;
     const value = Object.hasOwn(values, id) ? values[id] : null;
-    return [id, value == null ? null : select(value)] as const;
+    return [id, value == null ? null : select(value, project)] as const;
   }));
 }
 
@@ -53,21 +58,21 @@ export default async function ProjectsPage({
   const filters: ExploreFilters = { q, kind, category, sort };
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   // Only display fields belonging to the result set cross the client boundary.
-  const progress = displayMap(results, { ...cards.progress, ...otherProgress }, (value) => {
+  const progress = displayMap(results, { ...cards.progress, ...otherProgress }, (value, project) => {
     const { progress, waves, originalTaskCount, linkedPulls } = value;
     return {
       progress: { total: progress.total, done: progress.done, active: progress.active, blocked: progress.blocked },
       waves: { total: waves.total, done: waves.done },
       originalTaskCount,
-      ...(linkedPulls ? { linkedPulls: {
+      ...(isPublicProject(project) && linkedPulls ? { linkedPulls: {
         total: linkedPulls.total, open: linkedPulls.open, merged: linkedPulls.merged, closed: linkedPulls.closed,
       } } : {}),
     };
   });
   return (
     <ProjectCatalogue
-      publicProjects={orderedProjects(publicProjects, cards.activity, sort).map(card)}
-      otherProjects={otherProjects.map(card)}
+      publicProjects={orderedProjects(publicProjects, cards.activity, sort).map(publicCard)}
+      otherProjects={otherProjects.map(otherCard)}
       covers={displayMap(publicProjects, cards.covers, ({ id, altText, isReference }) => ({ id, altText, isReference }))}
       progressByProject={progress}
       activityByProject={displayMap(publicProjects, cards.activity, ({ kind, at, taskId, questTitle }) => ({ kind, at, taskId, questTitle }))}

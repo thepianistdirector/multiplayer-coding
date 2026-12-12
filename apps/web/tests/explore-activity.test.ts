@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Projects from '../app/projects/page';
 
-const { mixed, cards, search, currentActor } = vi.hoisted(() => {
+const { mixed, cards, search, currentActor, privateProgress } = vi.hoisted(() => {
   const project = (slug: string, name: string) => ({
     id: slug, slug, name, tagline: 'Choose a public project.', kind: 'OPEN_SOURCE', visibility: 'PUBLIC', category: 'science',
   });
@@ -14,11 +14,11 @@ const { mixed, cards, search, currentActor } = vi.hoisted(() => {
     z: event('claimed', 200), first: event('passed', 300), blue: event('merged', 200),
     amber: event('added', 200), last: event('completed', 100), zero: null,
   } };
-  return { mixed, cards, search: vi.fn(async () => mixed), currentActor: vi.fn().mockResolvedValue(null) };
+  return { mixed, cards, privateProgress: vi.fn().mockResolvedValue({}), search: vi.fn(async () => mixed), currentActor: vi.fn().mockResolvedValue(null) };
 });
 vi.mock('../lib/actor', () => ({ currentActor }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: search }) }));
-vi.mock('../lib/project-progress', () => ({ loadPublicDiscoveryCards: async () => cards, loadDiscoveryProgress: async () => ({}) }));
+vi.mock('../lib/project-progress', () => ({ loadPublicDiscoveryCards: async () => cards, loadDiscoveryProgress: privateProgress }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/projects', useRouter: () => ({ refresh: () => {} }) }));
 
 async function view(params: Record<string, string | string[]>) {
@@ -45,7 +45,7 @@ describe('public project order', () => {
 
   it('hydrates a complete, ordered catalogue without serializing whole records or unrelated rows', async () => {
     currentActor.mockResolvedValueOnce({ id: 'user-7', username: 'night', displayName: 'Night', email: 'omit-email', isPlatformAdmin: true });
-    const hidden = { ...mixed[0]!, name: 'Night flight', slug: 'night', id: 'night', visibility: 'PRIVATE' };
+    const hidden = { ...mixed[0]!, name: 'Night flight', slug: 'night', id: 'night', visibility: 'PRIVATE', licenseSpdx: 'omit-private-license' };
     search.mockResolvedValueOnce([{ ...mixed[0]!, descriptionMarkdown: 'omit-description' }, ...mixed.slice(1), hidden]);
     const event = { ...cards.activity.first, internal: 'omit-activity-data' };
     const thumb = { id: 'cover-2', altText: 'Visible illustration', caption: 'omit-unused-caption', isReference: true, uploadKey: 'omit-upload-key' };
@@ -54,6 +54,7 @@ describe('public project order', () => {
       originalTaskCount: null, waves: { total: 2, done: 0, internal: 'omit-wave-plan' },
       linkedPulls: { total: 1, open: 1, closed: 0, merged: 0, internal: 'omit-pull-data' },
     };
+    privateProgress.mockResolvedValueOnce({ night: { ...stats, linkedPulls: { total: 87, open: 6, closed: 1, merged: 80 } } });
     try {
       Object.assign(cards.covers, { first: thumb, outside: { ...thumb, altText: 'omit-outside' } });
       Object.assign(cards.progress, { first: stats });
@@ -63,6 +64,16 @@ describe('public project order', () => {
       expect(order(body).slice(0, 3)).toEqual(['first', 'amber', 'blue']);
       expect(search).toHaveBeenLastCalledWith('user-7', '');
       expect(screen.props.viewer).toEqual({ displayName: 'Night', username: 'night' });
+      expect(screen.props).not.toHaveProperty('children');
+      expect(screen.props.progressByProject.night).toEqual({
+        progress: { done: 0, active: 1, total: 2, blocked: 0 },
+        waves: { total: 2, done: 0 },
+        originalTaskCount: null,
+      });
+      expect(screen.props.progressByProject.first.linkedPulls).toEqual({ total: 1, open: 1, closed: 0, merged: 0 });
+      // All results share the same category, so offering it would select everything.
+      expect(body).not.toContain('Filter by category');
+      expect(screen.props.otherProjects[0]).not.toHaveProperty('licenseSpdx');
       expect(screen.props.publicProjects.map((p: { slug: string }) => p.slug)).toEqual(['first', 'amber', 'blue', 'z', 'last', 'zero']);
       expect(screen.props.otherProjects).toMatchObject([{ slug: 'night', visibility: 'PRIVATE' }]);
       expect(body).toContain('Also visible to you');
@@ -71,7 +82,6 @@ describe('public project order', () => {
       expect(body).toContain('1 linked PR');
       expect(body).toContain('id="explore-q"');
       expect(body).toContain('href="/projects/first/quests?available=1"');
-      expect(screen.props).not.toHaveProperty('children');
       const sent = JSON.stringify(screen.props);
       expect(sent).not.toContain('omit-');
       expect(sent).toContain('Night flight');

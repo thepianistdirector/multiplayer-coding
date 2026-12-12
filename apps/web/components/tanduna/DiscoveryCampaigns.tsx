@@ -16,7 +16,8 @@ import type { PlanProgress } from '../../lib/plan-progress';
 import { kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
 
-type CardProject = Pick<Project, 'id' | 'slug' | 'name' | 'tagline' | 'category' | 'kind' | 'licenseSpdx' | 'visibility'>;
+type CardProject = Pick<Project, 'id' | 'slug' | 'name' | 'tagline' | 'category' | 'kind' | 'licenseSpdx'>;
+type OtherProject = Pick<Project, 'id' | 'slug' | 'name' | 'tagline' | 'category' | 'kind' | 'visibility'>;
 type CardSummary = Pick<ProgressSummary, 'waves' | 'originalTaskCount'> & {
   progress: Pick<ProgressSummary['progress'], 'total' | 'done' | 'active' | 'blocked'>;
   linkedPulls?: Pick<NonNullable<ProgressSummary['linkedPulls']>, 'total' | 'open' | 'closed' | 'merged'>;
@@ -71,7 +72,7 @@ function ProjectCover({
   showCaption = false,
   sizes,
 }: {
-  project: Pick<Project, 'slug' | 'name' | 'category' | 'tagline'>;
+  project: Pick<Project, 'slug' | 'name'>;
   /** The first saved image, when the page supplied one for this project. */
   media?: DiscoveryMedia | null;
   priority?: boolean;
@@ -300,7 +301,7 @@ export function DiscoveryCampaigns({
   /** The server fixes the collation order before the browser receives the results. */
   ordered?: boolean;
   /** Viewer-visible results that are not public (unlisted, private), shown with their actual labels. */
-  otherProjects: CardProject[];
+  otherProjects: OtherProject[];
   kinds: string[];
   categories: string[];
   filters: ExploreFilters;
