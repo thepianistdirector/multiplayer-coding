@@ -37,14 +37,15 @@ export default async function ProjectSettings({
   const app = await getApp();
   const project = await loadOrNotFound(() => app.getPublicProject(projectSlug, user?.id ?? null));
   if (!user) redirect(authReturnEntry('/auth/sign-in', `/projects/${project.slug}/settings`));
-  const [capabilities, canEditDetails] = await Promise.all([
+  const [capabilities, canEditDetails, plan] = await Promise.all([
     app.capabilitiesFor(user.id, project),
     app.canEditProjectIdentity(user.id, project.slug),
+    app.getQuestPlanCapability(user.id, project.slug),
   ]);
   const canConnect = capabilities.has('repo.connect');
   const canConfigure = capabilities.has('project.configure');
   // Someone with nothing to change here has the project page.
-  if (!canConnect && !canConfigure && !canEditDetails) notFound();
+  if (!canConnect && !canConfigure && !canEditDetails && !plan.canPreview) notFound();
   const isPublic = isPublicProject(project);
   const connection = await loadOrNotFound(() => app.getProjectRepositoryConnection(project.slug, user.id));
   // The rule only bites on a published public project with a connected repository.
@@ -62,6 +63,9 @@ export default async function ProjectSettings({
       : null,
     canConfigure
       ? { href: `/projects/${project.slug}/settings/roadmap`, label: 'Roadmap', hint: 'Vision, long-term goals and quarterly milestones.' }
+      : null,
+    plan.canPreview
+      ? { href: `/projects/${project.slug}/settings/plan`, label: 'Waves and prerequisites', hint: 'Group quests, set dates and review what can start.' }
       : null,
     canConfigure ? { href: `/projects/${project.slug}/settings/images`, label: 'Images', hint: 'The cover and the gallery.' } : null,
   ].filter((editor) => editor !== null);
