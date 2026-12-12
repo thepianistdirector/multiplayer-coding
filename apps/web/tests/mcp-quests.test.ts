@@ -93,9 +93,12 @@ describe('MCP quest tools', () => {
     expect((await newcomer('tanduna.quests.list', { available: true })).structuredContent.total).toBe(0);
     expect((await owner('tanduna.quests.list', {})).structuredContent.quests).toMatchObject([{ id: questId, available: false }]);
     expect((await owner('tanduna.quests.list', { projectSlug: 'parser' })).structuredContent.quests).toMatchObject([{ id: questId, available: false }]);
+    const detail = async () => (await newcomer('tanduna.quests.get', { projectSlug: 'parser', questId })).structuredContent.quest;
+    expect(await detail()).toMatchObject({ id: questId, status: 'CLAIMED', available: false });
     expect((await front()).claim?.userId).toBe('newcomer');
     const released = await newcomer('tanduna.quests.release', { questId });
     expect(released.structuredContent.quest).toMatchObject({ id: questId, status: 'READY' });
+    expect(await detail()).toMatchObject({ id: questId, status: 'READY', available: true });
     expect((await front()).claim).toBeNull();
   });
 
@@ -104,10 +107,23 @@ describe('MCP quest tools', () => {
     const questId = (await owner('tanduna.quests.create', { projectSlug: 'parser', fields, publish: true })).structuredContent.quest.id;
 
     const read = await newcomer('tanduna.quests.get', { projectSlug: 'parser', questId });
-    expect(read.structuredContent.quest).toMatchObject({ id: questId, fields: { title: fields.title } });
+    expect(JSON.parse(read.content[0].text)).toEqual(read.structuredContent);
+    expect(read.structuredContent.quest).toMatchObject({ id: questId, available: true, fields: { title: fields.title } });
     expect(read.structuredContent.brief).toContain(fields.goal);
     expect(read.structuredContent.briefFilename).toMatch(/\.md$/);
     expect(read.structuredContent.gauntlet).toMatchObject({ budget: 600, pulls: [] });
+  });
+
+  it('keeps a visible draft unavailable and does not disclose it to a visitor', async () => {
+    const { owner, newcomer } = await fixture();
+    const questId = (await owner('tanduna.quests.create', { projectSlug: 'parser', fields })).structuredContent.quest.id;
+    const scope = { projectSlug: 'parser', questId };
+    const draft = await owner('tanduna.quests.get', scope);
+    expect(draft.structuredContent.quest.available).toBe(false);
+    const hidden = await newcomer('tanduna.quests.get', scope);
+    expect(hidden).toEqual(await newcomer('tanduna.quests.get', { ...scope, questId: 'tsk_absent' }));
+    expect(hidden.structuredContent.error.code).toBe('NOT_FOUND');
+    expect(hidden.structuredContent).not.toHaveProperty('quest');
   });
 
   it('changes one thing per update: publish, size, text, then close', async () => {
@@ -127,6 +143,7 @@ describe('MCP quest tools', () => {
     const revision = (await owner('tanduna.quests.get', scope)).structuredContent.quest.revision;
     const closed = await owner('tanduna.quests.update', { ...scope, expectedRevision: revision, close: { reason: 'Already built' } });
     expect(closed.structuredContent.quest.status).toBe('CANCELLED');
+    expect((await owner('tanduna.quests.get', scope)).structuredContent.quest.available).toBe(false);
   });
 
   it('says how to get the brief when it cannot be read once the claim is saved', async () => {
@@ -163,6 +180,10 @@ describe('MCP quest tools', () => {
 
 describe('what the tools say about finishing a quest', () => {
   const description = (name: string) => TANDUNA_MCP_TOOLS.find((tool) => tool.name === name)!.description;
+
+  it('distinguishes current availability from saved status and personal eligibility', () => {
+    expect(description('tanduna.quests.get')).toMatch(/quest\.available.*READY.*claim limits/i);
+  });
 
   it('says a merge closes the quest, and done is only for one still open afterwards', () => {
     expect(description('tanduna.quests.update')).toContain('still open after its work merged');

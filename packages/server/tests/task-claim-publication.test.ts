@@ -42,6 +42,7 @@ describe('ordinary task claim publication state', () => {
       await app.submitTaskPublication('owner', projectId, { proposalId: poll.id, optionKey: 'yes', taskIds: [task.id] });
     }
     const before = structuredClone((await app.getScopedTask('claim-publication', task.id, 'owner')).task);
+    expect((await app.getScopedTask('claim-publication', task.id, 'owner')).available).toBe(false);
     await expect(app.claimTask('owner', task.id, 'Start work')).rejects.toMatchObject({ code: 'INVALID_STATE' });
     expect((await app.getScopedTask('claim-publication', task.id, 'owner')).task).toEqual(before);
   });
@@ -97,16 +98,22 @@ describe('ordinary task claim publication state', () => {
       );
       return flags;
     };
+    const detail = () => app.getScopedTask('claim-publication', second.id, 'member');
+    const waiting = await detail();
+    expect(waiting.available).toBe(false);
     expect(await available()).toEqual([first.id]);
     expect(await everywhere()).toEqual([first.id]);
     expect(await board()).toEqual({ [first.id]: true, [second.id]: false });
     await expect(app.claimTask('member', second.id)).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining(first.id) });
     expect((await app.getScopedTask('claim-publication', second.id, 'owner')).task.claim).toBeNull();
     await ownerTestPool()!.query('UPDATE tasks SET status = $2 WHERE id = $1', [first.id, closed]);
+    expect(await detail()).toMatchObject({ available: true, task: { status: waiting.task.status, revision: waiting.task.revision } });
+    expect((await app.getScopedTask('claim-publication', first.id, 'member')).available).toBe(false);
     expect(await available()).toEqual([second.id]);
     expect(await everywhere()).toEqual([second.id]);
     expect(await board()).toEqual({ [second.id]: true });
     expect((await app.claimTask('member', second.id)).status).toBe('CLAIMED');
+    expect((await detail()).available).toBe(false);
     expect(await board()).toEqual({ [second.id]: false });
   });
 
@@ -114,6 +121,7 @@ describe('ordinary task claim publication state', () => {
     const task = await app.createTask('owner', projectId, fields);
     // Model a pre-publication legacy row, not an ordinary newly created task.
     await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [task.id]);
+    expect((await app.getScopedTask('claim-publication', task.id, null)).available).toBe(true);
     expect((await app.claimTask('member', task.id)).status).toBe('CLAIMED');
     expect(await app.releaseTaskClaim('member', task.id)).toMatchObject({ status: 'READY', claim: null });
   });

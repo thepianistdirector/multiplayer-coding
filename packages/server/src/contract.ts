@@ -111,7 +111,7 @@ export interface AppContract {
     projectSlug: string,
     taskId: string,
     userId: string | null,
-  ): Promise<{ project: Project; task: Task }>;
+  ): Promise<{ project: Project; task: Task; available: boolean }>;
   getTaskWorkBrief(
     projectSlug: string,
     taskId: string,

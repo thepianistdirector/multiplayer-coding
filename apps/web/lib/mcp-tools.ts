@@ -391,7 +391,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.quests.get',
       title: 'Read a quest',
-      description: 'Everything about one quest in one read: its saved fields and claim, the Markdown work brief to follow, and its Gauntlet rules with the pull requests judged against it.',
+      description: 'Read a quest, its saved fields, claim, Markdown work brief, Gauntlet rules and pull requests. Check quest.available before proposing a claim. Even a READY quest can be waiting on prerequisites. Availability can change without a revision change. Personal permissions and claim limits still apply.',
       inputSchema: objectSchema(questScope, ['projectSlug', 'questId']),
       annotations: readAnnotations,
     },
@@ -400,9 +400,9 @@ const tools: RegisteredTool[] = [
       const input = record(value);
       exactKeys(input, ['projectSlug', 'questId']);
       const slug = text(input.projectSlug, 'projectSlug', 200);
-      const { task } = await app.getScopedTask(slug, text(input.questId, 'questId', 300), actorId);
+      const { task, available } = await app.getScopedTask(slug, text(input.questId, 'questId', 300), actorId);
       const [brief, gauntlet] = await Promise.all([app.getTaskWorkBrief(slug, task.id, actorId), app.getQuestGauntlet(slug, task.id, actorId)]);
-      return { quest: task, brief: brief.markdown, briefFilename: brief.filename, ...(brief.planning ? { planning: brief.planning } : {}), gauntlet };
+      return { quest: { ...task, available }, brief: brief.markdown, briefFilename: brief.filename, ...(brief.planning ? { planning: brief.planning } : {}), gauntlet };
     },
   },
   {
