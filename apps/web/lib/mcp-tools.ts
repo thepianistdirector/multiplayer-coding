@@ -822,7 +822,14 @@ const tools: RegisteredTool[] = [
     async run({ app, actorId }, value) {
       exactKeys(record(value), []);
       const waiting = await app.listReviewQueue(actorId);
-      return { pullRequests: waiting.map(({ taskId, ...pull }) => ({ ...pull, questId: taskId })) };
+      // Keep the connector shape independent of the web queue and its check disclosures.
+      return {
+        pullRequests: waiting.map((pull) => ({
+          projectSlug: pull.projectSlug, projectName: pull.projectName, questId: pull.taskId, questTitle: pull.questTitle,
+          pullNumber: pull.pullNumber, title: pull.title, htmlUrl: pull.htmlUrl, authorLogin: pull.authorLogin,
+          changedLines: pull.changedLines, budget: pull.budget, passedAt: pull.passedAt,
+        })),
+      };
     },
   },
 ];

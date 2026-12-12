@@ -101,6 +101,63 @@ describe('quest Gauntlet section', () => {
     expect(html).not.toContain('Tested');
   });
 
+  const passes: GauntletPullView['checks'] = (['link', 'claim', 'fence', 'size', 'ci'] as const)
+    .map((key) => ({ key, status: 'pass', summary: 'Internal check prose', details: [] }));
+
+  it('shows the exact PR head and all five results without implying review or proof', () => {
+    const html = render(view({ pulls: [pull({ checks: passes })] }));
+    expect(html).toContain('Check details');
+    expect(html).toContain('for PR #7');
+    expect(html).toContain('a'.repeat(40));
+    expect(html).toContain('data-coverage="complete"');
+    for (const key of ['Link', 'Claim', 'Fence', 'Size', 'CI']) {
+      expect(html).toContain(`<dt>${key}</dt><dd>Passed</dd>`);
+    }
+    expect(html).not.toContain('Internal check prose');
+    expect(html).toContain('Check proof commands, model and independent reviews on GitHub.');
+    expect(html).not.toContain('Approved');
+  });
+
+  it('calls out passing drafts and a missing CI result without upgrading either', () => {
+    const html = render(view({
+      activity: { ...view().activity, total: 1, open: 1, drafts: 1, openPassed: 1 },
+      pulls: [pull({ draft: true, checks: passes.map((check) => check.key === 'ci' ? { ...check, status: 'skip' } : check) })],
+    }));
+    expect(html).toContain('Only drafts passed. No PR is ready for review.');
+    expect(html).toContain('data-coverage="partial"');
+    expect(html).toContain('<dt>CI</dt><dd>Not reported</dd>');
+    expect(html).not.toContain('CI passed');
+    expect(html).not.toContain('awaiting review');
+  });
+
+  it('keeps warnings, pending CI and a failed fence visible alongside the outcomes', () => {
+    const html = render(view({
+      pulls: [pull({ status: 'BOUNCED', checks: [
+        { key: 'link', status: 'pass', summary: 'Linked', details: [] },
+        { key: 'claim', status: 'skip', summary: 'Skipped', details: [] },
+        { key: 'fence', status: 'fail', summary: 'Path outside fence', details: ['changes.txt'] },
+        { key: 'size', status: 'warn', summary: 'Over budget', details: ['One atomic change'] },
+        { key: 'ci', status: 'pending', summary: 'Waiting on CI', details: [] },
+      ] })],
+    }));
+    for (const detail of ['<dt>Fence</dt><dd>Failed</dd>', '<dt>Claim</dt><dd>Skipped</dd>',
+      '<dt>Size</dt><dd>Warning</dd>', '<dt>CI</dt><dd>Pending</dd>', 'changes.txt', 'One atomic change']) {
+      expect(html).toContain(detail);
+    }
+  });
+
+  it('labels missing details on a pass and keeps an unjudged head free of old results', () => {
+    const partial = render(view({ pulls: [pull({ authorLogin: null, changedLines: null, checks: [] })] }));
+    expect(partial).toContain('>Passed<');
+    expect(partial).toContain('Partial details');
+    expect(partial).toContain('Size unavailable');
+    expect(partial.match(/<dd>Unavailable<\/dd>/g)).toHaveLength(5);
+    const stale = render(view({ pulls: [pull({ status: null, headSha: 'b'.repeat(40), checks: passes })] }));
+    expect(stale).toContain('No result for this head');
+    expect(stale).toContain('b'.repeat(40));
+    expect(stale).not.toMatch(/>Passed<|CI passed|lines at check|On GitHub/);
+  });
+
   it('explains when the detailed list is shorter than the totals', () => {
     const html = render(view({
       activity: {

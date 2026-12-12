@@ -131,6 +131,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
         </header>
         <div className={styles.stub}>
           {claimProblem ? null : <p className={styles.stampLine}><span className={styles.stamp} data-stamp={stamp.tone}>{stamp.label}</span></p>}
+          {!claimProblem && stamp.tone === 'passed' ? <p className={styles.stubLine}>Gauntlet only. Review happens on GitHub.</p> : null}
           {stamp.tone === 'merged' && !completion && outcome ? (
             <div className={styles.outcome}>
               <p>

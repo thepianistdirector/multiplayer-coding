@@ -98,7 +98,9 @@ describe('MCP account, review and project tools', () => {
       title: 'Parse empty files', htmlUrl: 'https://github.com/octo/parser/pull/7', authorLogin: 'newcomer',
       changedLines: 12, budget: 600, passedAt: 1,
     };
-    const listReviewQueue = vi.fn(async () => [waiting]);
+    const listReviewQueue = vi.fn(async () => [{
+      ...waiting, evidence: { headSha: 'a'.repeat(40), checks: [], publishState: 'NONE' }, futureField: 'web only',
+    }]);
 
     const read = await as({ listReviewQueue } as unknown as AppContract, 'owner')('tanduna.review.list', {});
 
