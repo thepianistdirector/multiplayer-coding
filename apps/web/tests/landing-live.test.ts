@@ -28,6 +28,11 @@ function twentyTwoProjects() {
   mocks.searchPublicQuests.mockResolvedValue({ total: 600, quests: [{ project: { slug: 'project-3', name: 'Project 3', category: '' }, task: { id: 't1', title: 'Fix the parser', available: true }, sizeClass: null }] });
 }
 
+function counts(html: string) {
+  return [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*><strong>([\d,]+)<\/strong> (ready to claim|open quests?|public projects?)<\/a>/g)]
+    .map(([, href, value, label]) => [href, `${value} ${label}`]);
+}
+
 async function wholePage(): Promise<string> {
   const stream = await renderToReadableStream(await LandingPage());
   await stream.allReady;
@@ -44,7 +49,7 @@ describe('landing data', () => {
     twentyTwoProjects();
     const data = await loadLandingData(mocks as never);
     expect(data.projects.map((entry) => entry.project.slug)).toEqual([21, 20, 19, 18, 17, 16].map((n) => `project-${n}`));
-    expect(data).toMatchObject({ total: 22, openQuests: 640, quest: { title: 'Fix the parser', project: 'Project 3', href: '/projects/project-3/quests/t1' } });
+    expect(data).toMatchObject({ total: 22, openQuests: 640, readyQuests: 600, quest: { title: 'Fix the parser', project: 'Project 3', href: '/projects/project-3/quests/t1' } });
     expect(mocks.searchPublicQuests).toHaveBeenCalledWith({ q: '', available: true, limit: 1, offset: 0 });
     for (const read of Object.values(mocks)) expect(read).toHaveBeenCalledTimes(1);
   });
@@ -74,8 +79,13 @@ describe('landing page', () => {
     twentyTwoProjects();
     const html = await wholePage();
     expect(html).toMatch(/Open now<\/span><a[^>]*href="\/projects\/project-3\/quests\/t1"/);
-    expect(html).toContain('22 public projects');
-    expect(html).toContain('640 open quests');
+    expect(counts(html)).toEqual([
+      ['/quests?open=1', '600 ready to claim'],
+      ['/quests', '640 open quests'],
+      ['/projects', '22 public projects'],
+    ]);
+    const destinations = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>Find a quest/g)];
+    expect(destinations.map(([, url]) => url)).toEqual(['/quests?open=1', '/quests?open=1']);
     expect(html).toContain('Link your GitHub account before opening a pull request.');
     expect(html).toContain('Quest of p21');
     expect(html).toContain('href="/projects/project-21/quests?available=1"');
@@ -107,6 +117,16 @@ describe('landing page', () => {
     expect(html).not.toContain('Recently active projects');
   });
 
+  it('distinguishes no available work from a failed read', async () => {
+    twentyTwoProjects();
+    mocks.searchPublicQuests.mockResolvedValue({ total: 0, quests: [] });
+    const html = await wholePage();
+    expect(counts(html).slice(0, 2)).toEqual([['/quests?open=1', '0 ready to claim'], ['/quests', '640 open quests']]);
+    expect(html).not.toContain('Open now');
+    const { LandingFacts } = await import('../components/tanduna/LandingLive');
+    expect(await LandingFacts({ data: Promise.resolve(null) })).toBeNull();
+  });
+
   it('offers the first seat, with no counts, while no project is public', async () => {
     mocks.searchProjects.mockResolvedValue([]);
     mocks.getPublicQuestFacets.mockResolvedValue({ open: 0, categories: [] });
@@ -116,5 +136,6 @@ describe('landing page', () => {
     expect(html).toContain('This spot is for the first public roadmap.');
     expect(html).not.toContain('Open now');
     expect(html).not.toMatch(/\d+ public projects?/);
+    expect(counts(html)).toEqual([]);
   });
 });

@@ -26,7 +26,7 @@ export function LandingPresentation({ viewer, quest, facts, projects }: {
                 Pick a quest from an open source roadmap. Build it with your coding agent. Send the maintainer a pull request that fits the brief.
               </p>
               <div className={styles.actions}>
-                <Link href="/quests" className="td-btn td-btn-primary td-btn-lg">
+                <Link href="/quests?open=1" className="td-btn td-btn-primary td-btn-lg">
                   Find a quest <Icon name="arrow-right" size={17} />
                 </Link>
                 <Link href="/start" className="td-btn td-btn-lg">Publish your roadmap</Link>
@@ -108,7 +108,7 @@ $ codex "Find a video export quest and read the brief."`}</code></pre>
             <div className={styles.splitCopy}>
               <h2 id="record-title" className={styles.h2}>The work goes on your Record.</h2>
               <p className={styles.sectionLede}>Link your GitHub account before opening a pull request. A merged quest that passed the Gauntlet gets a stamp on your profile while the project is public and the quest is published.</p>
-              <Link href="/quests" className="td-btn td-btn-primary td-btn-lg">Find a quest <Icon name="arrow-right" /></Link>
+              <Link href="/quests?open=1" className="td-btn td-btn-primary td-btn-lg">Find a quest <Icon name="arrow-right" /></Link>
             </div>
             <figure className={styles.passportFigure}>
               <div className={styles.passport} aria-hidden="true">

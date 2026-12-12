@@ -20,9 +20,9 @@ export function BetaTag() {
   );
 }
 
-type Destination = { href: string; label: string; icon: IconName; exact?: boolean };
+type Destination = { href: string; label: string; icon: IconName; exact?: boolean; also?: readonly string[] };
 
-const QUESTS: Destination = { href: '/quests', label: 'Quests', icon: 'list' };
+const QUESTS: Destination = { href: '/quests?open=1', label: 'Quests', icon: 'list', also: ['/quests'] };
 const PROJECTS: Destination = { href: '/projects', label: 'Projects', icon: 'compass' };
 const DOCS: Destination = { href: '/docs', label: 'Docs', icon: 'info' };
 const PITCH: Destination[] = [
@@ -54,7 +54,7 @@ function MenuLinks({ viewer }: { viewer: Viewer }) {
   return (
     <nav aria-label="Site" className="td-nav">
       {[...destinations(viewer), ...rest].map((item) => (
-        <NavLink key={item.href} href={item.href} exact={item.exact ?? false} className="td-nav-link">
+        <NavLink key={item.href} href={item.href} also={item.also ?? []} exact={item.exact ?? false} className="td-nav-link">
           <Icon name={item.icon} />
           <span className="td-nav-label">{item.label}</span>
         </NavLink>
@@ -75,7 +75,7 @@ function TopBar({ viewer }: { viewer: Viewer }) {
         <BetaTag />
         <nav aria-label="Primary" className="td-sitenav-links">
           {destinations(viewer).map((item) => (
-            <NavLink key={item.href} href={item.href} exact={item.exact ?? false} className="td-sitelink">
+            <NavLink key={item.href} href={item.href} also={item.also ?? []} exact={item.exact ?? false} className="td-sitelink">
               {item.label}
             </NavLink>
           ))}
@@ -175,7 +175,7 @@ export function SiteFooter({ viewer }: { viewer: Viewer }) {
         <nav aria-label="Footer" className="td-footer-links">
           <div className="td-footer-group">
             <p className="td-footer-head">Contribute</p>
-            <Link href="/quests">Quests</Link>
+            <Link href="/quests?open=1">Quests</Link>
             <Link href="/projects">Projects</Link>
             <Link href="/how-it-works">How it works</Link>
           </div>

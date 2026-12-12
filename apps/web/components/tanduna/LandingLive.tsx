@@ -1,10 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { LandingData } from '../../lib/landing';
-import { openQuestCount } from '../../lib/quest-board';
 import { ProjectGrid } from './DiscoveryCampaigns';
 import { Icon } from './Icon';
-import { plural } from './labels';
 import styles from './Landing.module.css';
 
 /*
@@ -43,8 +41,11 @@ export async function LandingFacts({ data }: Live) {
   if (!live || live.total === 0) return null;
   return (
     <p className={styles.heroFacts}>
-      <span>{plural(live.total, 'public project')}</span>
-      {live.openQuests > 0 ? <span>{openQuestCount(live.openQuests)}</span> : null}
+      <Link href="/quests?open=1"><strong>{live.readyQuests.toLocaleString('en-US')}</strong> ready to claim</Link>
+      {live.openQuests > 0 && live.openQuests >= live.readyQuests ? (
+        <Link href="/quests"><strong>{live.openQuests.toLocaleString('en-US')}</strong> {live.openQuests === 1 ? 'open quest' : 'open quests'}</Link>
+      ) : null}
+      <Link href="/projects"><strong>{live.total.toLocaleString('en-US')}</strong> {live.total === 1 ? 'public project' : 'public projects'}</Link>
     </p>
   );
 }

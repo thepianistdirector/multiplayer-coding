@@ -84,7 +84,7 @@ describe('quest board size filter', () => {
     expect(small).toContain('1 of 4 open quests');
     expect(small).toMatch(/<a [^>]*aria-label="Size S"[^>]*aria-current="true"/);
     expect(small).toContain('name="size" value="S"');
-    expect(small).toContain('<li>Size S</li>');
+    expect(small).toMatch(/<span [^>]*>Size S<\/span>/);
     expect(small).not.toContain('Quest unsized');
   });
 });

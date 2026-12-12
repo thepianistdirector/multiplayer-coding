@@ -16,6 +16,7 @@ export type LandingData = {
   /** Every public project, not only the ones shown. */
   total: number;
   openQuests: number;
+  readyQuests: number;
   /** A quest anyone can claim now, or null when there is none. */
   quest: { title: string; project: string; href: string } | null;
   /** The projects where something happened last, newest first. */
@@ -40,6 +41,7 @@ async function loadProjectsAndQuest(app: AppContract): Promise<Omit<LandingData,
   const next = claimable.quests[0];
   return {
     total: found.length,
+    readyQuests: claimable.total,
     quest: next
       ? { title: next.task.title, project: next.project.name, href: `/projects/${next.project.slug}/quests/${next.task.id}` }
       : null,
