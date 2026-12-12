@@ -30,7 +30,7 @@ export function DiscoveryProjectCover({
   showCaption = false,
   fallback,
 }: {
-  media: ProjectMedia;
+  media: Pick<ProjectMedia, 'id' | 'altText' | 'caption' | 'isReference'>;
   /** Load eagerly, for the featured stage. */
   priority?: boolean;
   /** Show the saved caption as a strip under the picture; cards leave it out. */

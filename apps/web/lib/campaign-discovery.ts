@@ -10,11 +10,11 @@ export type ExploreFilters = {
 const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 /** Use the same order before the landing takes its six projects and when browsing the full list. */
-export function orderedProjects(
-  projects: readonly Project[],
+export function orderedProjects<T extends Pick<Project, 'id' | 'name' | 'slug'>>(
+  projects: readonly T[],
   events: Record<string, ProjectActivity | null>,
   sort: ExploreFilters['sort'] = 'activity',
-): Project[] {
+): T[] {
   const activity = (id: string) => Object.hasOwn(events, id) ? events[id] : null;
   return [...projects].sort((a, b) => {
     if (sort !== 'name') {

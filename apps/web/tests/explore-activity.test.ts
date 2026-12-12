@@ -43,6 +43,43 @@ describe('public project order', () => {
     expect(mixed.map((p) => p.slug)).toEqual(['zero', 'z', 'first', 'blue', 'amber', 'last']);
   });
 
+  it('hydrates a complete, ordered catalogue without serializing whole records or unrelated rows', async () => {
+    const hidden = { ...mixed[0]!, name: 'Night flight', slug: 'night', id: 'night', visibility: 'PRIVATE' };
+    search.mockResolvedValueOnce([{ ...mixed[0]!, descriptionMarkdown: 'omit-description' }, ...mixed.slice(1), hidden]);
+    const event = { ...cards.activity.first, internal: 'omit-activity-data' };
+    const thumb = { id: 'cover-2', altText: 'Visible illustration', caption: 'Concept', isReference: true, uploadKey: 'omit-upload-key' };
+    const stats = {
+      progress: { done: 0, active: 1, total: 2, blocked: 0, cancelled: 0 },
+      originalTaskCount: null, waves: { total: 2, done: 0 },
+      linkedPulls: { total: 1, open: 1, closed: 0, merged: 0, internal: 'omit-pull-data' },
+    };
+    try {
+      Object.assign(cards.covers, { first: thumb, outside: { ...thumb, altText: 'omit-outside' } });
+      Object.assign(cards.progress, { first: stats });
+      cards.activity.first = event;
+      const screen = await Projects({ searchParams: Promise.resolve({}) });
+      const body = renderToStaticMarkup(screen);
+      expect(order(body).slice(0, 3)).toEqual(['first', 'amber', 'blue']);
+      expect(body).toContain('Night flight');
+      expect(body).toContain('Visible illustration');
+      expect(body).toContain('1 linked PR');
+      expect(body).toContain('id="explore-q"');
+      expect(body).toContain('href="/projects/first/quests?available=1"');
+      expect(screen.props).not.toHaveProperty('children');
+      const sent = JSON.stringify(screen.props);
+      expect(sent).not.toContain('omit-');
+      expect(sent).toContain('Night flight');
+      expect(sent).toContain('Visible illustration');
+      expect(sent).toContain('A quest');
+      expect(Object.keys(screen.props)).toContain('now');
+    } finally {
+      delete (cards.covers as Record<string, unknown>).first;
+      delete (cards.covers as Record<string, unknown>).outside;
+      delete (cards.progress as Record<string, unknown>).first;
+      Reflect.deleteProperty(cards.activity.first, 'internal');
+    }
+  });
+
   it('keeps the full list next to a real ready count and distinguishes zero from unknown', async () => {
     const html = await view({});
     expect(html).toContain('href="/projects/first/quests?available=1"');
