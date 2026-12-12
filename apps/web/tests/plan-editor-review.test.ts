@@ -182,6 +182,49 @@ describe('reviewing a prerequisite', () => {
     expect(button('Save changes')).toBeUndefined();
   });
 
+  it('tracks a wave by its original position when two same-named waves trade places', async () => {
+    const wave = { key: 'wave:first', id: 'one', name: 'Wave 1 · Maps', position: 1, publicationId: 'early', startsOn: null, endsOn: null };
+    const twin = { ...wave, key: 'wave:second', position: 2, publicationId: 'late' };
+    const task = { ...first, waveKey: wave.key };
+    const fixture = { ...initial, waves: [wave, twin], quests: [task] };
+    await act(async () => root.render(createElement(PlanEditor, { key: 'swap', slug: 'atlas', name: 'Atlas',
+      initial: fixture, read, review, save })));
+    await click('Edit Choose a trail');
+    const menu = container.querySelector<HTMLSelectElement>('dialog select')!;
+    await act(async () => { menu.value = twin.key; menu.dispatchEvent(new Event('change', { bubbles: true })); });
+    const move = { ...preview, changes: { waves: {}, quests: { a: { before: task, after: { ...task, waveKey: twin.key } } } } };
+    review.mockResolvedValue({ ...checked, preview: move });
+    save.mockResolvedValue({ status: 'conflict' });
+    read.mockResolvedValue({ status: 'loaded', plan: { ...fixture, version: '2'.repeat(64),
+      waves: [{ ...twin, position: 1 }, { ...wave, position: 2 }] } });
+    await click('Preview changes');
+    await click('Save changes');
+    await click('Check saved plan');
+    const current = container.querySelector('dialog section')!;
+    expect(current.textContent).toContain('Position 2 · Wave 1 · Maps');
+    expect(current.textContent).toContain('Original position 1');
+    expect(container.querySelector('dialog')?.textContent).toContain('Position 1 · Wave 1 · Maps → Position 2 · Wave 1 · Maps');
+    expect(button('Save changes')).toBeUndefined();
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('does not identify a replacement wave as the original when the names and positions match', async () => {
+    const wave = { key: 'wave:first', id: 'one', name: 'Maps', position: 1, publicationId: 'p', startsOn: null, endsOn: null };
+    const task = { ...first, waveKey: wave.key };
+    const fixture = { ...initial, waves: [wave], quests: [task, second] };
+    await act(async () => root.render(createElement(PlanEditor, { key: 'new-key', slug: 'atlas', name: 'Atlas',
+      initial: fixture, read, review, save })));
+    await click('Edit Choose a trail');
+    await click('Add Collect observations');
+    review.mockResolvedValue({ status: 'conflict' });
+    read.mockResolvedValue({ status: 'loaded', plan: { ...fixture, version: '2'.repeat(64),
+      waves: [{ ...wave, key: 'wave:new' }], quests: [{ ...task, waveKey: 'wave:new' }, second] } });
+    await click('Preview changes');
+    await click('Check saved plan');
+    expect(container.querySelector('dialog section')?.textContent).toContain('Position 1 · Maps · Not in the original plan');
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('requires a fresh page after the release switch changes', async () => {
     await act(async () => root.render(createElement(PlanEditor, { key: 'paused', slug: 'atlas', name: 'Atlas',
       initial: { ...initial, writesEnabled: false }, read, review, save })));

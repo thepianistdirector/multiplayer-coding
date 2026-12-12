@@ -208,10 +208,20 @@ export function ChangeList({ plan, preview }: { plan: Plan; preview: Preview }) 
 }
 
 /** Show the observed values alongside the retained draft. Never assume which writer changed them. */
-export function SavedValues({ target, plan, preview }: { target: Target; plan: Plan; preview: Preview | null }) {
+export function SavedValues({ target, plan, originalWaves, preview }: {
+  target: Target; plan: Plan; originalWaves: Wave[]; preview: Preview | null;
+}) {
   const quests = new Map(plan.quests.map(q => [q.questId, q]));
   const waves = new Map(plan.waves.map(w => [w.key, w]));
+  const original = new Map(originalWaves.map(w => [w.key, w]));
+  // A different wave can now occupy the draft's destination and have the same name.
+  function savedLabel(wave: Wave) {
+    const previous = original.get(wave.key);
+    if (!previous) return label(wave) + ' · Not in the original plan';
+    return previous.position === wave.position ? label(wave) : label(wave) + ' · Original position ' + previous.position;
+  }
   const selected = target.kind === 'quest' ? quests.get(target.quest.questId) : null;
+  const savedWave = selected?.waveKey ? waves.get(selected.waveKey) : null;
   const changedWaves = preview ? Object.keys(preview.changes.waves) : target.kind === 'wave' ? [target.key] : [];
   return (
     <section className={styles.diff}>
@@ -219,7 +229,7 @@ export function SavedValues({ target, plan, preview }: { target: Target; plan: P
       {target.kind === 'quest' ? selected ? (
         <>
           <p>{selected.title} · Revision {selected.revision}</p>
-          <p>{status(selected)} · {label(waves.get(selected.waveKey ?? ''))}</p>
+          <p>{status(selected)} · {savedWave ? savedLabel(savedWave) : 'Outside waves'}</p>
           {selected.dependsOnQuestIds.length ? selected.dependsOnQuestIds.map(id => (
             <p key={id}>Prerequisite · {quests.get(id)?.title ?? 'Missing quest'}<code className={styles.id}>{id}</code></p>
           )) : <p>No prerequisites</p>}
@@ -227,9 +237,9 @@ export function SavedValues({ target, plan, preview }: { target: Target; plan: P
       ) : <p>The quest is no longer in the published plan.</p> : null}
       {changedWaves.map(key => {
         const wave = waves.get(key);
-        const expected = preview?.changes.waves[key];
-        return <p key={key}>{wave ? label(wave) + ' · ' + dates(wave)
-          : (expected?.before?.name ?? expected?.after?.name ?? 'This wave') + ' is absent from the plan.'}</p>;
+        const missing = original.get(key) ?? preview?.changes.waves[key]?.after;
+        return <p key={key}>{wave ? savedLabel(wave) + ' · ' + dates(wave)
+          : (missing ? label(missing) : 'This wave') + ' is absent from the plan.'}</p>;
       })}
     </section>
   );

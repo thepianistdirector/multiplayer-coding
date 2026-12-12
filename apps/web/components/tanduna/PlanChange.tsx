@@ -165,7 +165,7 @@ export function PlanChange({ plan, slug, target, close, updated, read, review, s
               {readError ? <p className={styles.notice} role="alert">{readError}</p> : null}
               {latest ? <>
                 <p className={styles.notice} role="status">Compare the saved values with this draft. Opening the latest plan discards the draft.</p>
-                <SavedValues target={target} plan={latest} preview={checked?.preview ?? null} />
+                <SavedValues target={target} plan={latest} originalWaves={plan.waves} preview={checked?.preview ?? null} />
               </> : null}
               {checked ? (
                 <>
