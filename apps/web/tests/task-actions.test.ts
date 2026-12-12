@@ -121,19 +121,25 @@ describe('ordinary task form actions', () => {
     expect(state.setTaskModelRequirement).toHaveBeenCalledOnce();
     expect(state.save).not.toHaveBeenCalled();
   });
+  const releaseFields = { claimVersion: 'a'.repeat(64) };
+  it('refuses an old release form with no claim version before calling the writer', async () => {
+    expect(await releaseAction(idle, form({}))).toMatchObject({ status: 'error', message: expect.stringContaining('changed') });
+    expect(state.releaseTaskClaim).not.toHaveBeenCalled();
+    expect(state.save).not.toHaveBeenCalled();
+  });
   it('releases only after the authoritative action and save succeed, and returns to the quest page', async () => {
-    await expect(releaseAction(idle, form({}))).rejects.toThrow('/projects/project/quests/task?notice=released');
-    expect(state.releaseTaskClaim).toHaveBeenCalledWith('user', 'task');
+    await expect(releaseAction(idle, form(releaseFields))).rejects.toThrow('/projects/project/quests/task?notice=released');
+    expect(state.releaseTaskClaim).toHaveBeenCalledWith('user', 'task', { projectSlug: 'project', version: releaseFields.claimVersion });
     expect(state.save).toHaveBeenCalledTimes(1);
   });
   it('returns an ordinary stale release error inline', async () => {
     state.releaseTaskClaim.mockRejectedValue(new DomainError('INVALID_STATE', 'Changed'));
-    expect((await releaseAction(idle, form({}))).status).toBe('error');
+    expect((await releaseAction(idle, form(releaseFields))).status).toBe('error');
     expect(state.save).not.toHaveBeenCalled();
   });
   it('lets the existing transport guard recover unexpected failure without asserting no write', async () => {
     state.save.mockRejectedValue(new Error('connection lost'));
-    const data = form({ note: 'keep me' });
+    const data = form({ ...releaseFields, note: 'keep me' });
     const guarded = guardFormAction<TaskActionState>(releaseAction, () => ({
       status: 'error',
       message: 'Not confirmed',

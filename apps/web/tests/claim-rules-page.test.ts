@@ -60,6 +60,23 @@ describe('claim rules on the web', () => {
     expect(await page(alice, (await quest()).id)).toContain('Join the project and claim');
   });
 
+  it('preserves the action result when the same quest rerenders after joining', async () => {
+    const { default: Page } = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
+    const task = await quest();
+    mock.actor.mockResolvedValue(alice);
+    const ticket = async () => {
+      const content = await Page({ params: Promise.resolve({ projectSlug: 'neon-colony', taskId: task.id }), searchParams: Promise.resolve({}) });
+      return React.Children.only(content.props.children) as React.ReactElement;
+    };
+    const before = await ticket();
+    expect(renderToStaticMarkup(before)).toContain('Join the project and claim');
+    await app.joinCommunity(alice.id, projectId);
+    const after = await ticket();
+    expect(renderToStaticMarkup(after)).toContain('Claim this quest');
+    // A different React key discards useActionState when a saved join revalidates the page.
+    expect(after.key).toBe(before.key);
+  });
+
   it('says how long a claim lasts', async () => {
     const task = await quest();
     await app.claimTask('usr_alice', task.id);
@@ -80,7 +97,10 @@ describe('claim rules on the web', () => {
   it('lets a maintainer release a claim someone else holds, from the same page', async () => {
     const task = await quest();
     await app.claimTask('usr_alice', task.id);
-    expect(await page(bob, task.id)).toContain('Release their claim');
+    const controls = await page(bob, task.id);
+    expect(controls).toContain('Release their claim');
+    expect(controls).toMatch(/name="claimVersion" value="[0-9a-f]{64}"/);
+    expect(await page(alice, task.id)).not.toContain('name="claimVersion"');
     expect(await page(alice, task.id)).not.toContain('Release their claim');
   });
 

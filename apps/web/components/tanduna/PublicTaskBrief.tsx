@@ -1,12 +1,12 @@
 'use client';
 
-import type { PublicQuestClaimState } from './PublicQuestClaim';
+import { ClaimProblem, ClaimRecovery, type PublicQuestClaimState } from './PublicQuestClaim';
 import { CopyForAgentButton } from './CopyForAgentButton';
 import Link from 'next/link';
 import { TaskPlanningRequirementsView } from './TaskPlanningRequirementsView';
 import { questStamp, type StampPull } from '../../lib/quest-stamp';
 import { TaskSupersessionNotice } from './TaskSupersessionNotice';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { AppContract, Project } from '@multiplayer/server';
 import { prerequisiteHold, type TaskPrerequisite } from '../../lib/task-prerequisites';
 import { taskWorkStatus } from '../../lib/task-work-status';
@@ -77,6 +77,7 @@ function Terms({ values, none }: { values: readonly string[]; none: string }) {
  * maintainer's actions; `mergedHref` is the pull request that finished the quest.
  */
 export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], notice, publish, controls, mergedHref, claimKind, holding = false }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined; claimKind?: PublicQuestClaimState['kind'] | null; holding?: boolean }) {
+  const [claimProblem, reportClaimProblem] = useState<string | null>(null);
   const fields = task.fields;
   const goal = fields.goal.trim();
   const body = fields.body.trim();
@@ -96,7 +97,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   const canClaim = claimKind === undefined
     ? !task.claim && !hold && (task.status === 'READY' || task.status === 'BACKLOG')
     : claimKind === 'claim' || claimKind === 'join' || claimKind === 'sign-in';
-  const canStart = holding || canClaim;
+  const canStart = !claimProblem && (holding || canClaim);
   const showChecklist = canStart && !finished && !unpublished;
   // The details repeat the saved work status only when the stamp says something else.
   const workStatus = humanize(taskWorkStatus(task.status, publication));
@@ -114,7 +115,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
 
   return (
     <main className={styles.page}>
-      {notice ?? null}
+      {claimProblem ? null : notice}
 
       {/* The stub follows the title, so on a phone the claim is in the first screen however long the rest is. */}
       <div className={styles.ticket}>
@@ -126,11 +127,13 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           <h1 className={styles.title}>{task.title}</h1>
         </header>
         <div className={styles.stub}>
-          <p className={styles.stampLine}><span className={styles.stamp} data-stamp={stamp.tone}>{stamp.label}</span></p>
+          {claimProblem ? null : <p className={styles.stampLine}><span className={styles.stamp} data-stamp={stamp.tone}>{stamp.label}</span></p>}
           {closedLine ? <p className={styles.stubLine}>{closedLine}</p> : null}
           {publish ?? null}
-          {claim ?? null}
-          {!finished && !unpublished && !canStart ? (
+          {claimProblem
+            ? <ClaimProblem message={claimProblem} slug={project.slug} taskId={task.id} />
+            : <ClaimRecovery.Provider value={reportClaimProblem}>{claim ?? null}</ClaimRecovery.Provider>}
+          {!claimProblem && !finished && !unpublished && !canStart ? (
             <Link href="/quests?open=1" className="td-btn td-btn-primary td-btn-lg">Find a ready quest</Link>
           ) : null}
           {/* Claiming is the main action while the quest is free; once you hold it, handing it to your agent is. */}
@@ -210,7 +213,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           </section>
         </div>
         <div className={styles.guidance}>
-          {finished || unpublished ? null : (
+          {claimProblem || finished || unpublished ? null : (
             <section className={styles.ship} aria-labelledby="ship-title">
               <h2 id="ship-title">How to ship it</h2>
               {canStart ? (
@@ -232,7 +235,11 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           {gauntlet ?? null}
         </div>
 
-        {controls ? <div className={styles.management}>{controls}</div> : null}
+        {controls && !claimProblem ? (
+          <div className={styles.management}>
+            <ClaimRecovery.Provider value={reportClaimProblem}>{controls}</ClaimRecovery.Provider>
+          </div>
+        ) : null}
 
         <details className={styles.more} data-quest-details="">
           <summary>Quest details</summary>
@@ -241,7 +248,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           </div>
           <dl className={styles.facts}>
             <Fact label="Quest ID"><code className={styles.mono}>{task.id}</code></Fact>
-            {workStatus === stamp.label ? null : <Fact label={hold ? 'Saved status' : 'Status'}>{workStatus}</Fact>}
+            {claimProblem || workStatus === stamp.label ? null : <Fact label={hold ? 'Saved status' : 'Status'}>{workStatus}</Fact>}
             <Fact label="Revision">Revision {task.revision}</Fact>
             <Fact label="License">{licenseLabel(project.licenseSpdx)}</Fact>
             {publication?.wave ? <Fact label="Wave">{`${publication.wave.position}. ${publication.wave.name}`}</Fact> : null}
