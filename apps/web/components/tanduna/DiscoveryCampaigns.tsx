@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import type { Project, ProjectActivity } from '@multiplayer/server';
 import { initials } from './Avatar';
-import { DiscoveryProjectCover } from './DiscoveryProjectCover';
+import { DiscoveryProjectCover, type DiscoveryMedia } from './DiscoveryProjectCover';
 import { categoryLabel } from '../../lib/quest-board';
 import { DisclosureMenu } from './DisclosureMenu';
 import { Empty } from './Empty';
@@ -13,13 +13,12 @@ import type { ProgressSummary } from './ProjectProgress';
 import { Tag } from './Tag';
 import { exploreHref, orderedProjects, type ExploreFilters } from '../../lib/campaign-discovery';
 import type { PlanProgress } from '../../lib/plan-progress';
-import type { ProjectMedia } from '../../lib/project-media-form';
 import { kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
 
 type CardProject = Pick<Project, 'id' | 'slug' | 'name' | 'tagline' | 'category' | 'kind' | 'licenseSpdx' | 'visibility'>;
-type Cover = Pick<ProjectMedia, 'id' | 'altText' | 'caption' | 'isReference'>;
-type CardSummary = Omit<ProgressSummary, 'linkedPulls'> & {
+type CardSummary = Pick<ProgressSummary, 'waves' | 'originalTaskCount'> & {
+  progress: Pick<ProgressSummary['progress'], 'total' | 'done' | 'active' | 'blocked'>;
   linkedPulls?: Pick<NonNullable<ProgressSummary['linkedPulls']>, 'total' | 'open' | 'closed' | 'merged'>;
 };
 
@@ -74,7 +73,7 @@ function ProjectCover({
 }: {
   project: Pick<Project, 'slug' | 'name' | 'category' | 'tagline'>;
   /** The first saved image, when the page supplied one for this project. */
-  media?: Cover | null;
+  media?: DiscoveryMedia | null;
   priority?: boolean;
   showCaption?: boolean;
   sizes: string;
@@ -97,7 +96,7 @@ function ProjectCover({
  * unavailable status are their words, so the link stays in the reading order
  * for assistive technology.
  */
-function coverLinkA11y(media: Cover | null): { 'aria-hidden'?: 'true'; tabIndex: -1 } {
+function coverLinkA11y(media: DiscoveryMedia | null): { 'aria-hidden'?: 'true'; tabIndex: -1 } {
   return media ? { tabIndex: -1 } : { 'aria-hidden': 'true', tabIndex: -1 };
 }
 
@@ -204,7 +203,7 @@ function CardActivity({ slug, activity, now }: { slug: string; activity: Project
 
 export type ProjectCardEntry = {
   project: CardProject;
-  cover: Cover | null;
+  cover: DiscoveryMedia | null;
   progress: CardSummary | null;
   available: number | null;
   activity: ProjectActivity | null;
@@ -230,14 +229,14 @@ export function ProjectGrid({
     <div className={styles.grid}>
       {entries.map(({ project, cover, progress, activity, available }, index) => (
         <article key={project.id} className={styles.card}>
-          <div className={styles.cardIntro} data-caption={Boolean(showCaption && cover?.caption.trim())}>
+          <div className={styles.cardIntro} data-caption={Boolean(showCaption && cover?.caption?.trim())}>
             <Link href={`/projects/${project.slug}`} className={styles.cardCover} {...coverLinkA11y(cover)} prefetch={false}>
               <ProjectCover
                 project={project}
                 media={cover}
                 priority={priorityFirst && index === 0}
                 showCaption={showCaption}
-                sizes={showCaption && cover?.caption.trim() ? CAPTIONED_SIZES : CARD_COVER_SIZES}
+                sizes={showCaption && cover?.caption?.trim() ? CAPTIONED_SIZES : CARD_COVER_SIZES}
               />
             </Link>
             <div className={styles.cardName}>
@@ -307,7 +306,7 @@ export function DiscoveryCampaigns({
   filters: ExploreFilters;
   viewer: boolean;
   /** The first saved image per project id, as the page read it; null or absent means no saved cover. */
-  covers?: Record<string, Cover | null>;
+  covers?: Record<string, DiscoveryMedia | null>;
   /**
    * Canonical published-scope progress per project id, as the page read it. Null or
    * absent means unknown: the card then shows no progress, never zero or complete.
@@ -320,7 +319,7 @@ export function DiscoveryCampaigns({
   /** The time the activity ages are counted from. */
   now?: number;
 }) {
-  const coverFor = (project: Pick<Project, 'id'>): Cover | null =>
+  const coverFor = (project: Pick<Project, 'id'>): DiscoveryMedia | null =>
     Object.prototype.hasOwnProperty.call(covers, project.id) ? (covers[project.id] ?? null) : null;
   const progressFor = (project: Pick<Project, 'id'>): CardSummary | null =>
     Object.hasOwn(progressByProject, project.id) ? (progressByProject[project.id] ?? null) : null;

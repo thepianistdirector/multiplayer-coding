@@ -56,7 +56,9 @@ export default async function ProjectsPage({
   const progress = displayMap(results, { ...cards.progress, ...otherProgress }, (value) => {
     const { progress, waves, originalTaskCount, linkedPulls } = value;
     return {
-      progress, waves, originalTaskCount,
+      progress: { total: progress.total, done: progress.done, active: progress.active, blocked: progress.blocked },
+      waves: { total: waves.total, done: waves.done },
+      originalTaskCount,
       ...(linkedPulls ? { linkedPulls: {
         total: linkedPulls.total, open: linkedPulls.open, merged: linkedPulls.merged, closed: linkedPulls.closed,
       } } : {}),
@@ -66,7 +68,7 @@ export default async function ProjectsPage({
     <ProjectCatalogue
       publicProjects={orderedProjects(publicProjects, cards.activity, sort).map(card)}
       otherProjects={otherProjects.map(card)}
-      covers={displayMap(publicProjects, cards.covers, ({ id, altText, caption, isReference }) => ({ id, altText, caption, isReference }))}
+      covers={displayMap(publicProjects, cards.covers, ({ id, altText, isReference }) => ({ id, altText, isReference }))}
       progressByProject={progress}
       activityByProject={displayMap(publicProjects, cards.activity, ({ kind, at, taskId, questTitle }) => ({ kind, at, taskId, questTitle }))}
       availableByProject={displayMap(publicProjects, cards.available, (count) => count)}

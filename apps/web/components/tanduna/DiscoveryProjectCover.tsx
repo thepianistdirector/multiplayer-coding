@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { mediaPreviewUrl, type ProjectMedia } from '../../lib/project-media-form';
 import styles from './DiscoveryCampaigns.module.css';
 
+export type DiscoveryMedia = Pick<ProjectMedia, 'id' | 'altText' | 'isReference'> & Partial<Pick<ProjectMedia, 'caption'>>;
+
 /**
  * The cover the maintainers chose for a project, on the Explore page. The
  * picture is shown with its own alt text and caption, and marked as a concept
@@ -30,7 +32,7 @@ export function DiscoveryProjectCover({
   showCaption = false,
   fallback,
 }: {
-  media: Pick<ProjectMedia, 'id' | 'altText' | 'caption' | 'isReference'>;
+  media: DiscoveryMedia;
   /** Load eagerly, for the featured stage. */
   priority?: boolean;
   /** Show the saved caption as a strip under the picture; cards leave it out. */
@@ -83,7 +85,7 @@ export function DiscoveryProjectCover({
       </>
     );
   }
-  const caption = media.caption.trim();
+  const caption = media.caption?.trim();
   const picture = (
     <img
       key={media.id}
