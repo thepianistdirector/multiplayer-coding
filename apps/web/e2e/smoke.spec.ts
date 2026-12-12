@@ -30,6 +30,29 @@ test('landing and the project list render', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Neon Colony' })).toBeVisible();
 });
 
+test('project discovery keeps a second project and the work links in reach on mobile', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/projects');
+  await page.evaluate(() => document.fonts.ready);
+  const cards = page.locator('#campaigns article');
+  await expect(cards.first().getByRole('link', { name: /View quests for/ })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(cards.nth(1).getByRole('heading', { level: 3 })).toBeInViewport({ ratio: 1 });
+  const menu = page.getByRole('region', { name: 'Filter projects' }).locator('summary');
+  await menu.press('Enter');
+  const all = page.getByRole('link', { name: 'All projects', exact: true });
+  await expect(all).toBeVisible();
+  await all.press('Escape');
+  await expect(menu).toBeFocused();
+  const first = cards.first();
+  await expect(first).toContainText('No linked PRs');
+  await first.getByRole('heading', { level: 3 }).getByRole('link').press('Enter');
+  await expect(page.locator('#linked-pull-requests')).toContainText('No linked PRs');
+});
+
 test('the server-rendered quest board keeps a search typed while loading', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   const errors: string[] = [];

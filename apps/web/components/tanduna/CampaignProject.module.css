@@ -119,6 +119,11 @@
   container-type: inline-size;
 }
 
+.scopeColumn {
+  container-type: inline-size;
+  min-width: 0;
+}
+
 .comparison {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -178,7 +183,7 @@
   }
 }
 
-.snapshot > dl {
+.scopeColumn > dl {
   display: flex;
   flex-wrap: wrap;
   gap: 10px 24px;
@@ -187,7 +192,7 @@
   padding-top: 14px;
 }
 
-.snapshot > dl > div {
+.scopeColumn > dl > div {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -195,13 +200,13 @@
   font-size: 13px;
 }
 
-.snapshot > dl dd {
+.scopeColumn > dl dd {
   margin: 0;
   font: 600 15px/1.3 var(--font-mono);
   color: var(--text-primary);
 }
 
-.snapshot > dl a {
+.scopeColumn > dl a {
   color: var(--accent-primary);
   text-decoration: underline;
   text-underline-offset: 3px;

@@ -359,73 +359,72 @@ export function DiscoveryCampaigns({
         ) : null}
       </header>
 
-      {showKinds || showCategories || filtered ? (
-        <section className={styles.browse} aria-labelledby="browse-title">
-          <h2 id="browse-title" className="sr-only">
-            Filter projects
-          </h2>
-          <div className={styles.filterBar}>
-            {showKinds || showCategories ? (
-              <DisclosureMenu
-                label={<>Filter projects <Icon name="chevron-down" size={14} /></>}
-                className={`td-menu ${styles.filterMenu}`}
-                panelClassName={styles.filters ?? 'td-menu-panel'}
-              >
-                {showKinds ? <nav aria-label="Filter by project kind" className={styles.chips}>
-                  <Link
-                    href={exploreHref({ ...filters, kind: '' })}
-                    aria-current={filters.kind ? undefined : 'page'}
-                  >
-                    All projects
-                  </Link>
-                  {kinds.map((item) => (
-                    <Link
-                      key={item}
-                      href={exploreHref({ ...filters, kind: item })}
-                      aria-current={filters.kind === item ? 'page' : undefined}
-                    >
-                      {kindLabel(item)}
-                    </Link>
-                  ))}
-                </nav> : null}
-                {showCategories ? (
-                  <nav aria-label="Filter by category" className={styles.chips}>
-                    <Link
-                      href={exploreHref({ ...filters, category: '' })}
-                      aria-current={filters.category ? undefined : 'page'}
-                    >
-                      Every category
-                    </Link>
-                    {categories.map((item) => (
-                      <Link
-                        key={item}
-                        href={exploreHref({ ...filters, category: item })}
-                        aria-current={filters.category === item ? 'page' : undefined}
-                      >
-                        {categoryLabel(item)}
-                      </Link>
-                    ))}
-                  </nav>
-                ) : null}
-              </DisclosureMenu>
-            ) : null}
-            {filters.kind && kinds.includes(filters.kind) ? <span>{kindLabel(filters.kind)}</span> : null}
-            {filters.category ? <span>{categoryLabel(filters.category)}</span> : null}
-            {filtered ? (
-              <Link href={clearHref} className={styles.clear}>
-                Clear filters
-              </Link>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-
       <section id="campaigns" className={styles.gridSection} aria-labelledby="campaign-title">
         <div className={styles.sectionHead}>
-          <div className={styles.resultHeading}>
+          <div className={styles.resultHeading} data-compact={!filters.kind && !otherProjects.length}>
             <h2 id="campaign-title">{filters.kind ? `${kindLabel(filters.kind)} projects` : 'Public projects'}</h2>
             <span>{plural(resultCount, 'result')}{otherProjects.length ? ' in total' : ''}</span>
           </div>
+          {showKinds || showCategories || filtered ? (
+            <section className={styles.browse} aria-labelledby="browse-title">
+              <h2 id="browse-title" className="sr-only">
+                Filter projects
+              </h2>
+              <div className={styles.filterBar}>
+                {showKinds || showCategories ? (
+                  <DisclosureMenu
+                    label={<>Filter projects <Icon name="chevron-down" size={14} /></>}
+                    className={`td-menu ${styles.filterMenu}`}
+                    panelClassName={styles.filters ?? 'td-menu-panel'}
+                  >
+                    {showKinds ? <nav aria-label="Filter by project kind" className={styles.chips}>
+                      <Link
+                        href={exploreHref({ ...filters, kind: '' })}
+                        aria-current={filters.kind ? undefined : 'page'}
+                      >
+                        All projects
+                      </Link>
+                      {kinds.map((item) => (
+                        <Link
+                          key={item}
+                          href={exploreHref({ ...filters, kind: item })}
+                          aria-current={filters.kind === item ? 'page' : undefined}
+                        >
+                          {kindLabel(item)}
+                        </Link>
+                      ))}
+                    </nav> : null}
+                    {showCategories ? (
+                      <nav aria-label="Filter by category" className={styles.chips}>
+                        <Link
+                          href={exploreHref({ ...filters, category: '' })}
+                          aria-current={filters.category ? undefined : 'page'}
+                        >
+                          Every category
+                        </Link>
+                        {categories.map((item) => (
+                          <Link
+                            key={item}
+                            href={exploreHref({ ...filters, category: item })}
+                            aria-current={filters.category === item ? 'page' : undefined}
+                          >
+                            {categoryLabel(item)}
+                          </Link>
+                        ))}
+                      </nav>
+                    ) : null}
+                  </DisclosureMenu>
+                ) : null}
+                {filters.kind && kinds.includes(filters.kind) ? <span>{kindLabel(filters.kind)}</span> : null}
+                {filters.category ? <span>{categoryLabel(filters.category)}</span> : null}
+                {filtered ? (
+                  <Link href={clearHref} className={styles.clear}>
+                    Clear filters
+                  </Link>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
           {listed.length > 1 ? (
             <nav className={styles.order} aria-label="Sort public projects">
               <Link href={exploreHref({ ...filters, sort: 'activity' })} scroll={false} aria-current={named ? undefined : 'page'}>Recent activity</Link>

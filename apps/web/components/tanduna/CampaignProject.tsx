@@ -201,11 +201,25 @@ export function CampaignProject({
 
         <aside className={styles.snapshot} aria-label="Plan progress">
           <div className={styles.comparison}>
-            {publishedProgress ? (
-              <ProjectProgress summary={publishedProgress} heading="Project progress" />
-            ) : (
-              <PlanMeter plan={planProgress(tasks)} size="lg" />
-            )}
+            <div className={styles.scopeColumn}>
+              {publishedProgress ? (
+                <ProjectProgress summary={publishedProgress} heading="Project progress" />
+              ) : (
+                <PlanMeter plan={planProgress(tasks)} size="lg" />
+              )}
+              <dl>
+                <div>
+                  <dt>Members</dt>
+                  <dd>{members.length}</dd>
+                </div>
+                {available.size > 0 ? (
+                  <div>
+                    <dt>Ready to claim</dt>
+                    <dd><Link href={`${tasksHref}?available=1`} aria-label={`${available.size} ready to claim`}>{available.size}</Link></dd>
+                  </div>
+                ) : null}
+              </dl>
+            </div>
             {linked ? (
               <section className={styles.linked} id="linked-pull-requests" tabIndex={-1} aria-labelledby="pull-count">
                 <div className={styles.pullHead}>
@@ -220,18 +234,6 @@ export function CampaignProject({
               </section>
             ) : null}
           </div>
-          <dl>
-            <div>
-              <dt>Members</dt>
-              <dd>{members.length}</dd>
-            </div>
-            {available.size > 0 ? (
-              <div>
-                <dt>Ready to claim</dt>
-                <dd><Link href={`${tasksHref}?available=1`} aria-label={`${available.size} ready to claim`}>{available.size}</Link></dd>
-              </div>
-            ) : null}
-          </dl>
         </aside>
       </header>
 

@@ -23,17 +23,17 @@
   .searchField > :global(.td-input) { padding-inline: 10px; }
 }
 .start { min-height: 48px; }
-.browse { margin-top: 30px; }
+.browse { position: relative; min-width: 0; margin-left: auto; }
 .filterBar, .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; }
 .filterBar { gap: 8px 16px; font-size: 14px; color: var(--text-secondary); }
-.filterMenu { position: relative; }
+.filterMenu { position: static; }
 .filterMenu summary { list-style: none; }
 .filterMenu summary::-webkit-details-marker { display: none; }
 .filterMenu[open] summary svg { transform: rotate(180deg); }
 .filters {
   position: absolute;
   z-index: 5;
-  left: 0;
+  right: 0;
   top: calc(100% + 8px);
   width: min(430px,calc(100vw - 56px));
   max-height: 52dvh;
@@ -127,11 +127,11 @@
   white-space: nowrap;
 }
 
-.gridSection { margin-top: 38px; }
+.gridSection { margin-top: 28px; }
 .otherSection { margin-top: 64px; padding-top: 32px; border-top: 1px solid var(--border-subtle); }
-.sectionHead { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
+.sectionHead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 16px; }
 .sectionHead h2 { font-size: clamp(21px,1.65vw,26px); font-weight: 640; letter-spacing: -.025em; }
-.resultHeading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.resultHeading { margin-right: auto; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
 .resultHeading span { color: var(--text-secondary); font-size: 14px; font-variant-numeric: tabular-nums; }
 .order { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; background: var(--bg-rail); border-radius: 12px; }
 .order a {
@@ -238,7 +238,7 @@
   .grid, .otherGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 767px) {
-  .page { padding: 22px 20px 64px; }
+  .page { padding: 18px 20px 64px; }
   .masthead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 14px 10px; }
   .mastheadCopy { grid-area: 1 / 1 / 2 / -1; }
   .mastheadCopy:has(~ .start) { padding-top: 4px; }
@@ -246,10 +246,19 @@
   .start { grid-area: 1 / 2; align-self: start; padding-inline: 10px; min-height: 44px; }
   .search { grid-column: 1 / -1; max-width: none; }
   .chips a, .clear { min-height: 44px; }
-  .browse { margin-top: 20px; }
-  .gridSection { margin-top: 18px; }
+  .gridSection { margin-top: 12px; }
+  .resultHeading[data-compact='true'] h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .resultHeading[data-compact='true'] span { font-size: 15px; font-weight: 560; color: var(--text-primary); }
   .sectionHead { gap: 6px; margin-bottom: 14px; }
   .order { margin-top: 0; }
+  .filterBar { justify-content: flex-end; }
+  .noLinks { min-height: 30px; padding: 5px 0; }
   .cardName { padding: 16px 16px 0; }
   .cardBody { padding: 0 16px 7px; }
   .coverCaption { padding-right: 124px; }
@@ -284,6 +293,7 @@
   .cardPulls { min-height: 44px; }
   .cardActivity a { -webkit-line-clamp: 3; }
   .cardLinks { margin-top: 3px; }
+  .cardName h3 { text-wrap: balance; }
 }
 @media (max-width: 359px) {
   .cardIntro[data-caption='false'] { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding-inline: 12px; }
