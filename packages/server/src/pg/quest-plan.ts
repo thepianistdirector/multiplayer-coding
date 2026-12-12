@@ -2,53 +2,9 @@ import { DomainError } from '@multiplayer/domain';
 import { loadVisibleProjectBySlug } from './authz.js';
 import { withActor, type PgContext, type PoolClient } from './client.js';
 
-export type QuestPlanCapability = { canPreview: boolean; canSave: boolean };
-type Wave = {
-  key: string;
-  id: string;
-  publicationId: string | null;
-  name: string;
-  position: number;
-  startsOn: string | null;
-  endsOn: string | null;
-};
-type Quest = {
-  questId: string;
-  title: string;
-  status: string;
-  revision: number;
-  publicationId: string | null;
-  roadmapPosition: number | null;
-  waveKey: string | null;
-  dependsOnQuestIds: string[];
-  current: boolean;
-  editable: boolean;
-  available: boolean;
-};
-type Snapshot = {
-  version: string;
-  writesEnabled: boolean;
-  quests: Record<string, Quest>;
-  waves: Record<string, Wave>;
-};
-type Changes<T> = Record<string, { before: T | null; after: T | null }>;
-export type QuestPlanPreview = {
-  version: string;
-  digest: string;
-  changes: { waves: Changes<Wave>; quests: Changes<Quest> };
-};
-export type QuestPlanPage = {
-  version: string;
-  writesEnabled: boolean;
-  waves: Wave[];
-  quests: Quest[];
-  totalQuests: number;
-  nextOffset: number | null;
-};
-export type QuestPlanInput = { expectedVersion: string; edits: Record<string, unknown> };
-export type QuestPlanRead = QuestPlanInput | { expectedVersion?: string; offset?: number; limit?: number };
-export type QuestPlanSave = QuestPlanInput & { previewDigest: string };
-export type SavedQuestPlan = QuestPlanPreview & { verified: true };
+import type {
+  QuestPlanCapability, QuestPlanRead, QuestPlanPage, QuestPlanPreview, QuestPlanSave, SavedQuestPlan, QuestPlanSnapshot,
+} from '../quest-plan.js';
 
 const reload = { argument: 'questPlan.expectedVersion', nextTool: 'tanduna.projects.get' };
 function conflict(): never {
@@ -90,7 +46,7 @@ export function getQuestPlanCapability(ctx: PgContext, actorId: string, slug: st
 }
 
 async function snapshot(tx: PoolClient, id: string) {
-  return (await tx.query<{ value: Snapshot }>('SELECT read_quest_plan($1) AS value', [id])).rows[0]!.value;
+  return (await tx.query<{ value: QuestPlanSnapshot }>('SELECT read_quest_plan($1) AS value', [id])).rows[0]!.value;
 }
 
 export function getQuestPlan(ctx: PgContext, actorId: string, slug: string, input: QuestPlanRead): Promise<QuestPlanPage | QuestPlanPreview> {

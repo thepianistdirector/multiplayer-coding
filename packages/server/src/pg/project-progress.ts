@@ -131,12 +131,13 @@ export function getProjectProgress(
   });
 }
 
+const emptyCounts = { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0, wave_total: 0, wave_done: 0 };
+
 /**
  * Resolve each visible plan's review and schema once, before expanding its tasks.
  * Only reviewed members and one-step publications count toward progress. Legacy
  * entries can still be claimable. A missing prerequisite must block a candidate.
  */
-const emptyCounts = { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0, wave_total: 0, wave_done: 0 };
 const cardCounts = `WITH work AS MATERIALIZED (
       SELECT t.id, t.project_id, t.status, t.supersession, e.state, e.publication_id,
              CASE WHEN e.state='PUBLISHED' AND l.project_id IS NOT NULL

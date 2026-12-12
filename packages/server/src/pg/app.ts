@@ -1,6 +1,7 @@
 import * as gauntlet from './gauntlet.js';
 import { getProjectProgress, confirmProjectProgressBaseline, listPublicProjectCards } from './project-progress.js';
 import * as questPlan from './quest-plan.js';
+import type { QuestPlanRead, QuestPlanSave } from '../quest-plan.js';
 import * as projectRoadmap from './project-roadmap.js';
 import type { UpdateProjectRoadmapInput } from '../project-roadmap.js';
 import * as feedback from '../feedback.js';
@@ -425,8 +426,8 @@ export class PgApp implements AppContract, TrustedSeeding {
   getProjectProgress(projectSlug: string, viewerId: string | null) { return getProjectProgress(this.ctx(), projectSlug, viewerId); }
   listPublicProjectCards(projectIds: string[]) { return listPublicProjectCards(this.ctx(), projectIds); }
   getQuestPlanCapability(actorId: string, slug: string) { return questPlan.getQuestPlanCapability(this.ctx(), actorId, slug); }
-  getQuestPlan(actorId: string, slug: string, input: questPlan.QuestPlanRead) { return questPlan.getQuestPlan(this.ctx(), actorId, slug, input); }
-  updateQuestPlan(actorId: string, slug: string, input: questPlan.QuestPlanSave) { return questPlan.updateQuestPlan(this.ctx(), actorId, slug, input); }
+  getQuestPlan(actorId: string, slug: string, input: QuestPlanRead) { return questPlan.getQuestPlan(this.ctx(), actorId, slug, input); }
+  updateQuestPlan(actorId: string, slug: string, input: QuestPlanSave) { return questPlan.updateQuestPlan(this.ctx(), actorId, slug, input); }
   getProjectRoadmap(projectSlug: string, viewerId: string | null) { return projectRoadmap.getProjectRoadmap(this.ctx(), projectSlug, viewerId); }
   updateProjectRoadmap(actorId: string, projectSlug: string, input: UpdateProjectRoadmapInput) { return projectRoadmap.updateProjectRoadmap(this.ctx(), actorId, projectSlug, input); }
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest) {

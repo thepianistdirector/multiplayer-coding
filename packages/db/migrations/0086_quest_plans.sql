@@ -96,6 +96,41 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
   FROM (SELECT public.can_edit_quest_plan(p_project) AS allowed) a
 $$;
 
+-- Public plan headings do not need task titles, work evidence or prerequisite graphs.
+CREATE FUNCTION public.quest_plan_wave_map(p_project text,p_content jsonb) RETURNS jsonb
+LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
+  WITH plans AS MATERIALIZED (
+    SELECT p.id,p.published_at,p.request->'snapshot'->'waves' AS items
+    FROM public.task_publications p WHERE p.project_id=p_project
+      AND p.id IN (SELECT publication_id FROM public.task_publication_entries WHERE project_id=p_project AND state='PUBLISHED')
+      AND p.request->'snapshot'->>'schemaVersion' IN ('2','3')
+      AND p.status = 'PUBLISHED' AND p.published_at IS NOT NULL
+      AND p.review->>'status' = 'PASSED' AND p.review->'evidence'->>'kind' IN ('provider', 'maintainer_agent')
+      AND p.review->>'scope' = 'TEXTUAL_PREPUBLICATION_REVIEW'
+      AND p.review->>'requestId' = p.request->>'requestId'
+      AND p.review->>'snapshotHash' = p.request->>'snapshotHash'
+      AND p.request->'snapshot'->>'projectId' = p.project_id
+  ), inherited AS (
+    SELECT public.quest_wave_key(p.id,w.item->>'id') AS key, p.id, p.published_at, w.item, w.pos
+    FROM plans p CROSS JOIN LATERAL jsonb_array_elements(p.items) WITH ORDINALITY w(item,pos)
+  ), original AS (
+    SELECT key,jsonb_build_object('key',key,'id',item->>'id','publicationId',id,'name',item->>'name',
+      'startsOn',item->>'startsOn','endsOn',item->>'endsOn') AS wave,
+      row_number() OVER (ORDER BY published_at,id COLLATE "C",pos) AS rank
+    FROM inherited
+  ), combined AS (
+    SELECT key, wave, rank FROM original WHERE NOT (p_content->'waves' ? key)
+    UNION ALL
+    SELECT key,value,NULL FROM jsonb_each(p_content->'waves') WHERE value<>'null'::jsonb
+      AND (value->>'publicationId' IS NULL OR key IN (SELECT key FROM original))
+  ), waves AS (
+    SELECT key,wave||jsonb_build_object('position',row_number() OVER (
+      ORDER BY (wave->>'position')::int NULLS LAST,rank,key COLLATE "C")) AS wave FROM combined
+
+  )
+  SELECT COALESCE(jsonb_object_agg(key,wave),'{}'::jsonb) FROM waves
+$$;
+
 -- Private projection for an authorized editor. Return published metadata only.
 -- Materialize plan fields before expanding the frozen arrays, once per publication.
 CREATE FUNCTION public.quest_plan_structure(p_project text,p_content jsonb) RETURNS jsonb
@@ -110,28 +145,11 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
     FROM public.task_publications p WHERE p.project_id=p_project
       AND p.id IN (SELECT publication_id FROM entries)
       AND p.status = 'PUBLISHED' AND p.published_at IS NOT NULL
-  AND p.review->>'status' = 'PASSED' AND p.review->'evidence'->>'kind' IN ('provider', 'maintainer_agent')
-  AND p.review->>'scope' = 'TEXTUAL_PREPUBLICATION_REVIEW'
-  AND p.review->>'requestId' = p.request->>'requestId'
-  AND p.review->>'snapshotHash' = p.request->>'snapshotHash'
-  AND p.request->'snapshot'->>'projectId' = p.project_id
-  ), inherited AS (
-    SELECT public.quest_wave_key(p.id,w.item->>'id') AS key, p.id, p.published_at, w.item, w.pos
-    FROM plans p CROSS JOIN LATERAL jsonb_array_elements(p.snapshot->'waves') WITH ORDINALITY w(item,pos)
-    WHERE p.snapshot->>'schemaVersion' IN ('2','3')
-  ), original AS (
-    SELECT key,jsonb_build_object('key',key,'id',item->>'id','publicationId',id,'name',item->>'name',
-      'startsOn',item->>'startsOn','endsOn',item->>'endsOn') AS wave,
-      row_number() OVER (ORDER BY published_at,id COLLATE "C",pos) AS rank
-    FROM inherited
-  ), combined AS (
-    SELECT key, wave, rank FROM original WHERE NOT (p_content->'waves' ? key)
-    UNION ALL
-    SELECT key,value,NULL FROM jsonb_each(p_content->'waves') WHERE value<>'null'::jsonb
-      AND (value->>'publicationId' IS NULL OR key IN (SELECT key FROM original))
-  ), waves AS (
-    SELECT key,wave||jsonb_build_object('position',row_number() OVER (
-      ORDER BY (wave->>'position')::int NULLS LAST,rank,key COLLATE "C")) AS wave FROM combined
+      AND p.review->>'status' = 'PASSED' AND p.review->'evidence'->>'kind' IN ('provider', 'maintainer_agent')
+      AND p.review->>'scope' = 'TEXTUAL_PREPUBLICATION_REVIEW'
+      AND p.review->>'requestId' = p.request->>'requestId'
+      AND p.review->>'snapshotHash' = p.request->>'snapshotHash'
+      AND p.request->'snapshot'->>'projectId' = p.project_id
   ), frozen AS MATERIALIZED (
     SELECT p.id,d.item->>'taskId' AS task_id, d.item->'dependsOnTaskIds' AS deps,d.pos,
       public.quest_wave_key(p.id,d.item->>'waveId') AS wave_key
@@ -155,7 +173,7 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
     WHERE pt.status IS DISTINCT FROM 'DONE' AND pt.status IS DISTINCT FROM 'CANCELLED'
   )
   SELECT jsonb_build_object(
-    'waves',COALESCE((SELECT jsonb_object_agg(key,wave) FROM waves),'{}'::jsonb),
+    'waves',public.quest_plan_wave_map(p_project,p_content),
     'quests',COALESCE((SELECT jsonb_object_agg(q.id,jsonb_build_object(
       'questId',q.id,'title',q.title,'revision',q.revision,'status',q.status,
       'publicationId',q.publication_id,'waveKey',q.wave_key,'roadmapPosition',q.pos,
@@ -182,7 +200,7 @@ DECLARE overlay jsonb;
 BEGIN
   SELECT content INTO overlay FROM public.project_quest_plans WHERE project_id=p_project;
   IF NOT FOUND OR NOT COALESCE(public.can_read_project_content(p_project),false) THEN RETURN NULL; END IF;
-  RETURN public.quest_plan_structure(p_project,overlay)->'waves';
+  RETURN public.quest_plan_wave_map(p_project,overlay);
 END $$;
 
 -- A proposal has no side effects. The save calls the same function after acquiring locks.
@@ -413,6 +431,7 @@ BEGIN
       'quest_wave_key',
       'quest_plan_override',
       'quest_plan_capability',
+      'quest_plan_wave_map',
       'quest_plan_structure',
       'read_quest_plan',
       'current_quest_waves',

@@ -65,8 +65,7 @@ export async function pagePublications(
         p.request->>'snapshotHash' AS snapshot_hash,p.request->'snapshot' AS snapshot
       FROM task_publications p WHERE p.id IN (SELECT publication_id FROM selected)
     ), details AS MATERIALIZED (
-      SELECT p.id,p.project_id,p.review_status,p.evidence_kind,p.snapshot_hash,
-        d.item->>'taskId' AS task_id,d.item->>'revision' AS reviewed_revision,d.ordinality,d.item->'dependsOnTaskIds' AS deps,
+      SELECT p.id,d.item->>'taskId' AS task_id,d.item->>'revision' AS reviewed_revision,d.ordinality,d.item->'dependsOnTaskIds' AS deps,
         CASE WHEN p.snapshot->>'schemaVersion' IN ('2','3') THEN d.item->>'waveId' END AS wave_id
       FROM plans p CROSS JOIN LATERAL jsonb_array_elements(p.snapshot->'tasks') WITH ORDINALITY d(item,ordinality)
     ), waves AS (

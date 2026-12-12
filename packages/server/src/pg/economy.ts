@@ -3,6 +3,7 @@ import type { GauntletOutcome } from '../gauntlet.js';
 import { assertCapability, CAPABILITIES, capabilitiesForOrgRole, DomainError, type Capability } from '@multiplayer/domain';
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import { now } from '../ids.js';
+import type { QuestPlanWave } from '../quest-plan.js';
 import type { ProjectCampaignContentView, ProjectOverviewView } from '../query-types.js';
 import { resolveProjectCampaignContent } from '../project-campaign.js';
 import { toTaskSummary } from '../query-types.js';
@@ -109,7 +110,7 @@ export async function listPublicProjectOverview(
     const mappedTasks = rows.map(mapTask);
     const names = await loadPublicProfiles(tx, mappedTasks.flatMap((task) => task.claim ? [task.claim.userId] : []));
     const publications = await publicationSummaries(tx, project.id);
-    const { rows: [layout] } = await tx.query<{ waves: Record<string, NonNullable<ProjectOverviewView['questWaves']>[number]> | null }>(
+    const { rows: [layout] } = await tx.query<{ waves: Record<string, QuestPlanWave> | null }>(
       'SELECT current_quest_waves($1) AS waves', [project.id]);
     return {
       ...(layout?.waves ? { questWaves: Object.values(layout.waves).sort((a, b) => a.position - b.position) } : {}),

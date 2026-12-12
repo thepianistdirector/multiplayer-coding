@@ -26,7 +26,7 @@ import type {
   TaskRevisionFields,
 } from '@multiplayer/domain';
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
-import type { QuestPlanCapability, QuestPlanRead, QuestPlanSave, QuestPlanPreview, QuestPlanPage, SavedQuestPlan } from './pg/quest-plan.js';
+import type { QuestPlanCapability, QuestPlanRead, QuestPlanSave, QuestPlanPreview, QuestPlanPage, SavedQuestPlan } from './quest-plan.js';
 import type { TaskWorkBrief } from './task-work-brief.js';
 import type { ClerkIdentity } from './auth/clerk-provider.js';
 import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, Notification, Organization, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';

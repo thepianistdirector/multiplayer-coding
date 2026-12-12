@@ -31,6 +31,23 @@ tanduna.com is the Cloudflare Worker `tanduna`, built with OpenNext, with Neon P
 
 `OPEN_NEXT_DEPLOY=true` lets wrangler deploy a build made on another machine.
 
+## Published quest plans
+
+Migration `0086_quest_plans.sql` is additive. Rehearse with the current application roles before production. Run migrations before the new Worker. The migration leaves `quest_plan_release.enabled` false and the plan table empty. No backfill is required. Compare the task count, existing publication data and public availability to the pre-release snapshot.
+
+Keep writes paused until the exact Worker serves all traffic. Check `tools/list`, a signed `tanduna.projects.get` with `questPlan` set to `{}`, and a read-only preview through the connected client. Check that the preview leaves the version unchanged and rejects a stale version. A direct owner or admin should see `canPreview` true and `canSave` false. Verify the new state on a fresh read after an authorized promotion.
+
+Only the database operator can change the switch. For a rollback, pause writes first and wait for in-flight saves to finish. In one transaction, lock and update the singleton, then check for saved plans.
+
+```sql
+BEGIN;
+UPDATE public.quest_plan_release SET enabled=false WHERE singleton RETURNING enabled;
+SELECT EXISTS (SELECT 1 FROM public.project_quest_plans) AS needs_compatible_readers;
+COMMIT;
+```
+
+Expect one row from the update. Disabling writes preserves the current plan and prerequisite enforcement. When any plan has been saved, restore only a Worker that understands migration 0086 or fix forward. Retain the original publication records, plan rows and version sequence. Before the first save, the preceding Worker is compatible while writes remain disabled.
+
 ## Rollback
 
 ```sh
