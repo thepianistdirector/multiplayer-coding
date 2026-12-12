@@ -1,4 +1,4 @@
-import { MCP_CODEX_COMMANDS, MCP_CLAUDE_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
+import { MCP_VERIFICATION, MCP_ENDPOINT, MCP_HOSTED_STEPS, MCP_PLUGINS_URL, MCP_READ_CHECK, MCP_CODEX_COMMANDS, MCP_CLAUDE_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
 import { CopyTextButton } from './CopyTextButton';
 import { AgentSetupButton } from './AgentSetupButton';
 import { TANDUNA_MCP_TOOLS } from '../../lib/mcp-tools';
@@ -7,7 +7,7 @@ import { Tag } from './Tag';
 import styles from './Guide.module.css';
 
 /** Setup copy shared with the generated agent reference; tools use the endpoint registry. */
-export const MCP_ENDPOINT = 'https://tanduna.com/api/mcp';
+export { MCP_ENDPOINT };
 
 const TOOL_GROUPS = [...new Set(TANDUNA_MCP_TOOLS.map((tool) => tool.name.split('.')[1]!))].map((area) => ({
   area,
@@ -18,75 +18,79 @@ const NOT_EXPOSED = ['billing', 'GitHub management', 'admin'];
 
 const TOOL_COUNT = TANDUNA_MCP_TOOLS.length;
 
-export function GuideMcpSetup() {
+export function GuideMcpSetup({ signedIn = false }: { signedIn?: boolean } = {}) {
   return (
-    <section className={styles.section} aria-labelledby="mcp-setup-title">
+    <section className={styles.section} aria-labelledby="steps-title">
       <div className={styles.sectionHeadRow}>
-        <h2 id="mcp-setup-title" className={styles.sectionTitle}>
-          MCP connection setup
-        </h2>
+        <h2 id="steps-title" className={styles.sectionTitle}>Connect your agent</h2>
         <Tag tone="accent">Beta</Tag>
       </div>
       <p className={styles.sectionLede}>
-        Connect Codex or Claude Code to your Tanduna account. Give your agent the setup brief, then complete sign-in yourself.
+        {signedIn ? 'You are signed in on this website. Your agent needs its own connection.' : (
+          <><a className="td-link" href="/auth/sign-in">Sign in</a> or <a className="td-link" href="/auth/sign-up">create your account</a> and choose a username first.</>
+        )}{' '}
+        Use the same account when you approve access. {MCP_VERIFICATION}
       </p>
 
-      <AgentSetupButton />
-      <dl className={styles.setup}>
-        <div className={styles.setupRow}>
-          <dt>Server address</dt>
-          <dd>
-            <code className={styles.code}>{MCP_ENDPOINT}</code>
-            <span className={styles.setupDetail}>
-              The authenticated Tanduna MCP endpoint. Add it to your client once; the commands below do that.
-            </span>
-          </dd>
+      <fieldset className={styles.clients} id="mcp-setup-title">
+        <legend>Where are you working?</legend>
+        <div className={styles.choices}>
+          <label><input type="radio" name="mcp-client" value="cloud" defaultChecked />Codex Cloud</label>
+          <label><input type="radio" name="mcp-client" value="codex" />Codex CLI</label>
+          <label><input type="radio" name="mcp-client" value="claude" />Claude Code</label>
         </div>
-        <div className={styles.setupRow}>
-          <dt>Sign-in</dt>
-          <dd>
-            <span className={styles.setupValue}>In your browser, with your Tanduna account</span>
-            <span className={styles.setupDetail}>
-              Your client opens Tanduna’s sign-in page. Use GitHub or email as on the website and approve access. Create
-              your account and choose your username on the website first.
-            </span>
-          </dd>
-        </div>
-      </dl>
 
-      <h3 className={styles.subTitle}>Choose your client</h3>
-      {[
-        { name: 'Codex', lines: MCP_CODEX_COMMANDS, label: 'Copy Codex commands' },
-        { name: 'Claude Code', lines: MCP_CLAUDE_COMMANDS, label: 'Copy Claude Code command' },
-      ].map(({ name, lines, label }) => (
-        <div className={styles.client} key={name}>
-          <h4>{name}</h4>
-          {name === 'Codex' ? (
-            <p className={styles.setupDetail}>Check <code>codex mcp get tanduna</code> first. Adding the server replaces an existing entry with that name. Choose another name to keep it.</p>
-          ) : (
-            <p className={styles.setupDetail}>After adding the server, open <code>/mcp</code> in Claude Code, pick tanduna and choose Authenticate.</p>
-          )}
-          <pre className={styles.commands} tabIndex={0} aria-label={`${name} setup`}>
-            <code>{lines.join('\n')}</code>
-          </pre>
-          <CopyTextButton text={lines.slice(1).join('\n')} label={label} />
+        <div className={styles.endpoint}>
+          <div><b>Server URL</b><code>{MCP_ENDPOINT}</code></div>
+          <CopyTextButton text={MCP_ENDPOINT} label="Copy server URL" />
         </div>
-      ))}
-      <ul className={styles.plainList}>
-        <li>Run the login on the computer where your browser is; the browser returns to your client on that computer.</li>
-        <li>Your client keeps and refreshes the access itself. You never paste a password or token into the terminal.</li>
-        <li>Beta: browser sign-in from each client has not yet been confirmed end to end on tanduna.com. If it fails, tell us in a GitHub issue.</li>
-      </ul>
+        <div data-client="cloud" className={styles.client}>
+          <h3>ChatGPT and Codex Cloud</h3>
+          <ol>{MCP_HOSTED_STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
+          <a className="td-link" href={MCP_PLUGINS_URL} target="_blank" rel="noopener noreferrer">
+            Open ChatGPT Plugins <Icon name="external" size={14} />
+          </a>
+        </div>
+        <div data-client="codex" className={styles.client}>
+          <h3>Codex CLI</h3>
+          <p>Run <code>codex mcp get tanduna</code> first. Reuse the entry if it already points here.
+            Adding a server with the same name replaces it. Use another name in both commands to keep the old one.</p>
+          <pre className={styles.commands} tabIndex={0} aria-label="Codex setup"><code>{MCP_CODEX_COMMANDS.join('\n')}</code></pre>
+          <CopyTextButton text={MCP_CODEX_COMMANDS.slice(1).join('\n')} label="Copy Codex commands" />
+          <p>Use a terminal on the same computer as your browser. Finish sign-in there, then return to Codex.</p>
+        </div>
+        <div data-client="claude" className={styles.client}>
+          <h3>Claude Code</h3>
+          <p>Open <code>/mcp</code> and check for Tanduna. If it is missing, add it in a terminal on the same computer as your browser.</p>
+          <pre className={styles.commands} tabIndex={0} aria-label="Claude Code setup"><code>{MCP_CLAUDE_COMMANDS.join('\n')}</code></pre>
+          <CopyTextButton text={MCP_CLAUDE_COMMANDS.slice(1).join('\n')} label="Copy Claude Code command" />
+          <p>In Claude Code, open <code>/mcp</code>, select tanduna and choose Authenticate. Finish sign-in in your browser.</p>
+        </div>
+      </fieldset>
 
-      <h3 className={styles.subTitle}>Check the connection</h3>
-      <p className={styles.sectionLede}>{MCP_CONNECTION_CHECK}</p>
-      <pre className={styles.commands} tabIndex={0} aria-label="Check the connection"><code>{MCP_CHECK_COMMAND}</code></pre>
-      <h3 className={styles.subTitle}>Your client configuration</h3>
+      <section className={styles.readCheck} aria-labelledby="check-connection">
+        <h2 id="check-connection" className={styles.sectionTitle}>Check the connection</h2>
+        <p className={styles.sectionLede}>{MCP_CONNECTION_CHECK}</p>
+        <blockquote>{MCP_READ_CHECK}</blockquote>
+        <CopyTextButton className="td-btn td-btn-primary" text={MCP_READ_CHECK} label="Copy read-only check" success="Copied. Paste into your chat" />
+      </section>
+
+      <h2 id="connection-recovery" className={styles.sectionTitle}>Troubleshooting</h2>
+      <div className={styles.recovery}>
+        {MCP_RECOVERY.map(({ problem, action }) => (
+          <details key={problem}>
+            <summary>{problem}<Icon name="chevron-down" /></summary>
+            <p>{action}</p>
+          </details>
+        ))}
+      </div>
+      <h3 className={styles.subTitle}>Check or disconnect a client</h3>
       <p className={styles.sectionLede}>{MCP_CLIENT_SESSIONS}</p>
-      <h3 id="connection-recovery" className={styles.subTitle}>If sign-in or connection fails</h3>
-      <dl className={styles.setup}>{MCP_RECOVERY.map(item => <div key={item.problem} className={styles.setupRow}><dt>{item.problem}</dt><dd>{item.action}</dd></div>)}</dl>
+      <pre className={styles.commands} tabIndex={0} aria-label="List local connections"><code>{MCP_CHECK_COMMAND}</code></pre>
       <h3 className={styles.subTitle}>Find work</h3>
       <p className={styles.sectionLede}>{MCP_TASK_DISCOVERY}</p>
+      <p className={styles.sectionLede}>For help getting started, copy the longer setup brief. It covers claims, project edits and when to ask before a change.</p>
+      <AgentSetupButton />
       <h3 className={styles.subTitle}>Recover an uncertain change</h3>
       <p className={styles.sectionLede}>{MCP_WRITE_RECOVERY}</p>
       <h3 className={styles.subTitle}>What the tools cover</h3>

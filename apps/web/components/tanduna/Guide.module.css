@@ -385,61 +385,126 @@
 }
 
 /* MCP setup ---------------------------------------------------------------------------- */
-.setup {
+.clients {
+  min-width: 0;
+  margin: 26px 0 0;
+  padding: 0;
+  border: 0;
+}
+.clients legend { padding: 0 0 12px; font-size: 16px; font-weight: 640; }
+.choices {
   display: grid;
-  margin: 18px 0 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg-rail);
+  gap: 3px;
+}
+.choices label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--text-body);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.35;
+  padding: 8px;
+  min-height: 44px;
+  text-align: center;
+  border-radius: 9px;
+  border: 1px solid transparent;
+}
+.choices label:hover { background: var(--bg-hover); }
+.choices input { flex: none; width: 15px; height: 15px; accent-color: var(--accent-primary); margin: 0; }
+.choices label:has(:checked) {
+  background: var(--bg-surface);
+  color: var(--accent-primary);
+  border-color: var(--border-subtle);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+}
+.choices label:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.choices label:has(:focus-visible) input { outline: none; }
+@media (forced-colors: active) {
+  .choices label:has(:focus-visible) { outline-color: Highlight; }
+}
+
+/* Native radios keep every client usable before hydration. Older browsers show all three panels. */
+.choices:has(input:checked) ~ .client { display: none; }
+.choices:has(input[value='cloud']:checked) ~ [data-client='cloud'],
+.choices:has(input[value='codex']:checked) ~ [data-client='codex'],
+.choices:has(input[value='claude']:checked) ~ [data-client='claude'] { display: grid; }
+
+.client {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  color: var(--text-body);
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 22px 0;
+  overflow-wrap: anywhere;
+}
+.client h3 { color: var(--text-primary); font-size: 19px; font-weight: 640; letter-spacing: -.02em; margin: 0; }
+.client ol { display: grid; gap: 10px; margin: 0; padding-left: 22px; list-style: decimal; }
+.client li { padding-inline-start: 6px; }
+.client li::marker { font-family: var(--font-mono); font-size: 13px; color: var(--accent-primary); }
+.client > a { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 36px; }
+.client .commands { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.endpoint {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
-  overflow: hidden;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 16px 18px;
+  font-size: 14px;
 }
-
-.setupRow {
-  display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
-  gap: 4px 16px;
-  padding: 12px 14px;
-  background: var(--bg-surface);
-}
-
-.setupRow + .setupRow {
-  border-top: 1px solid var(--border-subtle);
-}
-
-.setupRow dt {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.setupRow dd {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  min-width: 0;
-}
-
-.code {
-  display: block;
-  padding: 6px 8px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  background: var(--bg-canvas);
+.endpoint > div { min-width: 0; }
+.endpoint code { display: block; margin-top: 4px; font: 13px/1.5 var(--font-mono); overflow-wrap: anywhere; }
+.readCheck { margin: 32px 0 36px; padding-top: 26px; border-top: 1px solid var(--border-subtle); }
+.readCheck blockquote {
+  margin: 0 0 16px;
+  padding: 3px 0 3px 16px;
+  border-left: 3px solid var(--accent-primary);
   color: var(--text-body);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  white-space: pre-wrap;
+  font-size: 15px;
+  line-height: 1.58;
   overflow-wrap: anywhere;
+}
+.recovery details { border-bottom: 1px solid var(--border-subtle); }
+.recovery summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  gap: 15px;
+  min-height: 50px;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 12px 0;
+}
+.recovery summary::-webkit-details-marker { display: none; }
+.recovery summary:hover, .recovery details[open] summary { color: var(--accent-primary); }
+.recovery svg { flex-shrink: 0; }
+.recovery details[open] svg { transform: rotate(180deg); }
+.recovery p { color: var(--text-body); margin: 0 0 16px; font-size: 14px; line-height: 1.6; }
+@media (max-width: 560px) {
+  .choices label { flex-direction: column; justify-content: start; gap: 5px; padding: 8px 3px; font-size: 13px; text-wrap: balance; }
+  .endpoint { padding: 14px; }
+  .client > a, .clients button, .readCheck button { min-height: 44px; }
 }
 
 .setupDetail {
   font-size: 13.5px;
   line-height: 1.5;
   color: var(--text-secondary);
-}
-
-.setupValue {
-  font-size: 13px;
-  color: var(--text-primary);
 }
 
 .subTitle {
@@ -668,9 +733,6 @@
 }
 .jumps a { display: inline-flex; align-items: center; color: var(--accent-primary); font-size: 14px; font-weight: 550; min-height: 40px; }
 .jumps a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.client { display: grid; min-width: 0; gap: 10px; margin: 18px 0; }
-.client h4 { font-weight: 620; font-size: 16px; margin: 0; }
-.client .commands { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .commands { max-width: 100%; min-width: 0; background: var(--bg-surface); border-color: var(--border-subtle); }
 .directory { display: none; }
 .directoryToggle { list-style: none; }
@@ -739,7 +801,6 @@
     font-size: 15px;
   }
 
-  .setupRow,
   .toolGroup {
     grid-template-columns: minmax(0, 1fr);
   }

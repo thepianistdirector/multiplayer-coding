@@ -94,6 +94,35 @@ describe('ordinary public documentation', () => {
     expect(searchDocumentation('account link').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
   });
 
+  it('distinguishes hosted setup and makes a read-only check available in the actual target client', async () => {
+    const html = renderToStaticMarkup(createElement(GuideMcpSetup));
+    const reference = await getFull().text();
+    expect(html).toContain('Copy server URL');
+    expect(html).toContain('Copy read-only check');
+    expect(html).toContain('href="https://chatgpt.com/plugins"');
+    for (const text of [html, reference, AGENT_SETUP_BRIEF]) {
+      expect(text).toContain('Codex Cloud');
+      expect(text).toContain('tanduna.projects.search');
+      expect(text).toContain('same workspace');
+      expect(text).toContain('invalid_scope');
+      expect(text).toContain('openid');
+    }
+    expect(html).toContain('No writes');
+    expect(html).toContain('Do not use the public website');
+    expect(html).toContain('Read-only');
+    expect(html).toContain('Refresh tools');
+    for (const term of ['Codex Cloud', 'invalid_scope', 'Read-only', 'Refresh tools']) {
+      expect(searchDocumentation(term).guides.map((guide) => guide.slug)).toContain('connect-through-mcp');
+    }
+  });
+
+  it('qualifies both local and hosted access wherever the beta setup is offered', async () => {
+    const html = renderToStaticMarkup(createElement(GuideMcpSetup));
+    for (const surface of [html, await getIndex().text(), await getFull().text()]) {
+      expect(surface).toMatch(/not verified.{0,100}end to end.{0,65}local and hosted clients/i);
+    }
+  });
+
   it('makes MCP setup reachable from the landing without promising automatic execution', () => {
     const html = renderToStaticMarkup(createElement(LandingPresentation, { viewer: null }));
     expect(html).toContain('href="/docs/connect-through-mcp"');

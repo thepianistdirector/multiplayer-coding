@@ -2,11 +2,21 @@
 
 Current contract: the tools listed below. Clients connect with standard MCP authorization: the endpoint names Tanduna's sign-in service (Clerk) as its authorization server, and Codex or Claude Code register themselves and sign in through the browser with PKCE. MCP does not expose the entire platform.
 
-Use the [public documentation](https://tanduna.com/docs), [MCP setup guide](https://tanduna.com/guide/connect-through-mcp), [agent index](https://tanduna.com/llms.txt), or [full guide and exact input schemas](https://tanduna.com/llms-full.txt). The public tool reference is generated from the same registry as the endpoint. Obtain the connected endpoint’s `tools/list` before relying on a tool name or schema.
+Use the [public documentation](https://tanduna.com/docs), [MCP setup guide](https://tanduna.com/docs/connect-through-mcp), [agent index](https://tanduna.com/llms.txt), or [full guide and exact input schemas](https://tanduna.com/llms-full.txt). The public tool reference is generated from the same registry as the endpoint. Obtain the connected endpoint’s `tools/list` before relying on a tool name or schema.
 
 Verification is specific: unit tests cover the bearer verifier (token, scope, audience, outage) and the protected-resource metadata; on staging, discovery, dynamic client registration and the authorize redirect were exercised with curl (2026-12-08). A real person's Codex or Claude Code session through the browser remains to be verified before this is claimed for production.
 
-## Setup
+## Choose the session that will use Tanduna
+
+### ChatGPT and Codex Cloud
+
+Open [Plugins](https://chatgpt.com/plugins) in the same workspace as your chat. Check for an existing Tanduna connection before adding a custom MCP server. Where the workspace supports one, use `https://tanduna.com/api/mcp` and OAuth. Review the requested access and sign in with your Tanduna account. A local CLI connection stays on that device. [OpenAI's plugin guide](https://learn.chatgpt.com/docs/plugins#check-a-plugin-in-an-existing-codex-cloud-chat) explains availability in existing chats.
+
+Return to the target chat and ask for the available tools. Copy the [read-only check](https://tanduna.com/docs/connect-through-mcp#check-connection) into that chat. Look for the tool result from `tanduna.projects.search`, even if it found no projects. The website, a connected badge or another session cannot prove a read here. Check client permissions and project access separately before writing.
+
+### Local terminal
+
+Check existing entries first. `codex mcp get tanduna` shows the current entry. Adding another with the same name replaces it. Use only your client's commands.
 
 Create your Tanduna account and choose your username on the website first. Sign in from the client with the same method (GitHub or email); an email account is not linked to a GitHub sign-in.
 
@@ -28,6 +38,8 @@ Distinguish transport/login failures from a tool result. A tool can return HTTP 
 
 | Failure | Recovery |
 | --- | --- |
+| Installed without tools | Check the workspace and connected account. Refresh tools on the existing plugin, then try discovery in your original chat. |
+| OAuth `invalid_scope` for `openid` | Ask the server operator to match the specific OAuth client and callback to its registration. Check that the requested OpenID scopes are enabled for that client. Share only the error name, never the redirect link. See [OpenAI authentication](https://developers.openai.com/plugins/build/auth#oidc-scopes) and [Clerk client scopes](https://clerk.com/docs/guides/configure/auth-strategies/oauth/how-clerk-implements-oauth#configure-default-scopes). |
 | Browser sign-in did not open or stalls | Run the login on the computer where the browser is; open the link the client prints. |
 | HTTP401 | Not signed in or the access expired and could not refresh. Run `codex mcp login tanduna` again, or Authenticate in `/mcp`. |
 | HTTP409 during connection | Resolve the account link on the Tanduna website before reconnecting. |

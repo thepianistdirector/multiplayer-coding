@@ -18,7 +18,7 @@ import styles from './Guide.module.css';
  * with one action each, any section-specific illustration, the honest limits,
  * and the neighbouring sections.
  */
-export function GuideSection({ section }: { section: GuideSectionData }) {
+export function GuideSection({ section, signedIn = false }: { section: GuideSectionData; signedIn?: boolean }) {
   const index = GUIDE_SECTIONS.findIndex((item) => item.slug === section.slug);
   const previous = index > 0 ? GUIDE_SECTIONS[index - 1] : null;
   const next = index >= 0 && index < GUIDE_SECTIONS.length - 1 ? GUIDE_SECTIONS[index + 1] : null;
@@ -43,14 +43,15 @@ export function GuideSection({ section }: { section: GuideSectionData }) {
         <p className={styles.lede}>{section.lede}</p>
         {section.slug === 'work-with-your-agent' ? <AgentSetupButton /> : null}
         <p className={styles.meta}>
-          {section.steps.length} steps
+          {section.extra === 'mcp-setup' ? 'Sign in through your browser' : `${section.steps.length} steps`}
           {upcomingCount > 0 ? <> · {upcomingCount} marked upcoming</> : null}
         </p>
         <nav className={styles.jumps} aria-label="On this page">
-          <a href="#steps-title">Steps</a>
+          <a href="#steps-title">{section.extra === 'mcp-setup' ? 'Get started' : 'Steps'}</a>
           {section.extra === 'mcp-setup' ? (
             <>
-              <a href="#mcp-setup-title">Client commands</a>
+              <a href="#mcp-setup-title">Choose client</a>
+              <a href="#check-connection">Test a read</a>
               <a href="#connection-recovery">Troubleshooting</a>
             </>
           ) : null}
@@ -60,57 +61,59 @@ export function GuideSection({ section }: { section: GuideSectionData }) {
         </nav>
       </header>
 
-      <section className={styles.section} aria-labelledby="needs-title">
-        <h2 id="needs-title" className={styles.sectionTitle}>
-          Before you start
-        </h2>
-        <ul className={styles.plainList}>
-          {section.needs.map((need) => (
-            <li key={need}>{need}</li>
-          ))}
-        </ul>
-      </section>
+      {section.extra === 'mcp-setup' ? <GuideMcpSetup signedIn={signedIn} /> : (
+        <>
+          <section className={styles.section} aria-labelledby="needs-title">
+            <h2 id="needs-title" className={styles.sectionTitle}>
+              Before you start
+            </h2>
+            <ul className={styles.plainList}>
+              {section.needs.map((need) => (
+                <li key={need}>{need}</li>
+              ))}
+            </ul>
+          </section>
 
-      <section className={styles.section} aria-labelledby="steps-title">
-        <h2 id="steps-title" className={styles.sectionTitle}>
-          Steps
-        </h2>
-        <ol className={styles.steps}>
-          {section.steps.map((step, position) => (
-            <li key={step.title} className={styles.step} data-upcoming={step.upcoming ? 'true' : undefined}>
-              <span className={styles.stepNumber} aria-hidden="true">
-                {position + 1}
-              </span>
-              <div className={styles.stepBody}>
-                <h3 id={`step-${position + 1}`} className={styles.stepTitle}>
-                  {step.title}
-                  {step.upcoming ? <Tag tone="info">Upcoming</Tag> : null}
-                  {step.beta ? <Tag tone="accent">Beta</Tag> : null}
-                </h3>
-                <p className={styles.stepText}>{step.body}</p>
-                {step.action || step.secondaryActions ? (
-                  <div className={styles.stepActions}>
-                    {step.action ? (
-                      <Link href={step.action.href} className={`td-btn td-btn-sm ${styles.stepAction ?? ''}`}>
-                        {step.action.label}
-                        <Icon name="arrow-right" size={12} />
-                      </Link>
+          <section className={styles.section} aria-labelledby="steps-title">
+            <h2 id="steps-title" className={styles.sectionTitle}>
+              Steps
+            </h2>
+            <ol className={styles.steps}>
+              {section.steps.map((step, position) => (
+                <li key={step.title} className={styles.step} data-upcoming={step.upcoming ? 'true' : undefined}>
+                  <span className={styles.stepNumber} aria-hidden="true">
+                    {position + 1}
+                  </span>
+                  <div className={styles.stepBody}>
+                    <h3 id={`step-${position + 1}`} className={styles.stepTitle}>
+                      {step.title}
+                      {step.upcoming ? <Tag tone="info">Upcoming</Tag> : null}
+                      {step.beta ? <Tag tone="accent">Beta</Tag> : null}
+                    </h3>
+                    <p className={styles.stepText}>{step.body}</p>
+                    {step.action || step.secondaryActions ? (
+                      <div className={styles.stepActions}>
+                        {step.action ? (
+                          <Link href={step.action.href} className={`td-btn td-btn-sm ${styles.stepAction ?? ''}`}>
+                            {step.action.label}
+                            <Icon name="arrow-right" size={12} />
+                          </Link>
+                        ) : null}
+                        {step.secondaryActions?.map((link) => (
+                          <Link key={link.href} href={link.href} className={styles.stepSecondary}>
+                            {link.label}
+                          </Link>
+                        ))}
+                      </div>
                     ) : null}
-                    {step.secondaryActions?.map((link) => (
-                      <Link key={link.href} href={link.href} className={styles.stepSecondary}>
-                        {link.label}
-                      </Link>
-                    ))}
+                    {step.note ? <p className={styles.stepNote}>{step.note}</p> : null}
                   </div>
-                ) : null}
-                {step.note ? <p className={styles.stepNote}>{step.note}</p> : null}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {section.extra === 'mcp-setup' ? <GuideMcpSetup /> : null}
+                </li>
+              ))}
+            </ol>
+          </section>
+        </>
+      )}
       {section.extra === 'creator-plans' ? <CreatorPlans /> : null}
       {section.extra === 'prepared-projects' ? <PreparedProjects /> : null}
 

@@ -1,10 +1,10 @@
-import { MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from './mcp-guide-content';
+import { MCP_VERIFICATION, MCP_ENDPOINT, MCP_PLUGINS_URL, MCP_HOSTED_STEPS, MCP_READ_CHECK, MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from './mcp-guide-content';
 import { AGENT_SETUP_BRIEF } from './agent-setup-brief';
 import { GUIDE_SECTIONS, GUIDE_GLOSSARY, PREPARED_PROJECTS, PREPARED_PROJECTS_LICENSE, CREATOR_PLAN_QUOTE, guideHref, type GuideSectionData } from '../components/tanduna/GuideContent';
 import { MCP_DEPRECATED_ARGUMENTS, TANDUNA_MCP_TOOLS } from './mcp-tools';
 
 export const DOCS_ORIGIN = 'https://tanduna.com';
-export const MCP_STATUS = `Connect Codex or Claude Code by adding the Tanduna MCP endpoint to your client and signing in through Tanduna’s page in your browser. The current catalogue contains ${TANDUNA_MCP_TOOLS.length} scoped tools. Confirm the connection inside your chosen client before relying on it.`;
+export const MCP_STATUS = `Try the setup for your client by adding the Tanduna MCP endpoint and signing in through Tanduna’s page in your browser. ${MCP_VERIFICATION} The current catalogue contains ${TANDUNA_MCP_TOOLS.length} scoped tools. Confirm the connection inside your chosen client before relying on it.`;
 /** One argument name per concept across every MCP tool (TD-106). */
 export const MCP_ARGUMENT_NAMES: readonly { name: string; meaning: string }[] = [
   { name: 'projectSlug', meaning: 'the project, including the slug of a new project' },
@@ -26,10 +26,17 @@ export function mcpArgumentNamesMarkdown(): string {
 
 export const BETA_POLICY = 'During beta, everyone may create unlimited public and private projects for free. Public projects created during beta stay free after it. Reading and joining are free. Nothing is charged during beta.';
 const MCP_SETUP = [
-  'Create your Tanduna account and choose your username on the website first. Then add the endpoint to your client and sign in through your browser:',
+  'Create your Tanduna account and choose your username on the website first. Use the same account to approve the connection in your browser.',
+  '#### ChatGPT and Codex Cloud',
+  '[Plugins](' + MCP_PLUGINS_URL + ') · Server URL `' + MCP_ENDPOINT + '`',
+  MCP_HOSTED_STEPS.map((step, index) => `${index + 1}. ${step}`).join('\n'),
+  '#### Local terminal',
+  'Use only the commands for your client. Check existing entries before adding a server.',
   '```sh\n' + MCP_CONNECT_COMMANDS.join('\n') + '\n```',
   'Check the connection:\n\n```sh\n' + MCP_CHECK_COMMAND + '\n```',
+  '#### Read-only check in your target session',
   MCP_CONNECTION_CHECK,
+  '> ' + MCP_READ_CHECK,
   MCP_CLIENT_SESSIONS,
   'Tanduna uses standard MCP authorization: the endpoint publishes its protected-resource metadata, and your client registers itself and signs in with PKCE through Tanduna’s sign-in service. Tanduna sign-in does not sign into your agent provider, link accounts or connect a repository.',
   ...MCP_RECOVERY.map(item => `- **${item.problem}:** ${item.action}`),
@@ -38,7 +45,7 @@ const MCP_SETUP = [
 export const DOCS_QUICKSTART = [
   { title: 'Find a project', body: 'Explore public projects and read their roadmaps. You can do this before signing up.', href: '/projects', action: 'Explore projects' },
   { title: 'Claim a quest', body: 'Choose a ready quest. Check the allowed files and acceptance criteria before claiming it.', href: '/quests?open=1', action: 'See ready quests' },
-  { title: 'Bring your agent', body: 'Download the brief or connect Codex or Claude Code through MCP. Run the work locally.', href: '/docs/connect-through-mcp', action: 'Connect your agent' },
+  { title: 'Bring your agent', body: 'Download a brief or connect your coding agent in a terminal or a supported hosted chat.', href: '/docs/connect-through-mcp', action: 'Connect your agent' },
 ] as const;
 
 export function searchDocumentation(query: string) {
