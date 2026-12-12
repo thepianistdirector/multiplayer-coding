@@ -63,7 +63,10 @@ describe('claim rules on the web', () => {
   it('says how long a claim lasts', async () => {
     const task = await quest();
     await app.claimTask('usr_alice', task.id);
-    expect(await page(alice, task.id)).toContain('unless a pull request is open');
+    const holder = await page(alice, task.id);
+    expect(holder).toContain('unless a pull request is open or merged');
+    expect(holder).toContain('your linked GitHub account');
+    expect(await page(bob, task.id)).toContain('the holder’s linked GitHub account');
   });
 
   it('says why a fourth claim is refused', async () => {
