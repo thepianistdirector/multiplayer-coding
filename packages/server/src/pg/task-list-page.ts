@@ -12,18 +12,21 @@ export const CANDIDATE = `t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL 
   AND e.state IN ('PUBLISHED', 'LEGACY_UNREVIEWED')`;
 export const UNFINISHED = `pt.status IS DISTINCT FROM 'DONE' AND pt.status IS DISTINCT FROM 'CANCELLED'`;
 
-/**
- * A quest a contributor can claim now: published, unheld, every prerequisite done or cancelled.
- * Reads `tasks t` and `task_publication_entries e`.
- */
-export const CLAIMABLE = `(${CANDIDATE}
-  AND NOT EXISTS (
-    SELECT 1 FROM task_publications tp
-    CROSS JOIN LATERAL jsonb_array_elements(tp.request->'snapshot'->'tasks') d(item)
-    CROSS JOIN LATERAL jsonb_array_elements_text(d.item->'dependsOnTaskIds') dep(id)
-    LEFT JOIN tasks pt ON pt.id = dep.id
-    WHERE tp.id = e.publication_id AND d.item->>'taskId' = t.id
-      AND ${UNFINISHED}))`;
+/** Effective prerequisites from the current entry. A missing published target is unfinished. */
+export const OPEN_PREREQUISITES = `SELECT dep.id FROM jsonb_array_elements_text(COALESCE(
+      (SELECT quest_plan_override(l.content,t.id,e.publication_id,t.supersession)->'dependsOnQuestIds'
+       FROM project_quest_plans l WHERE l.project_id=t.project_id AND e.state='PUBLISHED'),
+      (SELECT d.item->'dependsOnTaskIds' FROM task_publications tp
+       CROSS JOIN LATERAL jsonb_array_elements(tp.request->'snapshot'->'tasks') d(item)
+       WHERE tp.id=e.publication_id AND tp.project_id=t.project_id AND d.item->>'taskId'=t.id LIMIT 1),
+      '[]'::jsonb)) dep(id)
+    LEFT JOIN tasks pt ON pt.id=dep.id AND pt.project_id=t.project_id AND EXISTS (
+      SELECT 1 FROM task_publication_entries pe WHERE pe.task_id=pt.id AND pe.project_id=t.project_id
+        AND pe.state IN ('PUBLISHED','LEGACY_UNREVIEWED'))
+    WHERE ${UNFINISHED}`;
+
+/** Reads tasks t and task_publication_entries e in the same statement. */
+export const CLAIMABLE = `(${CANDIDATE} AND NOT EXISTS (${OPEN_PREREQUISITES}))`;
 
 /** The task columns a summary shows (no body, fence detail or planning evidence), read by key from fields. */
 const TASK_SUMMARY_COLUMNS = `t.id, t.project_id, t.title, t.status, t.revision, t.revision_hash,
@@ -37,46 +40,68 @@ export async function taskPublicationDetails(tx: PoolClient, projectId: string, 
 }
 
 /** Read only the placement and provenance of the requested tasks, under the caller's row policies. */
-async function pagePublications(
+export async function pagePublications(
   tx: PoolClient,
   projectId: string | null,
-  ids: string[],
+  ids: string[] | null,
   includeDates = false,
 ): Promise<Map<string, TaskPublicationSummary>> {
-  if (!ids.length) return new Map();
+  if (ids?.length === 0 || (ids === null && projectId === null)) return new Map();
   const result = await tx.query(
-    `
-    SELECT e.task_id, e.state, e.publication_id,
-      p.review->>'status' AS review_status,
-      CASE WHEN p.review->>'status' IN ('PASSED', 'CHANGES_REQUESTED') THEN p.review->'evidence'->>'kind' END AS evidence_kind,
-      p.request->>'snapshotHash' AS snapshot_hash,
-      detail.ordinality AS roadmap_position, detail.item->'dependsOnTaskIds' AS dependencies,
-      wave.item->>'id' AS wave_id, wave.item->>'name' AS wave_name, wave.ordinality AS wave_position,
-      wave.item->>'startsOn' AS starts_on, wave.item->>'endsOn' AS ends_on
-    FROM task_publication_entries e
-    LEFT JOIN task_publications p ON p.id = e.publication_id AND p.project_id = e.project_id
-    LEFT JOIN LATERAL (
-      SELECT item, ordinality FROM jsonb_array_elements(p.request->'snapshot'->'tasks') WITH ORDINALITY AS d(item, ordinality)
-      WHERE item->>'taskId' = e.task_id LIMIT 1
-    ) detail ON true
-    LEFT JOIN LATERAL (
-      SELECT item, ordinality FROM jsonb_array_elements(
-        CASE WHEN p.request->'snapshot'->>'schemaVersion' IN ('2', '3') THEN p.request->'snapshot'->'waves' ELSE '[]'::jsonb END
-      ) WITH ORDINALITY AS w(item, ordinality)
-      WHERE item->>'id' = detail.item->>'waveId' LIMIT 1
-    ) wave ON true
-    WHERE ($1::text IS NULL OR e.project_id = $1) AND e.task_id = ANY($2::text[])`,
+    `WITH selected AS MATERIALIZED (
+      SELECT e.task_id,e.project_id,e.state,e.publication_id,t.revision,
+        CASE WHEN e.state='PUBLISHED' THEN quest_plan_override(l.content,t.id,e.publication_id,t.supersession)
+          ELSE '{}'::jsonb END AS patch,l.project_id AS modified
+      FROM task_publication_entries e JOIN tasks t ON t.id=e.task_id AND t.project_id=e.project_id
+      LEFT JOIN project_quest_plans l ON l.project_id=e.project_id
+      WHERE ($1::text IS NULL OR e.project_id=$1) AND ($2::text[] IS NULL OR e.task_id=ANY($2))
+    ), layouts AS MATERIALIZED (
+      SELECT id,current_quest_waves(id) AS waves FROM (
+        SELECT DISTINCT modified AS id FROM selected WHERE modified IS NOT NULL
+      ) edited
+    ), plans AS MATERIALIZED (
+      SELECT p.id,p.project_id,p.review->>'status' AS review_status,
+        CASE WHEN p.review->>'status' IN ('PASSED','CHANGES_REQUESTED') THEN p.review->'evidence'->>'kind' END AS evidence_kind,
+        p.request->>'snapshotHash' AS snapshot_hash,p.request->'snapshot' AS snapshot
+      FROM task_publications p WHERE p.id IN (SELECT publication_id FROM selected)
+    ), details AS MATERIALIZED (
+      SELECT p.id,d.item->>'taskId' AS task_id,d.item->>'revision' AS reviewed_revision,d.ordinality,d.item->'dependsOnTaskIds' AS deps,
+        CASE WHEN p.snapshot->>'schemaVersion' IN ('2','3') THEN d.item->>'waveId' END AS wave_id
+      FROM plans p CROSS JOIN LATERAL jsonb_array_elements(p.snapshot->'tasks') WITH ORDINALITY d(item,ordinality)
+    ), waves AS (
+      SELECT p.id,w.item->>'id' AS wave_id,w.item||jsonb_build_object('position',w.ordinality) AS wave
+      FROM plans p CROSS JOIN LATERAL jsonb_array_elements(p.snapshot->'waves') WITH ORDINALITY w(item,ordinality)
+      WHERE p.snapshot->>'schemaVersion' IN ('2','3')
+    )
+    SELECT DISTINCT ON (s.task_id) s.task_id,s.state,s.publication_id,
+      p.review_status,p.evidence_kind,p.snapshot_hash,d.ordinality AS roadmap_position,
+      COALESCE(s.patch->'dependsOnQuestIds',d.deps) AS dependencies,
+      CASE WHEN s.patch ? 'dependsOnQuestIds' THEN d.deps END AS reviewed_deps,
+      CASE WHEN l.waves IS NOT NULL AND s.state='PUBLISHED'
+        THEN l.waves->(CASE WHEN s.patch ? 'waveKey' THEN s.patch->>'waveKey' ELSE quest_wave_key(p.id,d.wave_id) END)
+        ELSE w.wave END AS wave,
+      d.reviewed_revision IS NOT NULL AND d.reviewed_revision<>s.revision::text AS edited,
+      l.waves IS NOT NULL AND s.state='PUBLISHED' AS adjusted
+    FROM selected s
+    LEFT JOIN plans p ON p.id=s.publication_id AND p.project_id=s.project_id
+    LEFT JOIN details d ON d.id=p.id AND d.task_id=s.task_id
+    LEFT JOIN waves w ON w.id=p.id AND w.wave_id=d.wave_id
+    LEFT JOIN layouts l ON l.id=s.project_id
+    ORDER BY s.task_id,d.ordinality`,
     [projectId, ids],
   );
   return new Map(
     result.rows.map((row) => [
       String(row.task_id),
       {
-        wave: row.wave_id == null ? null : {
-          id: String(row.wave_id), name: String(row.wave_name), position: Number(row.wave_position),
-          ...(includeDates && row.starts_on != null ? { startsOn: String(row.starts_on) } : {}),
-          ...(includeDates && row.ends_on != null ? { endsOn: String(row.ends_on) } : {}),
+        wave: row.wave == null ? null : {
+          id: String(row.wave.id), name: String(row.wave.name), position: Number(row.wave.position),
+          ...(row.wave.key ? { key: String(row.wave.key) } : {}),
+          ...(includeDates && row.wave.startsOn != null ? { startsOn: String(row.wave.startsOn) } : {}),
+          ...(includeDates && row.wave.endsOn != null ? { endsOn: String(row.wave.endsOn) } : {}),
         },
+        ...(row.reviewed_deps ? { reviewedDependsOnTaskIds: row.reviewed_deps as string[] } : {}),
+        ...(row.adjusted ? { planAdjusted: true, editedAfterReview: row.edited === true } : {}),
         state: row.state as TaskPublicationSummary['state'],
         publicationId: row.publication_id as string | null,
         reviewStatus: row.review_status as TaskPublicationSummary['reviewStatus'],

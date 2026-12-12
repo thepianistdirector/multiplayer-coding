@@ -255,7 +255,71 @@ const roadmapSchema: JsonObject = {
   description: 'The complete roadmap, or null to remove it.',
 };
 
-const PROJECT_CHANGES = ['story', 'identity', 'category', 'roadmap', 'addImage', 'removeImage'] as const;
+const versionSchema = { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'The exact questPlan.version you read.' };
+const day = { anyOf: [{ type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }, { type: 'null' }], description: 'Calendar day in YYYY-MM-DD, or null to clear.' };
+const planEdits = {
+  ...objectSchema({
+    waves: { type: 'array', maxItems: 64, items: objectSchema({
+      action: { type: 'string', enum: ['add', 'edit', 'remove'] },
+      key: stringSchema('Use the saved key. For add use new: followed by 1–60 lowercase letters, digits, underscores or hyphens, starting with a letter or digit.', 80),
+      name: stringSchema('Required for add. Removing a wave only accepts action and key and requires it to be empty.', 80),
+      startsOn: day, endsOn: day,
+    }, ['action', 'key']) },
+    waveOrder: { type: 'array', uniqueItems: true, maxItems: 512, items: stringSchema('Wave key.', 80),
+      description: 'Optional complete order after additions and removals. A protected quest fixes its wave’s name, dates and position.' },
+    quests: { type: 'array', maxItems: 100, items: {
+      ...objectSchema({
+        questId: questScope.questId,
+        waveKey: { anyOf: [stringSchema('Destination wave key, including one being added.', 80), { type: 'null' }],
+          description: 'Omit to keep the wave. Null moves the quest outside waves.' },
+        dependsOnQuestIds: { type: 'array', uniqueItems: true, maxItems: 100, items: questScope.questId,
+          description: 'Published IDs in this project. Omit to keep prerequisites. An explicit list replaces them, including [] to clear.' },
+      }, ['questId']), minProperties: 2,
+    } },
+  }),
+  minProperties: 1,
+  description: 'At most 64 KiB. Use only editable quests. Never rewrite a review, claim, requirement or narrative.',
+};
+const planRead = {
+  ...objectSchema({
+    expectedVersion: versionSchema, edits: planEdits,
+    offset: { type: 'integer', minimum: 0, description: 'Use nextOffset with the same expectedVersion to continue the read.' },
+    limit: { type: 'integer', minimum: 1, maximum: 100, default: 50 },
+  }),
+  description: 'An empty object reads the current waves and a page of quests. For a preview send only expectedVersion and edits. No write.',
+  oneOf: [{ not: { required: ['edits'] } }, { required: ['expectedVersion', 'edits'], maxProperties: 2 }],
+};
+const planSave = {
+  ...objectSchema({
+    expectedVersion: versionSchema, edits: planEdits,
+    previewDigest: { ...versionSchema, description: 'questPlan.digest from your preview of the identical edits. Obtain agreement before saving.' },
+  }, ['expectedVersion', 'edits', 'previewDigest']),
+  description: 'Save one previewed wave or prerequisite change. Check capabilities.questPlan.canSave first.',
+};
+
+function planToken(value: unknown, key: string) {
+  if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value))
+    throw new ToolInputError(`Use the exact ${key} from tanduna.projects.get`);
+  return value;
+}
+
+function readQuestPlan(value: unknown) {
+  const plan = record(value, 'questPlan');
+  if (plan.edits !== undefined) {
+    exactKeys(plan, ['expectedVersion', 'edits']);
+    return { expectedVersion: planToken(plan.expectedVersion, 'version'), edits: record(plan.edits, 'edits') };
+  }
+  exactKeys(plan, ['expectedVersion', 'limit', 'offset']);
+  const offset = plan.offset === undefined ? 0 : plan.offset;
+  if (typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0 || (offset && !plan.expectedVersion))
+    throw new ToolInputError('Use nextOffset with the same expectedVersion for later pages');
+  return {
+    offset, limit: plan.limit === undefined ? 50 : conversationLimit(plan.limit),
+    ...(plan.expectedVersion === undefined ? {} : { expectedVersion: planToken(plan.expectedVersion, 'version') }),
+  };
+}
+
+const PROJECT_CHANGES = ['story', 'identity', 'category', 'roadmap', 'questPlan', 'addImage', 'removeImage'] as const;
 
 async function addProjectImage(app: AppContract, actorId: string, slug: string, input: JsonObject) {
   exactKeys(input, ['imageUrl', 'imageBase64', 'contentType', 'altText', 'caption', 'cover']);
@@ -311,27 +375,34 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.get',
       title: 'Read a Tanduna project',
-      description: `Read one visible project with its campaign, members, repository, images and roadmap. membershipRole is your direct role on this project or null if you have no direct membership. It does not confirm write access. Roles include ${PROJECT_ROLES.join(', ')}. Image 0 is the discovery cover. Use roadmap.updatedAt as expectedUpdatedAt to replace the roadmap with tanduna.projects.update. Use repository.connectionId for a quest’s fields.repositoryId. The repository is null if none is connected.`,
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200) }, ['projectSlug']),
+      description: `Read one visible project with its campaign, members, repository, images and roadmap. membershipRole is your direct role on this project or null if you have no direct membership. It does not confirm write access. Check capabilities.questPlan. Pass questPlan: {} for the version and editable quests, or questPlan with expectedVersion and edits for a read-only preview. Roles include ${PROJECT_ROLES.join(', ')}. Image 0 is the discovery cover. Use roadmap.updatedAt as expectedUpdatedAt to replace the roadmap with tanduna.projects.update. Use repository.connectionId for a quest’s fields.repositoryId. The repository is null if none is connected.`,
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), questPlan: planRead }, ['projectSlug']),
       annotations: readAnnotations,
     },
     mutates: false,
     async run({ app, actorId }, value) {
       const input = record(value);
-      exactKeys(input, ['projectSlug']);
+      exactKeys(input, ['projectSlug', 'questPlan']);
       const slug = text(input.projectSlug, 'projectSlug', 200);
-      const [campaign, workspace, connection, media, roadmap] = await Promise.all([
+      if (input.questPlan !== undefined) {
+        const request = readQuestPlan(input.questPlan);
+        const questPlan = await app.getQuestPlan(actorId, slug, request);
+        return { projectSlug: slug, questPlan, capabilities: { questPlan: await app.getQuestPlanCapability(actorId, slug) } };
+      }
+      const [campaign, workspace, connection, media, roadmap, capability] = await Promise.all([
         app.getProjectCampaignContent(slug, actorId),
         app.loadProjectWorkspace(slug, actorId),
         app.getProjectRepositoryConnection(slug, actorId),
         app.listProjectMedia(slug, actorId),
         app.getProjectRoadmap(slug, actorId),
+        app.getQuestPlanCapability(actorId, slug),
       ]);
       const member = workspace.members.find((entry) => entry.userId === actorId);
       return {
         project: campaign.project,
         campaign: { cover: campaign.cover, links: campaign.links, storySections: campaign.storySections },
         members: workspace.members,
+        capabilities: { questPlan: capability },
         membershipRole: PROJECT_ROLES.find((role) => role === member?.role) ?? null,
         repository: connection
           ? {
@@ -519,7 +590,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.update',
       title: 'Change a project',
-      description: 'Project owners and admins change one thing per call; send exactly one of story, identity, category, roadmap, addImage or removeImage. Read tanduna.projects.get first: every change except an image is compared with what you read, and a stale value is refused. Obtain the person’s agreement first, and after an uncertain result read the project before retrying.',
+      description: 'Project owners and admins change one thing per call; send exactly one of story, identity, category, roadmap, questPlan, addImage or removeImage. Read tanduna.projects.get first: every change except an image is compared with what you read, and a stale value is refused. Obtain the person’s agreement first, and after an uncertain result read the project before retrying.',
       inputSchema: { ...objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         story: { ...objectSchema({
@@ -534,6 +605,7 @@ const tools: RegisteredTool[] = [
           expected: { type: 'string', description: 'project.category from the latest read, byte for byte.' },
           content: stringSchema('New category.', PROJECT_CATEGORY_MAX),
         }, ['expected', 'content']), description: 'The free-text category the project list and the quest board filter by. Short lowercase words read best, such as games or developer tools.' },
+        questPlan: planSave,
         roadmap: { ...objectSchema({
           expectedUpdatedAt: { anyOf: [{ type: 'integer', minimum: 1 }, { type: 'null' }], description: 'roadmap.updatedAt from the latest read, or null when none is saved.' },
           content: roadmapSchema,
@@ -555,7 +627,7 @@ const tools: RegisteredTool[] = [
       const input = record(value);
       exactKeys(input, ['projectSlug', ...PROJECT_CHANGES]);
       const changes = PROJECT_CHANGES.filter((key) => input[key] !== undefined);
-      if (changes.length !== 1) throw new ToolInputError('Send exactly one of story, identity, category, roadmap, addImage or removeImage.');
+      if (changes.length !== 1) throw new ToolInputError('Send exactly one of story, identity, category, roadmap, questPlan, addImage or removeImage.');
       const change = changes[0]!;
       const slug = text(input.projectSlug, 'projectSlug', 200);
       const body = record(input[change], change);
@@ -573,6 +645,12 @@ const tools: RegisteredTool[] = [
           const project = await app.updateProjectCategory(actorId, slug, parseUpdateProjectCategoryInput({ expected: body.expected, content: body.content }));
           return { project: { slug: project.slug, category: project.category } };
         }
+        case 'questPlan':
+          exactKeys(body, ['expectedVersion', 'edits', 'previewDigest']);
+          return { questPlan: await app.updateQuestPlan(actorId, slug, {
+            expectedVersion: planToken(body.expectedVersion, 'version'), edits: record(body.edits, 'edits'),
+            previewDigest: planToken(body.previewDigest, 'preview digest'),
+          }) };
         case 'roadmap':
           exactKeys(body, ['expectedUpdatedAt', 'content']);
           return { roadmap: await app.updateProjectRoadmap(actorId, slug, parseUpdateProjectRoadmapInput({ expectedUpdatedAt: body.expectedUpdatedAt, roadmap: body.content })) };
@@ -914,8 +992,9 @@ export async function callTandunaMcpTool(
     const result = await tool.run(context, argumentsValue);
     mutationReturned = tool.mutates;
     if (tool.mutates) {
+      // An uncertain acknowledgement may still follow a committed database write.
+      if (name.startsWith('tanduna.quests.') || name === 'tanduna.projects.update') clearPublicReadCache();
       await context.saveApp(context.app);
-      if (name.startsWith('tanduna.quests.')) clearPublicReadCache();
     }
     return success(result);
   } catch (error) {

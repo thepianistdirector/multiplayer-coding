@@ -241,11 +241,11 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           </div>
           <dl className={styles.facts}>
             <Fact label="Quest ID"><code className={styles.mono}>{task.id}</code></Fact>
-            {workStatus === stamp.label ? null : <Fact label="Status">{workStatus}</Fact>}
+            {workStatus === stamp.label ? null : <Fact label={hold ? 'Saved status' : 'Status'}>{workStatus}</Fact>}
             <Fact label="Revision">Revision {task.revision}</Fact>
             <Fact label="License">{licenseLabel(project.licenseSpdx)}</Fact>
             {publication?.wave ? <Fact label="Wave">{`${publication.wave.position}. ${publication.wave.name}`}</Fact> : null}
-            {publication?.roadmapPosition != null ? <Fact label="Roadmap position">{publication.roadmapPosition}</Fact> : null}
+            {publication?.roadmapPosition != null ? <Fact label={publication.planAdjusted ? 'Original position' : 'Roadmap position'}>{publication.roadmapPosition}</Fact> : null}
             {publication?.dependsOnTaskIds.length ? <Fact label="Prerequisites"><CodeList values={publication.dependsOnTaskIds} /></Fact> : null}
             {task.modelRequirement ? <Fact label="Model instructions"><ModelRequirementList requirement={task.modelRequirement} /><ModelInstructionHelp /></Fact> : null}
             {repositoryLink ? <Fact label="Repository">{repositoryLink}</Fact> : fields.repositoryId !== null ? <Fact label="Repository ID"><code className={styles.mono}>{fields.repositoryId}</code></Fact> : null}

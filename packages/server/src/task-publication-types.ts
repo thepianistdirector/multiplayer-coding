@@ -62,8 +62,12 @@ export interface SubmitTaskPublicationInput {
 }
 
 export interface TaskPublicationSummary {
-  /** Null for legacy/version1 content. Always derived from the frozen snapshot. */
-  wave?: { id: string; name: string; position: number } | null;
+  /** Current placement. A key disambiguates local wave IDs across publications. */
+  wave?: ({ id: string; key?: string; name: string; position: number } & import('./wave-dates.js').WaveDates) | null;
+  /** Where live dependencies differ, keep the historical review separate. */
+  reviewedDependsOnTaskIds?: readonly string[];
+  planAdjusted?: boolean;
+  editedAfterReview?: boolean;
   state: TaskPublicationEntryState;
   publicationId: string | null;
   reviewStatus: TaskPublicationReviewState['status'] | null;

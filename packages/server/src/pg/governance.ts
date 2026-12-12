@@ -16,7 +16,7 @@ import { withActor, withService } from './client.js';
 import { questGauntletSettingsFor, saveQuestGauntletSettings } from './gauntlet-settings.js';
 import { requireGauntletSettings } from '../gauntlet.js';
 import { joinCommunityTx } from './social.js';
-import { CLAIMABLE, taskPublicationDetails } from './task-list-page.js';
+import { CLAIMABLE, OPEN_PREREQUISITES, taskPublicationDetails } from './task-list-page.js';
 
 function asText(value: unknown, field: string): string {
   if (typeof value === 'string') return value;
@@ -651,12 +651,8 @@ export async function claimTask(
     requireClaimablePublicationState(publication.rows[0]?.state);
     if (task.status === 'CLAIMED' && task.claim?.userId === userId && now() - task.claim.claimedAt < CLAIM_LASTS_MS) return task;
     const open = await tx.query<{ id: string }>(
-      `SELECT dep.id FROM task_publication_entries e
-       JOIN task_publications p ON p.id = e.publication_id
-       CROSS JOIN LATERAL jsonb_array_elements(p.request->'snapshot'->'tasks') d(item)
-       CROSS JOIN LATERAL jsonb_array_elements_text(d.item->'dependsOnTaskIds') dep(id)
-       LEFT JOIN tasks pt ON pt.id = dep.id
-       WHERE e.task_id = $1 AND d.item->>'taskId' = $1 AND pt.status IS DISTINCT FROM 'DONE' AND pt.status IS DISTINCT FROM 'CANCELLED'`,
+      `SELECT pending.id FROM tasks t JOIN task_publication_entries e ON e.task_id=t.id
+       CROSS JOIN LATERAL (${OPEN_PREREQUISITES}) pending WHERE t.id=$1`,
       [task.id],
     );
     requireClosedPrerequisites(open.rows.map((row) => row.id));

@@ -26,6 +26,7 @@ import type {
   TaskRevisionFields,
 } from '@multiplayer/domain';
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
+import type { QuestPlanCapability, QuestPlanRead, QuestPlanSave, QuestPlanPreview, QuestPlanPage, SavedQuestPlan } from './quest-plan.js';
 import type { TaskWorkBrief } from './task-work-brief.js';
 import type { ClerkIdentity } from './auth/clerk-provider.js';
 import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, Notification, Organization, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
@@ -294,6 +295,9 @@ export interface AppContract {
    */
   listPublicProjectCards(projectIds: string[]): Promise<PublicProjectCard[]>;
   /** The project's long-term roadmap for people, readable by anyone who can view the project. */
+  getQuestPlanCapability(actorId: string, projectSlug: string): Promise<QuestPlanCapability>;
+  getQuestPlan(actorId: string, projectSlug: string, input: QuestPlanRead): Promise<QuestPlanPage | QuestPlanPreview>;
+  updateQuestPlan(actorId: string, projectSlug: string, input: QuestPlanSave): Promise<SavedQuestPlan>;
   getProjectRoadmap(projectSlug: string, viewerId: string | null): Promise<ProjectRoadmapView>;
   /** Replace (or with roadmap null, remove) the roadmap. Requires project.configure; a stale expectedUpdatedAt is a CONFLICT. */
   updateProjectRoadmap(actorId: string, projectSlug: string, input: UpdateProjectRoadmapInput): Promise<ProjectRoadmapView>;

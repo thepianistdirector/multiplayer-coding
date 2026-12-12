@@ -1,4 +1,4 @@
-import { MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY } from '../../lib/mcp-guide-content';
+import { MCP_TASK_DISCOVERY, MCP_QUEST_PLAN, MCP_WRITE_RECOVERY } from '../../lib/mcp-guide-content';
 import Link from 'next/link';
 import { AgentSetupButton } from './AgentSetupButton';
 import { BETA_POLICY, DOCS_QUICKSTART, MCP_STATUS, searchDocumentation } from '../../lib/docs-reference';
@@ -103,6 +103,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
             ))}
           </ul>
           <p className={styles.note}>{MCP_TASK_DISCOVERY}</p>
+          <p className={styles.note}>{MCP_QUEST_PLAN}</p>
           <p className={styles.note}>{MCP_WRITE_RECOVERY}</p>
           <p className={styles.note}>Use returned project and task IDs. Read a quest before updating it: the MCP update tool replaces its complete revision fields. Claim and release quests in the web workspace or through the corresponding MCP tools.</p>
         </section>

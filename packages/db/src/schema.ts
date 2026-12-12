@@ -137,6 +137,19 @@ export const projects = pgTable(
   (table) => [uniqueIndex('projects_slug_idx').on(table.slug)],
 );
 
+export const projectQuestPlans = pgTable('project_quest_plans', {
+  projectId: text('project_id')
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  generation: bigint('generation', { mode: 'bigint' }).notNull(),
+  content: jsonb('content').notNull(),
+});
+
+export const questPlanRelease = pgTable('quest_plan_release', {
+  singleton: boolean('singleton').primaryKey().default(true),
+  enabled: boolean('enabled').notNull().default(false),
+});
+
 export const projectRoadmaps = pgTable('project_roadmaps', {
   projectId: text('project_id')
     .primaryKey()
@@ -291,6 +304,7 @@ export const votes = pgTable(
 );
 
 export const tasks = pgTable('tasks', {
+  questPlanGeneration: bigint('quest_plan_generation', { mode: 'bigint' }).notNull().default(0n),
   planningRequirements: jsonb('planning_requirements'),
   planningSourceEvidence: jsonb('planning_source_evidence'),
   supersession: jsonb('supersession'),
@@ -325,6 +339,7 @@ export const taskPublicationDrafts = pgTable('task_publication_drafts', {
 });
 
 export const taskPublications = pgTable('task_publications', {
+  questPlanGeneration: bigint('quest_plan_generation', { mode: 'bigint' }).notNull().default(0n),
   id: text('id').primaryKey(),
   projectId: text('project_id')
     .notNull()
@@ -346,6 +361,7 @@ export const taskPublications = pgTable('task_publications', {
 });
 
 export const taskPublicationEntries = pgTable('task_publication_entries', {
+  questPlanGeneration: bigint('quest_plan_generation', { mode: 'bigint' }).notNull().default(0n),
   taskId: text('task_id')
     .primaryKey()
     .references(() => tasks.id, { onDelete: 'cascade' }),
@@ -361,6 +377,7 @@ export const taskPublicationEntries = pgTable('task_publication_entries', {
 });
 
 export const buildSlots = pgTable('build_slots', {
+  questPlanGeneration: bigint('quest_plan_generation', { mode: 'bigint' }).notNull().default(0n),
   id: text('id').primaryKey(),
   projectId: text('project_id')
     .notNull()
@@ -404,6 +421,7 @@ export const manifests = pgTable('manifests', {
 });
 
 export const runs = pgTable('runs', {
+  questPlanGeneration: bigint('quest_plan_generation', { mode: 'bigint' }).notNull().default(0n),
   id: text('id').primaryKey(),
   projectId: text('project_id')
     .notNull()
@@ -720,6 +738,7 @@ export const questGauntletSettings = pgTable(
 export const gauntletPulls = pgTable(
   'gauntlet_pulls',
   {
+    questPlanGeneration: bigint('quest_plan_generation', { mode: 'bigint' }).notNull().default(0n),
     id: text('id').primaryKey(),
     provider: text('provider').notNull(),
     providerRepositoryId: text('provider_repository_id').notNull(),
@@ -837,6 +856,8 @@ export const schema = {
   projectMedia,
   projectProgressBaselines,
   projectRoadmaps,
+  projectQuestPlans,
+  questPlanRelease,
   projectMembers,
   invites,
   proposals,
@@ -883,6 +904,7 @@ export const TENANT_TABLES = [
   'gauntlet_pulls',
   'project_progress_baselines',
   'project_roadmaps',
+  'project_quest_plans',
   'project_members',
   'invites',
   'proposals',

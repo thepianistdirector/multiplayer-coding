@@ -1,4 +1,4 @@
-import { MCP_VERIFICATION, MCP_ENDPOINT, MCP_HOSTED_STEPS, MCP_PLUGINS_URL, MCP_READ_CHECK, MCP_CODEX_COMMANDS, MCP_CLAUDE_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
+import { MCP_VERIFICATION, MCP_ENDPOINT, MCP_HOSTED_STEPS, MCP_PLUGINS_URL, MCP_READ_CHECK, MCP_CODEX_COMMANDS, MCP_CLAUDE_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_PLAN_STEPS, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
 import { CopyTextButton } from './CopyTextButton';
 import { AgentSetupButton } from './AgentSetupButton';
 import { TANDUNA_MCP_TOOLS } from '../../lib/mcp-tools';
@@ -91,6 +91,18 @@ export function GuideMcpSetup({ signedIn = false }: { signedIn?: boolean } = {})
       <p className={styles.sectionLede}>{MCP_TASK_DISCOVERY}</p>
       <p className={styles.sectionLede}>For help getting started, copy the longer setup brief. It covers claims, project edits and when to ask before a change.</p>
       <AgentSetupButton />
+      <h3 className={styles.subTitle}>Plan waves and prerequisites</h3>
+      <ol className={styles.steps}>
+        {MCP_PLAN_STEPS.map(({ title, body }, i) => (
+          <li key={title} className={styles.step}>
+            <span className={styles.stepNumber} aria-hidden="true">{i + 1}</span>
+            <div className={styles.stepBody}>
+              <h4 className={styles.stepTitle}>{title}</h4>
+              <p className={styles.stepText}>{body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
       <h3 className={styles.subTitle}>Recover an uncertain change</h3>
       <p className={styles.sectionLede}>{MCP_WRITE_RECOVERY}</p>
       <h3 className={styles.subTitle}>What the tools cover</h3>

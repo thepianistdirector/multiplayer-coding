@@ -1,13 +1,15 @@
-import { runGauntletForWebhook } from './gauntlet.js';
+import { queueWebhook, withGauntletWrite } from './gauntlet.js';
 import type { GauntletOutcome } from '../gauntlet.js';
 import { assertCapability, CAPABILITIES, capabilitiesForOrgRole, DomainError, type Capability } from '@multiplayer/domain';
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import { now } from '../ids.js';
+import type { QuestPlanWave } from '../quest-plan.js';
 import type { ProjectCampaignContentView, ProjectOverviewView } from '../query-types.js';
 import { resolveProjectCampaignContent } from '../project-campaign.js';
 import { toTaskSummary } from '../query-types.js';
 import { mapTask } from './governance.js';
 import { CLAIMABLE } from './task-list-page.js';
+import { withProgressSnapshot } from './project-progress.js';
 import { publicationSummaries } from './task-publications.js';
 import { findOrgMemberRole, insertGrantsFromPlan, loadPublicProfiles, loadUser, loadVisibleProjectBySlug, requireCapPg } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
@@ -29,7 +31,7 @@ export async function applyGitHubWebhook(
   }
   const payload = JSON.parse(rawBody) as Record<string, unknown>;
   const event = ctx.adapters.github.normalizeWebhook(eventName, payload, deliveryId);
-  const duplicate = await withService(ctx.servicePool, null, async (tx) => {
+  const { duplicate, run } = await withGauntletWrite(ctx, async (tx) => {
     const inserted = await tx.query(
       `INSERT INTO webhook_deliveries (id, source, received_at)
        VALUES ($1, 'github', $2)
@@ -37,10 +39,10 @@ export async function applyGitHubWebhook(
        RETURNING id`,
       [event.deliveryId, now()],
     );
-    return (inserted.rowCount ?? 0) === 0;
+    if (!inserted.rowCount) return { duplicate: true, run: null };
+    return { duplicate: false, run: await queueWebhook(ctx, tx, eventName, payload) };
   });
-  // The delivery is committed first; the Gauntlet records its own request before any provider call.
-  const gauntlet = duplicate ? [] : await runGauntletForWebhook(ctx, eventName, payload);
+  const gauntlet = run ? await run() : [];
   return { ...event, duplicate, gauntlet };
 }
 
@@ -95,7 +97,7 @@ export async function listPublicProjectOverview(
   projectSlug: string,
   viewerId: string | null,
 ): Promise<ProjectOverviewView> {
-  return withActor(ctx.pool, viewerId, async (tx) => {
+  return withProgressSnapshot(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
     // Reuse the board's condition in the same viewer-scoped read, including closed prerequisites.
     const tasks = await tx.query(
@@ -108,7 +110,10 @@ export async function listPublicProjectOverview(
     const mappedTasks = rows.map(mapTask);
     const names = await loadPublicProfiles(tx, mappedTasks.flatMap((task) => task.claim ? [task.claim.userId] : []));
     const publications = await publicationSummaries(tx, project.id);
+    const { rows: [layout] } = await tx.query<{ waves: Record<string, QuestPlanWave> | null }>(
+      'SELECT current_quest_waves($1) AS waves', [project.id]);
     return {
+      ...(layout?.waves ? { questWaves: Object.values(layout.waves).sort((a, b) => a.position - b.position) } : {}),
       project,
       availableTaskIds: rows.filter((row) => row.quest_available === true).map((row) => String(row.id)),
       tasks: mappedTasks.map((task) => ({
