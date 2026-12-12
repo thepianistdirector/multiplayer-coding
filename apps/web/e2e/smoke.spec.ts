@@ -56,6 +56,37 @@ test('project discovery keeps a second project and the work links in reach on mo
   await expect(page.locator('#linked-pull-requests')).toContainText('No linked PRs');
 });
 
+test('projects retain the server search field and focus while the app loads', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  let resume!: () => void;
+  const paused = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route('**/_next/static/**/*.js', async (route) => {
+    await paused;
+    await route.continue();
+  });
+  try {
+    await page.goto('/projects', { waitUntil: 'commit' });
+    const input = page.getByRole('searchbox', { name: 'Find a project' });
+    await input.fill('Neon');
+    const field = await input.evaluateHandle((el) => el);
+    resume();
+    await page.waitForLoadState('networkidle');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Neon');
+    expect(await field.evaluate((el) => el === document.getElementById('explore-q'))).toBe(true);
+    await input.press('Enter');
+    await expect(page.locator('#campaigns article')).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: 'Neon Colony' })).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    resume();
+  }
+});
+
 test('the server-rendered quest board keeps a search typed while loading', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   const errors: string[] = [];

@@ -1,12 +1,28 @@
+import type { Project } from '@multiplayer/server';
 import { loadDiscoveryProgress, loadPublicDiscoveryCards } from '../../lib/project-progress';
-import { DiscoveryCampaigns } from '../../components/tanduna/DiscoveryCampaigns';
-import { SiteFrame } from '../../components/tanduna/Frame';
+import { ProjectCatalogue } from '../../components/tanduna/ProjectCatalogue';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
-import { firstParam, isPublicProject } from '../../lib/campaign-discovery';
+import { firstParam, isPublicProject, orderedProjects, type ExploreFilters } from '../../lib/campaign-discovery';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Projects · Tanduna' };
+
+function publicCard({ id, slug, name, tagline, category, kind, licenseSpdx }: Project) {
+  return { id, slug, name, tagline, category, kind, licenseSpdx };
+}
+
+function otherCard({ id, slug, name, tagline, category, kind, visibility }: Project) {
+  return { id, slug, name, tagline, category, kind, visibility };
+}
+
+function displayMap<T, U>(projects: Project[], values: Record<string, T | null>, select: (value: T, project: Project) => U) {
+  return Object.fromEntries(projects.map((project) => {
+    const { id } = project;
+    const value = Object.hasOwn(values, id) ? values[id] : null;
+    return [id, value == null ? null : select(value, project)] as const;
+  }));
+}
 
 export default async function ProjectsPage({
   searchParams,
@@ -39,24 +55,33 @@ export default async function ProjectsPage({
     loadPublicDiscoveryCards(app, publicProjects),
     loadDiscoveryProgress(app, otherProjects, viewerId),
   ]);
-  const covers = cards.covers;
-  const progressByProject = { ...cards.progress, ...otherProgress };
+  const filters: ExploreFilters = { q, kind, category, sort };
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
-
+  // Only display fields belonging to the result set cross the client boundary.
+  const progress = displayMap(results, { ...cards.progress, ...otherProgress }, (value, project) => {
+    const { progress, waves, originalTaskCount, linkedPulls } = value;
+    return {
+      progress: { total: progress.total, done: progress.done, active: progress.active, blocked: progress.blocked },
+      waves: { total: waves.total, done: waves.done },
+      originalTaskCount,
+      ...(isPublicProject(project) && linkedPulls ? { linkedPulls: {
+        total: linkedPulls.total, open: linkedPulls.open, merged: linkedPulls.merged, closed: linkedPulls.closed,
+      } } : {}),
+    };
+  });
   return (
-    <SiteFrame viewer={viewer}>
-      <DiscoveryCampaigns
-        publicProjects={publicProjects}
-        otherProjects={otherProjects}
-        covers={covers}
-        progressByProject={progressByProject}
-        activityByProject={cards.activity}
-        availableByProject={cards.available}
-        kinds={kinds}
-        categories={categories}
-        filters={{ q, kind, category, sort }}
-        viewer={Boolean(user)}
-      />
-    </SiteFrame>
+    <ProjectCatalogue
+      publicProjects={orderedProjects(publicProjects, cards.activity, sort).map(publicCard)}
+      otherProjects={otherProjects.map(otherCard)}
+      covers={displayMap(publicProjects, cards.covers, ({ id, altText, isReference }) => ({ id, altText, isReference }))}
+      progressByProject={progress}
+      activityByProject={displayMap(publicProjects, cards.activity, ({ kind, at, taskId, questTitle }) => ({ kind, at, taskId, questTitle }))}
+      availableByProject={displayMap(publicProjects, cards.available, (count) => count)}
+      kinds={kinds}
+      categories={categories}
+      filters={filters}
+      viewer={viewer}
+      now={Date.now()}
+    />
   );
 }
