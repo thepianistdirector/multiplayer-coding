@@ -1,5 +1,7 @@
 import type { QuestGauntletView, GauntletPullView } from '@multiplayer/server';
 import { GAUNTLET_REASON_MAX, GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES, questBranch, raisedBudgetReason, type GauntletCheck } from '@multiplayer/domain';
+import { waitedFor } from '../../lib/review-queue';
+import { plural } from './labels';
 import styles from './QuestGauntlet.module.css';
 
 /**
@@ -31,10 +33,11 @@ export function QuestGauntlet({
   return (
     <section aria-labelledby="gauntlet-title" className={styles.section}>
       <div className={styles.head}>
-        <h2 id="gauntlet-title">The Gauntlet</h2>
-        <span className={styles.count}>{view.pulls.length > 0 ? `${view.pulls.length} pull request${view.pulls.length === 1 ? '' : 's'}` : null}</span>
+        <h2 id="gauntlet-title" tabIndex={-1}>The Gauntlet</h2>
+        <span className={styles.count}>{plural(view.activity.total, 'linked pull request')}</span>
       </div>
-      <p className={styles.lede}>Before a maintainer reads a pull request, it has to clear five checks against this quest. Nothing is merged and no code runs on Tanduna.</p>
+      {view.activity.total > 0 ? <PullSummary view={view} /> : null}
+      <p className={styles.lede}>Tanduna checks the pull request against this quest. GitHub runs the repository’s checks. A maintainer decides what to merge.</p>
 
       <details className={styles.fold}>
       <summary>The five checks</summary>
@@ -96,6 +99,44 @@ export function QuestGauntlet({
   );
 }
 
+function PullSummary({ view }: { view: QuestGauntletView }) {
+  const a = view.activity;
+  return (
+    <div className={styles.activity}>
+      <ul className={styles.breakdown} aria-label="Linked pull requests">
+        <li>{a.open} open{a.drafts ? <span> · {plural(a.drafts, 'draft')}</span> : null}</li>
+        <li>{a.merged} merged</li>
+        <li>{a.closed} closed without merge</li>
+      </ul>
+      {a.openPassed > 0 ? <p>{plural(a.openPassed, 'open PR')} passed the Gauntlet.</p> : null}
+      {a.reviewable ? (
+        <p className={styles.waiting}>
+          <b>{a.reviewable} awaiting review</b>
+          {a.oldestPass !== null ? ` · ${a.reviewable > 1 ? 'oldest ' : ''}${waitedFor(a.oldestPass, Date.now())}` : null}
+        </p>
+      ) : null}
+      <p>
+        {a.authors ? plural(a.authors, 'GitHub author') : 'Authors unavailable'}
+        {a.authors > 0 && a.unknownAuthors > 0 ? ` · Author unavailable for ${plural(a.unknownAuthors, 'PR')}` : null}
+      </p>
+      <p>{a.ciPassed ? `${plural(a.ciPassed, 'PR')} with a reported CI pass.` : 'No CI passes reported.'} Proof commands unverified.</p>
+      <p>Model and token usage not reported.</p>
+      {view.pulls.length < a.total ? (
+        <p>Showing {view.pulls.length} of {a.total}. Open first, then most recently updated.</p>
+      ) : null}
+    </div>
+  );
+}
+
+function ciLabel(pull: GauntletPullView) {
+  switch (pull.checks.find((check) => check.key === 'ci')?.status) {
+    case 'pass': return 'CI passed';
+    case 'fail': return 'CI failed';
+    case 'pending': return 'CI pending';
+    default: return 'CI not reported';
+  }
+}
+
 function sizeOrigin(view: QuestGauntletView): string {
   const reason = raisedBudgetReason(view.settings);
   if (reason) return ` (raised above size ${view.settings.sizeClass}: ${reason})`;
@@ -147,9 +188,10 @@ function PullVerdict({ pull, rerun }: { pull: GauntletPullView; rerun: RerunCont
         )}
       </div>
       <p className={styles.meta}>
-        {pull.authorLogin ? <span>@{pull.authorLogin}</span> : null}
-        {pull.changedLines !== null && pull.budget !== null ? <span>{pull.changedLines} / {pull.budget} lines</span> : null}
-        <span>{pull.pullState === 'open' ? (pull.draft ? 'Draft' : 'Open') : pull.pullState === 'merged' ? 'Merged' : 'Closed'}</span>
+        <span>{pull.authorLogin?.trim() ? `@${pull.authorLogin}` : 'Author unavailable'}</span>
+        {pull.changedLines !== null && pull.budget !== null ? <span>{pull.changedLines} / {pull.budget} lines at check</span> : null}
+        <span>{pull.pullState === 'open' ? (pull.draft ? 'Draft' : 'Open') : pull.pullState === 'merged' ? 'Merged' : 'Closed without merge'}</span>
+        <span>{ciLabel(pull)}</span>
         <span>{publishLabel(pull)}</span>
       </p>
       {failing.length > 0 ? (

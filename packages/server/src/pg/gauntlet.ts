@@ -19,6 +19,7 @@ import {
   type QuestGauntletView,
   type QuestRule,
 } from '../gauntlet.js';
+import { PULL_ACTIVITY_COLUMNS, readPullActivity, REVIEWABLE_HEAD } from './pull-activity.js';
 import { requireNotSuperseded } from '../task-supersession.js';
 import { projectOrgCapabilitiesPg } from './authz.js';
 import { withActor, withService, type PgContext, type PoolClient } from './client.js';
@@ -354,8 +355,27 @@ export async function reconcileGauntlet(ctx: PgContext, limit = 25): Promise<Gau
 
 async function readView(tx: PoolClient, taskId: string, canManage: boolean): Promise<QuestGauntletView> {
   const settings = await questGauntletSettingsFor(tx, taskId);
-  const pulls = await tx.query(`SELECT ${PUBLIC_PULL_COLUMNS} FROM gauntlet_pulls WHERE task_id = $1 ORDER BY updated_at DESC LIMIT 50`, [taskId]);
-  return questGauntletView(taskId, settings, canManage, pulls.rows.map((row) => mapPull(row as Record<string, unknown>)));
+  const result = await tx.query(
+    `SELECT totals.*, detail.*,
+              (SELECT g.pull_number
+                 FROM tasks t
+                 JOIN gauntlet_pulls g ON g.task_id=t.id AND g.project_id=t.project_id
+                 JOIN LATERAL lookup_repository_connection_guarded(t.project_id) r
+                   ON r.id=t.fields->>'repositoryId' AND r.provider=g.provider
+                  AND r.provider_repository_id=g.provider_repository_id
+                WHERE t.id=$1 AND t.status='DONE' AND g.pull_state='merged'
+                  AND g.pull_number::text=t.completion->>'pullNumber') AS merged_reference
+       FROM (SELECT ${PULL_ACTIVITY_COLUMNS} FROM gauntlet_pulls p WHERE p.task_id=$1) totals
+       LEFT JOIN (
+         SELECT ${PUBLIC_PULL_COLUMNS} FROM gauntlet_pulls WHERE task_id=$1
+         ORDER BY (pull_state='open') DESC, updated_at DESC, id LIMIT 50
+       ) detail ON true
+       ORDER BY (detail.pull_state='open') DESC, detail.updated_at DESC, detail.id`,
+    [taskId],
+  );
+  const rows = result.rows as Record<string, unknown>[];
+  const activity = { ...readPullActivity(rows[0]!), mergedReference: num(rows[0]!.merged_reference) };
+  return questGauntletView(taskId, settings, canManage, rows.filter((row) => row.id != null).map(mapPull), activity);
 }
 
 export async function getQuestGauntlet(ctx: PgContext, projectSlug: string, taskId: string, viewerId: string | null): Promise<QuestGauntletView> {
@@ -440,7 +460,7 @@ export async function rerunQuestGauntlet(
 const REVIEWABLE_PULLS = `FROM gauntlet_pulls p
  JOIN projects pr ON pr.id = p.project_id
  JOIN tasks t ON t.id = p.task_id AND t.project_id = p.project_id
-WHERE p.status = 'PASSED' AND p.pull_state = 'open' AND NOT p.draft AND p.evaluated_sha = p.head_sha
+WHERE ${REVIEWABLE_HEAD}
   AND pr.archived_at IS NULL AND can_manage_task_publication(p.project_id)`;
 
 export async function countReviewQueue(ctx: PgContext, userId: string): Promise<number> {
