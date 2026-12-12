@@ -122,25 +122,31 @@ function CardProgress({ summary, size }: { summary: ProgressSummary; size: 'sm' 
     open: Math.max(0, progress.total - progress.done - progress.active),
     total: progress.total,
   };
-  return (
-    <div className={styles.cardProgress}>
-      {summary.originalTaskCount || !plan.total ? (
-        <PlanMeter plan={plan} size={size} originalTotal={summary.originalTaskCount} />
-      ) : (
-        <div className={styles.scope}>
-          {plan.done || plan.active ? <PlanMeter plan={plan} size={size} caption={false} /> : null}
-          <p>
-            <strong>{plan.done ? `${plan.done} of ${plural(plan.total, 'quest')} done` : plural(plan.total, 'quest')}</strong>
-            {plan.active ? <span>{plan.active} in progress</span> : null}
-            {progress.blocked ? <span>{progress.blocked} blocked</span> : null}
-          </p>
-        </div>
-      )}
-      {waves.total > 0 && (waves.done || summary.originalTaskCount) ? (
+  const breakdown = (
+    <>
+      <PlanMeter plan={plan} size={size} originalTotal={summary.originalTaskCount} />
+      {waves.total > 0 ? (
         <p className={styles.cardWaves}>{waves.done} of {plural(waves.total, 'wave')} complete</p>
       ) : null}
-    </div>
+    </>
   );
+  // Before the first delivery the percentage and both completion counts are
+  // zero. Keep all three within one tap, and surface work underway first.
+  if (plan.total > 0 && !plan.done && !summary.originalTaskCount) {
+    return (
+      <details className={styles.cardProgress}>
+        <summary className={styles.scope}>
+          <strong>{plural(plan.total, 'quest')}</strong>
+          {plan.active ? <span>{plan.active} in progress</span> : null}
+          {progress.blocked ? <span>{progress.blocked} blocked</span> : null}
+          <span className="sr-only">Progress breakdown</span>
+          <Icon name="chevron-down" size={15} />
+        </summary>
+        {breakdown}
+      </details>
+    );
+  }
+  return <div className={styles.cardProgress}>{breakdown}</div>;
 }
 
 /** A project may have additional repository work with no confirmed quest link. */
@@ -326,7 +332,7 @@ export function DiscoveryCampaigns({
       <header className={styles.masthead}>
         <div className={styles.mastheadCopy}>
           <h1>Projects</h1>
-          <p>Explore roadmaps and see what each team needs next.</p>
+          <p>Find a roadmap and a way to help.</p>
         </div>
         <form action="/projects" method="get" role="search" className={styles.search}>
           <label htmlFor="explore-q" className="sr-only">
@@ -361,9 +367,9 @@ export function DiscoveryCampaigns({
 
       <section id="campaigns" className={styles.gridSection} aria-labelledby="campaign-title">
         <div className={styles.sectionHead}>
-          <div className={styles.resultHeading} data-compact={!filters.kind && !otherProjects.length}>
+          <div className={styles.resultHeading}>
             <h2 id="campaign-title">{filters.kind ? `${kindLabel(filters.kind)} projects` : 'Public projects'}</h2>
-            <span>{plural(resultCount, 'result')}{otherProjects.length ? ' in total' : ''}</span>
+            <span>{otherProjects.length ? `${plural(resultCount, 'result')} in total` : resultCount}</span>
           </div>
           {showKinds || showCategories || filtered ? (
             <section className={styles.browse} aria-labelledby="browse-title">

@@ -160,7 +160,9 @@ describe('campaign discovery helpers', () => {
       expect(html).toContain('1 closed');
       expect(html.match(/No linked PRs/g)).toHaveLength(1);
       expect(html).not.toContain('/projects/missing#linked-pull-requests');
-      expect(html).not.toContain('Current scope 0%');
+      expect(html).toContain('Current scope 0%');
+      expect(html).toContain('0 of 4 waves complete');
+      expect(html).toContain('0 of 10 quests delivered');
       expect(html).toContain('3 in progress');
     });
 

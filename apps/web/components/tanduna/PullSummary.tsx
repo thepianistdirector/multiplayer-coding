@@ -4,7 +4,7 @@ import { plural } from './labels';
 import styles from './PullSummary.module.css';
 
 /** The same current-head counts at both levels. Only quests list individual pull requests. */
-export function PullSummary({ activity: a, shown }: { activity: PullActivity; shown?: number }) {
+export function PullSummary({ activity: a, shown, asOf }: { activity: PullActivity; shown?: number; asOf: number | null }) {
   return (
     <div className={styles.activity}>
       <ul className={styles.breakdown} aria-label="Linked pull requests">
@@ -16,7 +16,7 @@ export function PullSummary({ activity: a, shown }: { activity: PullActivity; sh
       {a.reviewable ? (
         <p className={styles.waiting}>
           <b>{a.reviewable} awaiting review</b>
-          {a.oldestPass !== null ? ` · ${a.reviewable > 1 ? 'oldest ' : ''}${waitedFor(a.oldestPass, Date.now())}` : null}
+          {a.oldestPass !== null && asOf !== null ? ` · ${a.reviewable > 1 ? 'oldest ' : ''}${waitedFor(a.oldestPass, asOf)}` : null}
         </p>
       ) : null}
       <p>

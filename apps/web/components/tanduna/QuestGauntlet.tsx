@@ -36,7 +36,7 @@ export function QuestGauntlet({
         <h2 id="gauntlet-title" tabIndex={-1}>The Gauntlet</h2>
         <span className={styles.count}>{plural(view.activity.total, 'linked pull request')}</span>
       </div>
-      {view.activity.total > 0 ? <PullSummary activity={view.activity} shown={view.pulls.length} /> : null}
+      {view.activity.total > 0 ? <PullSummary activity={view.activity} shown={view.pulls.length} asOf={Date.now()} /> : null}
       <p className={styles.lede}>Tanduna checks the pull request against this quest. GitHub runs the repository’s checks. A maintainer decides what to merge.</p>
 
       <details className={styles.fold}>
