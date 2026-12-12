@@ -1,6 +1,7 @@
 import { PgApp } from '../src/pg/app.js';
 import { withActor } from '../src/pg/client.js';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import pg from 'pg';
 import { type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
 import type { Project, Task } from '../src/models.js';
 import type { TaskPublication } from '../src/task-publication-types.js';
@@ -213,6 +214,44 @@ describe('current published project progress', () => {
     expect(b.waves[0]!.progress).toEqual({ ...empty, total: 2, done: 1 });
     expect(b.unassignedProgress).toEqual({ ...empty, total: 1, done: 1 });
   });
+
+  it('keeps ready legacy entries when there is no progress row', async () => {
+    const legacy = await app.createTask('owner', project.id, { ...fields, title: 'Imported' });
+    await ownerTestPool()!.query("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE task_id=$1", [legacy.id]);
+    const [card] = await app.listPublicProjectCards([project.id]);
+    expect(card?.available).toBe(1);
+    expect(card?.progress).toEqual(await app.getProjectProgress(project.slug, null));
+  });
+
+  it('expands each candidate plan once when counting ready quests on project cards', async () => {
+    const count = 16;
+    await createPlan(Array.from({ length: count }, () => 'READY'), [], 'published',
+      Array.from({ length: count - 1 }, (_, i) => [i + 1, 0]));
+    const calls = vi.spyOn(pg.Client.prototype, 'query');
+    let captured: [string, unknown[]] | undefined;
+    try {
+      const cards = await app.listPublicProjectCards([project.id]);
+      expect(cards[0]!.available).toBe(1);
+      const queries = calls.mock.calls as unknown as [string, unknown[]][];
+      captured = queries.find(([sql]) => typeof sql === 'string' && sql.includes('AS available'));
+    } finally {
+      calls.mockRestore();
+    }
+    if (!captured) throw new Error('Missing project availability query');
+    const [statement, parameters] = captured;
+    // Measure actual plan expansions and task reads, independent of machine speed.
+    const result = await withActor((app as PgApp).pool, null, (tx) =>
+      tx.query(`EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) ${statement}`, parameters));
+    type Node = { 'Function Name'?: string; 'Relation Name'?: string; 'Actual Loops': number; Plans?: Node[] };
+    function nodes(node: Node): Node[] {
+      return [node, ...(node.Plans ?? []).flatMap(nodes)];
+    }
+    const plan = nodes(result.rows[0]!['QUERY PLAN'][0].Plan);
+    const expansions = plan.filter((node) => node['Function Name'] === 'jsonb_array_elements');
+    expect(expansions.reduce((n, node) => n + node['Actual Loops'], 0)).toBe(1);
+    expect(plan.filter((node) => node['Relation Name'] === 'tasks')).toHaveLength(1);
+  });
+
   it('counts ready work on the card exactly as the anonymous quest list does', async () => {
     const { tasks } = await createPlan(['READY', 'READY', 'DONE', 'CANCELLED'], [], 'published', [[1, 0]]);
     await app.createTask('owner', project.id, { ...fields, title: 'Hidden draft' });
@@ -227,6 +266,8 @@ describe('current published project progress', () => {
     await sameCount(0);
     await app.releaseTaskClaim('member', tasks[0]!.id);
     await status(tasks[0]!.id, 'DONE');
+    await sameCount(1);
+    await status(tasks[0]!.id, 'CANCELLED');
     await sameCount(1);
     await app.createTask('owner', project.id, { ...fields, title: 'One step' }, { publish: true });
     await sameCount(2);

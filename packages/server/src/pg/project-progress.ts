@@ -11,7 +11,7 @@ import type {
 import { addTaskProgress, emptyPublicationProgress } from '../project-progress.js';
 import { loadVisibleProjectBySlug, mapProject } from './authz.js';
 import { mediaRow } from './project-media.js';
-import { CLAIMABLE } from './task-list-page.js';
+import { CANDIDATE, UNFINISHED } from './task-list-page.js';
 import { withActor, withService, type PgContext, type PoolClient, type Pool } from './client.js';
 
 /** One coherent snapshot for counts and separately bounded current task metadata. */
@@ -45,12 +45,12 @@ export const publishedProgressPredicate = `p.status = 'PUBLISHED' AND p.publishe
 
 /** Every quest in the published scope: the ones in each selected plan, plus the ones published in one
  * step, which have no plan. `$2` picks plans; when it is set, only their quests count.
- * `project` is the test the caller's `$1` needs. Plans are expanded inside PostgreSQL, so no task body
- * is transferred, and DISTINCT ON keeps a task repeated across historical snapshots from counting twice.
+ * Plans are expanded inside PostgreSQL. DISTINCT ON keeps a task repeated across
+ * historical snapshots from counting twice.
  */
-const currentTasks = (project: '=$1' | '=ANY($1::text[])') => `selected_publications AS MATERIALIZED (
+const currentTasks = `selected_publications AS MATERIALIZED (
   SELECT p.id,p.project_id,p.request FROM task_publications p
-  WHERE p.project_id${project} AND ${publishedProgressPredicate} AND ($2::text[] IS NULL OR p.id=ANY($2))
+  WHERE p.project_id=$1 AND ${publishedProgressPredicate} AND ($2::text[] IS NULL OR p.id=ANY($2))
 ), frozen AS MATERIALIZED (
   SELECT p.id AS publication_id,p.project_id,d.item->>'taskId' AS task_id,d.ordinality,
     CASE WHEN p.request->'snapshot'->>'schemaVersion' IN ('2','3') THEN d.item->>'waveId' END AS wave_id
@@ -67,7 +67,7 @@ const currentTasks = (project: '=$1' | '=ANY($1::text[])') => `selected_publicat
   UNION ALL
   SELECT t.id,e.project_id,NULL,NULL,t.status,t.supersession
   FROM task_publication_entries e JOIN tasks t ON t.id=e.task_id AND t.project_id=e.project_id
-  WHERE $2::text[] IS NULL AND e.project_id${project} AND e.publication_id IS NULL AND e.state='PUBLISHED'
+  WHERE $2::text[] IS NULL AND e.project_id=$1 AND e.publication_id IS NULL AND e.state='PUBLISHED'
 )`;
 const counts = `count(*) FILTER(WHERE status<>'CANCELLED' AND (supersession IS NULL OR supersession='null'::jsonb)) AS total,
  count(*) FILTER(WHERE status='DONE' AND (supersession IS NULL OR supersession='null'::jsonb)) AS done,
@@ -92,7 +92,7 @@ export async function loadPublicationProgress(
   const result = new Map<string, PublicationProgress>();
   if (!ids.length) return result;
   const rows = await tx.query(
-    `WITH ${currentTasks('=$1')} SELECT publication_id,wave_id,${counts}
+    `WITH ${currentTasks} SELECT publication_id,wave_id,${counts}
     FROM current_tasks GROUP BY publication_id,wave_id`,
     [projectId, ids],
   );
@@ -117,7 +117,7 @@ export function getProjectProgress(
   return withProgressSnapshot(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, slug, viewerId);
     const rows = await tx.query(
-      `WITH ${currentTasks('=$1')}, groups AS (
+      `WITH ${currentTasks}, groups AS (
       SELECT publication_id,wave_id,${counts} FROM current_tasks GROUP BY publication_id,wave_id
     ) SELECT COALESCE(sum(total),0) AS total,COALESCE(sum(done),0) AS done,
       COALESCE(sum(active),0) AS active,COALESCE(sum(blocked),0) AS blocked,COALESCE(sum(cancelled),0) AS cancelled,
@@ -138,6 +138,57 @@ export function getProjectProgress(
     };
   });
 }
+
+/**
+ * Resolve each visible plan's review and schema once, before expanding its tasks.
+ * Only reviewed members and one-step publications count toward progress. Legacy
+ * entries can still be claimable. A missing prerequisite must block a candidate.
+ */
+const cardCounts = `WITH work AS MATERIALIZED (
+      SELECT t.id, t.project_id, t.status, t.supersession, e.state, e.publication_id,
+             (${CANDIDATE}) AS candidate
+        FROM tasks t JOIN task_publication_entries e ON e.task_id=t.id AND e.project_id=t.project_id
+       WHERE t.project_id=ANY($1::text[]) AND e.state IN ('PUBLISHED','LEGACY_UNREVIEWED')
+    ), plans AS MATERIALIZED (
+      SELECT p.id, p.project_id, p.request->'snapshot'->'tasks' AS items,
+             p.request->'snapshot'->>'schemaVersion' IN ('2','3') AS has_waves,
+             (${publishedProgressPredicate}) AS reviewed
+        FROM task_publications p
+       WHERE p.id IN (SELECT publication_id FROM work) AND p.project_id=ANY($1::text[])
+    ), frozen AS MATERIALIZED (
+      SELECT p.id AS publication_id, p.project_id, d.item->>'taskId' AS task_id, d.ordinality,
+             d.item->'dependsOnTaskIds' AS dependencies,
+             CASE WHEN p.has_waves THEN d.item->>'waveId' END AS wave_id,
+             p.reviewed
+        FROM plans p
+        CROSS JOIN LATERAL jsonb_array_elements(p.items) WITH ORDINALITY d(item,ordinality)
+    ), waiting AS (
+      SELECT r.publication_id, r.task_id
+        FROM frozen r
+        CROSS JOIN LATERAL jsonb_array_elements_text(r.dependencies) dep(id)
+        LEFT JOIN work pt ON pt.id=dep.id AND pt.project_id=r.project_id
+       WHERE ${UNFINISHED}
+    ), ready AS (
+      SELECT t.project_id, count(*) AS available FROM work t
+       WHERE t.candidate AND NOT EXISTS (
+         SELECT 1 FROM waiting w WHERE w.publication_id=t.publication_id AND w.task_id=t.id
+       )
+       GROUP BY t.project_id
+    ), current_tasks AS (
+      SELECT DISTINCT ON (t.id) t.id,t.project_id,t.publication_id,f.wave_id,t.status,t.supersession
+        FROM work t LEFT JOIN frozen f ON f.publication_id=t.publication_id AND f.task_id=t.id AND f.project_id=t.project_id
+       WHERE t.state='PUBLISHED' AND (t.publication_id IS NULL OR f.reviewed)
+       ORDER BY t.id,f.ordinality
+    ), groups AS (
+      SELECT project_id,publication_id,wave_id,${counts} FROM current_tasks GROUP BY project_id,publication_id,wave_id
+    ), progress AS (
+      SELECT project_id,COALESCE(sum(total),0) AS total,COALESCE(sum(done),0) AS done,
+        COALESCE(sum(active),0) AS active,COALESCE(sum(blocked),0) AS blocked,COALESCE(sum(cancelled),0) AS cancelled,
+        count(*) FILTER(WHERE wave_id IS NOT NULL AND total>0) AS wave_total,
+        count(*) FILTER(WHERE wave_id IS NOT NULL AND total>0 AND done=total) AS wave_done FROM groups GROUP BY project_id
+    ) SELECT project_id, progress.total, progress.done, progress.active, progress.blocked, progress.cancelled,
+        progress.wave_total, progress.wave_done, COALESCE(ready.available,0) AS available
+      FROM progress FULL JOIN ready USING (project_id)`;
 
 /**
  * Discovery cards share a bounded set of reads. Project visibility, progress, available work,
@@ -193,30 +244,13 @@ export async function listPublicProjectCards(ctx: PgContext, projectIds: string[
   const merges = await mergeTimes(ctx, requested);
   return withProgressSnapshot(ctx.pool, null, async (tx) => {
     const loaded = await tx.query(
-      `SELECT p.*, COALESCE(ready.available, 0) AS available
-       FROM projects p
-       LEFT JOIN (
-         SELECT t.project_id, count(*) AS available
-         FROM tasks t JOIN task_publication_entries e ON e.task_id=t.id
-         WHERE t.project_id=ANY($1::text[]) AND ${CLAIMABLE}
-         GROUP BY t.project_id
-       ) ready ON ready.project_id=p.id
-       WHERE p.id=ANY($1::text[]) AND p.visibility='PUBLIC' AND p.status<>'DRAFT'`,
+      `SELECT * FROM projects WHERE id=ANY($1::text[]) AND visibility='PUBLIC' AND status<>'DRAFT'`,
       [requested],
     );
     const projects = (loaded.rows as Record<string, unknown>[]).map(mapProject).filter(isDiscoverablePublicly);
-    const availableBy = new Map(loaded.rows.map((row) => [String(row.id), Number(row.available)]));
     if (!projects.length) return [];
     const ids = projects.map((project) => project.id);
-    const grouped = await tx.query(
-      `WITH ${currentTasks('=ANY($1::text[])')}, groups AS (
-      SELECT project_id,publication_id,wave_id,${counts} FROM current_tasks GROUP BY project_id,publication_id,wave_id
-    ) SELECT project_id,COALESCE(sum(total),0) AS total,COALESCE(sum(done),0) AS done,
-      COALESCE(sum(active),0) AS active,COALESCE(sum(blocked),0) AS blocked,COALESCE(sum(cancelled),0) AS cancelled,
-      count(*) FILTER(WHERE wave_id IS NOT NULL AND total>0) AS wave_total,
-      count(*) FILTER(WHERE wave_id IS NOT NULL AND total>0 AND done=total) AS wave_done FROM groups GROUP BY project_id`,
-      [ids, null],
-    );
+    const grouped = await tx.query(cardCounts, [ids]);
     const baselines = await tx.query(
       'SELECT project_id,task_count,wave_count,confirmed_at FROM project_progress_baselines WHERE project_id=ANY($1::text[])',
       [ids],
@@ -241,7 +275,7 @@ export async function listPublicProjectCards(ctx: PgContext, projectIds: string[
       const cover = coverBy.get(id);
       const latest = activityBy.get(id);
       return [{
-        available: availableBy.get(id)!,
+        available: Number(progressBy.get(id)?.available ?? 0),
         progress: {
           project,
           progress: mapCounts(row),
