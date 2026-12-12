@@ -16,7 +16,7 @@ import { withActor, withService } from './client.js';
 import { questGauntletSettingsFor, saveQuestGauntletSettings } from './gauntlet-settings.js';
 import { requireGauntletSettings } from '../gauntlet.js';
 import { joinCommunityTx } from './social.js';
-import { CLAIMABLE } from './task-list-page.js';
+import { CLAIMABLE, taskPublicationDetails } from './task-list-page.js';
 
 function asText(value: unknown, field: string): string {
   if (typeof value === 'string') return value;
@@ -195,10 +195,10 @@ async function lockTask(tx: PoolClient, taskId: string): Promise<Task> {
 async function taskSummary(tx: PoolClient, task: Task) {
   const profiles = await loadPublicProfileSummaries(tx, task.claim ? [task.claim.userId] : []);
   const claimant = task.claim ? profiles.get(task.claim.userId) : undefined;
-  const publications = await taskPublications.publicationSummaries(tx, task.projectId);
+  const publication = await taskPublicationDetails(tx, task.projectId, task.id);
   const summary = toTaskSummary(task, claimant?.displayName);
   if (summary.claim && claimant) summary.claim.username = claimant.username;
-  return { ...summary, ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}) };
+  return { ...summary, ...(publication ? { publication } : {}) };
 }
 
 export async function createProposal(
@@ -811,13 +811,13 @@ export async function getTaskWorkBrief(
   const names = await withActor(ctx.pool, viewerId, (tx) =>
     loadPublicProfiles(tx, task.claim ? [task.claim.userId] : []),
   );
-  const { publications, reviewedHash, gauntletSettings } = await withActor(ctx.pool, viewerId, async (tx) => ({
-    publications: await taskPublications.publicationSummaries(tx, project.id),
+  const { publication, reviewedHash, gauntletSettings } = await withActor(ctx.pool, viewerId, async (tx) => ({
+    publication: await taskPublicationDetails(tx, project.id, task.id),
     reviewedHash: await taskPublications.reviewedTaskHash(tx, task.id),
     gauntletSettings: await questGauntletSettingsFor(tx, task.id),
   }));
   const repository = await getProjectRepositoryConnection(ctx, projectSlug, viewerId);
-  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publications.get(task.id), repository, reviewedHash, gauntletSettings);
+  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publication, repository, reviewedHash, gauntletSettings);
 }
 
 export async function getScopedProposal(
