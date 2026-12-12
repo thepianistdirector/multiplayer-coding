@@ -47,7 +47,7 @@ export default async function ProfileSettingsPage({
           initial={fromPublicProfile(profile)}
           limits={{ ...PROFILE_DETAILS_LIMITS }}
         />
-        <Group id="github-account-title" title="GitHub account">
+        <Group id="github-account-title" title="GitHub account" anchorTarget>
           <GitHubAccountLink
             login={identity?.login ?? null}
             enabled={process.env.GITHUB_CONNECTION_MODE === 'live'}

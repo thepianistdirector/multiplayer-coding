@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSeededTestApp, type TestApp } from '../../../packages/server/tests/helpers/test-app';
+import { createSeededTestApp, testQuery, type TestApp } from '../../../packages/server/tests/helpers/test-app';
 
 const mock = vi.hoisted(() => ({ app: vi.fn(), actor: vi.fn() }));
 vi.mock('../lib/app-instance', () => ({ getApp: mock.app, saveApp: async () => {} }));
@@ -77,8 +77,28 @@ describe('claim rules on the web', () => {
     expect(after.key).toBe(before.key);
   });
 
-  it('says how long a claim lasts', async () => {
+  it('reports the claim window without promising GitHub checks on standalone work', async () => {
     const task = await quest();
+    await app.claimTask('usr_alice', task.id);
+    const holder = await page(alice, task.id);
+    expect(holder).toContain('48-hour claim window ends');
+    expect(holder).toContain('Ask a maintainer');
+    expect(holder).toContain('Release this quest');
+    expect(holder).not.toContain('unless a pull request is open or merged');
+  });
+
+  it('says how long a claim lasts', async () => {
+    // Only a matching quest and repository can secure the claim through a pull request.
+    await testQuery(
+      `INSERT INTO repositories (id, project_id, provider, installation_id, provider_repository_id, repository_node_id, owner_provider_id,
+         owner_node_id, owner_login, name, full_name, html_url, default_branch, visibility, connected_by_user_id, created_at, refreshed_at)
+       VALUES ('claim_repo', $1, 'github', 1, '4343', 'R', 'O', 'O', 'octo', 'tide', 'octo/tide', 'https://github.com/octo/tide', 'main', 'PUBLIC', 'usr_bob', 1, 1)`,
+      [projectId],
+    );
+    const task = await app.createTask('usr_bob', projectId, { ...fields, repositoryId: 'claim_repo' }, { publish: true });
+    const before = await page(alice, task.id);
+    expect(before).toContain('href="/me/settings#github-account-title"');
+    expect(before).toContain('href="https://github.com/octo/tide"');
     await app.claimTask('usr_alice', task.id);
     const holder = await page(alice, task.id);
     expect(holder).toContain('unless a pull request is open or merged');

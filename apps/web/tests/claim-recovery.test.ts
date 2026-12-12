@@ -30,8 +30,8 @@ it.each([
   const holding = kind === 'claimed';
   const managing = kind === 'maintainer';
   const state: PublicQuestClaimState = holding || managing
-    ? { kind: 'claimed', name: 'Bea', mine: holding, since: 'today', note: null, needsGitHub: false, justClaimed: holding, canRelease: holding }
-    : { kind };
+    ? { kind: 'claimed', name: 'Bea', mine: holding, since: 'today', note: null, credit: holding ? 'linked' : null, justClaimed: holding, canRelease: holding }
+    : { kind, credit: 'missing' };
   const task = { id: taskId, fields, title: fields.title, revision: 1, status: holding || managing ? 'CLAIMED' : 'READY',
     claim: holding || managing ? { userId: 'bea' } : null } as unknown as SavedTask;
   const submit = vi.fn(async () => {
@@ -51,7 +51,7 @@ it.each([
     expect(document.activeElement).toBe(alert);
     expect(el.querySelector('button[type=submit]')).toBeNull();
     expect(el.querySelector('[data-stamp=open], [data-stamp=claimed]')).toBeNull();
-    expect(el.textContent).not.toMatch(/Nobody has claimed|You claimed it|Claim it\.|Copy for my agent|Released\.|Claimed\. Copy/);
+    expect(el.textContent).not.toMatch(/Link GitHub|Nobody has claimed|You claimed it|Claim it\.|Copy for my agent|Released\.|Claimed\. Copy/);
     expect(el.textContent).not.toContain('Bea');
     expect(el.textContent).toContain(fields.goal);
     expect(el.querySelector('a[href="' + current + '"]')?.textContent).toBe('Check quest status');

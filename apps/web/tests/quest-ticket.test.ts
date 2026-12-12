@@ -84,6 +84,14 @@ describe('the quest page reads as a ticket', () => {
     expect(seen).toContain('secrets/**');
   });
 
+  it('keeps standalone claims usable without promising a check on an unknown repository', () => {
+    const help = unfolded(render({ claimKind: 'claim', repository: null }));
+    expect(help).toContain('href="/projects/neon-colony/members"');
+    expect(help).toContain('Copy for my agent');
+    expect(help).not.toContain('The Gauntlet checks it');
+    expect(help).not.toContain('as long as your pull request is open');
+  });
+
   it('names the repository the pull request goes to', () => {
     const html = render({ repository: { fullName: 'acme/neon-colony', htmlUrl: 'https://github.com/acme/neon-colony' } });
     expect(unfolded(html)).toContain('href="https://github.com/acme/neon-colony"');
@@ -156,7 +164,7 @@ describe('the quest page reads as a ticket', () => {
   });
 
   it('gives a signed-out visitor a button, not a sentence with a link in it', () => {
-    const html = renderToStaticMarkup(createElement(PublicQuestClaim, { state: { kind: 'sign-in', href: '/auth/sign-in?next=q' }, slug: 'neon-colony', taskId: open.id, action: vi.fn(), releaseAction: vi.fn() }));
+    const html = renderToStaticMarkup(createElement(PublicQuestClaim, { state: { kind: 'sign-in', repositoryMatched: true, href: '/auth/sign-in?next=q' }, slug: 'neon-colony', taskId: open.id, action: vi.fn(), releaseAction: vi.fn() }));
     expect(html).toMatch(/<a [^>]*class="td-btn td-btn-primary td-btn-lg"[^>]*>Sign in to claim it<\/a>/);
   });
 

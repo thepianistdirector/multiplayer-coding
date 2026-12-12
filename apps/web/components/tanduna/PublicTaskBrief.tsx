@@ -224,9 +224,13 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
               {canStart ? (
                 <>
                   <ol className={styles.route}>
-                    <li><b>{holding ? 'You claimed it.' : 'Claim it.'}</b> It is yours for 48 hours, or as long as your pull request is open.</li>
+                    <li><b>{holding ? 'You claimed it.' : 'Claim it.'}</b> It is yours for 48 hours.{repositoryLink ? ' A matching open PR keeps the claim.' : ''}</li>
                     <li><b>Copy the brief into your coding agent</b>, or <a href={briefHref}>download it</a>.</li>
-                    <li><b>Open a pull request</b>{repositoryLink ? <> on {repositoryLink}</> : null} from the branch <code className={styles.term}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.</li>
+                    {repositoryLink ? (
+                      <li><b>Open a pull request</b> on {repositoryLink} from the branch <code className={styles.term}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.</li>
+                    ) : (
+                      <li><Link href={`/projects/${project.slug}/members`}>Ask a maintainer</Link> how to submit your work. If they confirm a GitHub repository, use the branch <code className={styles.term}>{questBranch(task.id)}</code>.</li>
+                    )}
                   </ol>
                   <p className={styles.setup}>First time? Connect your agent to Tanduna once and it can read and claim quests itself.</p>
                   <AgentSetupButton className="td-btn" />

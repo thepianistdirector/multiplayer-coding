@@ -24,6 +24,15 @@ test('editing a confirmed profile hides the saved status', async ({ page }) => {
   await expect(page.locator('input[name=displayName]')).toHaveValue(name);
 });
 
+test('the GitHub link from a quest targets a keyboard-accessible heading', async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/me/settings#github-account-title');
+  const target = page.getByRole('heading', { name: 'GitHub account' });
+  await expect(target).toBeFocused();
+  await expect(target).toBeInViewport({ ratio: 1 });
+});
+
 test('a fresh project starts at the repository and still shows a restored draft', async ({
   page,
 }) => {

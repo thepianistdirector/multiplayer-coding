@@ -6,14 +6,15 @@ import { guardFormAction } from '../../lib/conversation-form';
 import type { TaskActionState, TaskFormAction } from '../../lib/task-form';
 import { SubmitButton } from './SubmitButton';
 
+export type ClaimCredit = 'linked' | 'missing' | 'unknown' | 'unverified';
+
 /** What the public quest page can say about its claim, decided on the server from saved state. */
 export type PublicQuestClaimState =
-  | { kind: 'claimed'; name: string; profile?: string | null; mine: boolean; since: string; ends?: string | null; note: string | null; needsGitHub: boolean; justClaimed: boolean; canRelease: boolean }
+  | { kind: 'claimed'; name: string; profile?: string | null; mine: boolean; since: string; ends?: string | null; note: string | null; credit: ClaimCredit | null; justClaimed: boolean; canRelease: boolean }
   | { kind: 'waiting' }
   | { kind: 'unavailable' }
-  | { kind: 'sign-in'; href: string }
-  | { kind: 'join' }
-  | { kind: 'claim' }
+  | { kind: 'sign-in'; href: string; repositoryMatched: boolean }
+  | { kind: 'join' | 'claim'; credit: ClaimCredit }
   | { kind: 'no-role' };
 
 /** The ticket's stamp and handoff instructions are also stale after an unsuccessful write. */
@@ -78,6 +79,25 @@ export function PublicQuestClaim({
   );
 }
 
+function CreditHint({ credit, slug }: { credit: ClaimCredit | 'visitor'; slug: string }) {
+  const settings = '/me/settings#github-account-title';
+  return (
+    <p className="td-more !mt-0">
+      {credit === 'unverified' ? (
+        <>We couldn’t confirm the repository. <Link className="td-link" href={`/projects/${slug}/members`}>Ask a maintainer</Link> where to submit.</>
+      ) : credit === 'missing' ? (
+        <><Link className="td-link" href={settings} prefetch={false}>Link GitHub</Link> before you open your PR so Tanduna can verify the author.</>
+      ) : credit === 'unknown' ? (
+        <>We couldn’t check your GitHub link. <Link className="td-link" href={settings} prefetch={false}>Check your profile</Link> before opening a PR.</>
+      ) : credit === 'visitor' ? (
+        'You’ll need to link the GitHub account you use for the pull request.'
+      ) : (
+        'Open your PR with your linked GitHub account.'
+      )}
+    </p>
+  );
+}
+
 function ClaimBody({
   state,
   slug,
@@ -100,16 +120,12 @@ function ClaimBody({
             </p>
           ) : null}
           <p className="td-more !mt-0">
-            {state.profile ? <Link href={state.profile} className="td-link">{who}</Link> : who} · {state.note ?? `since ${state.since}`}
+            {state.profile ? <Link href={state.profile} className="td-link">{who}</Link> : who} · claimed {state.since}
           </p>
+          {state.note ? <p className="td-more"><b>Claim note</b> · {state.note}</p> : null}
           {state.ends ? <p className="td-more text-[12px]">{state.ends}</p> : null}
-          {state.needsGitHub ? (
-            <p className="td-notice mt-3 text-sm" data-tone="warning">
-              Link your GitHub account before you open the pull request: the Gauntlet bounces one whose author is not you.{' '}
-              <Link href="/me/settings" className="td-link">
-                Link GitHub
-              </Link>
-            </p>
+          {state.mine && state.credit && state.credit !== 'linked' ? (
+            <div className="mt-3"><CreditHint credit={state.credit} slug={slug} /></div>
           ) : null}
           {state.canRelease ? <ReleaseForm slug={slug} taskId={taskId} submit={submit} /> : null}
         </>
@@ -122,7 +138,7 @@ function ClaimBody({
     case 'sign-in':
       return (
         <div className="grid gap-2">
-          <p className="td-more !mt-0">Nobody has claimed it yet.</p>
+          <CreditHint credit={state.repositoryMatched ? 'visitor' : 'unverified'} slug={slug} />
           <Link href={state.href} className="td-btn td-btn-primary td-btn-lg">
             Sign in to claim it
           </Link>
@@ -132,7 +148,7 @@ function ClaimBody({
       return <p className="td-more !mt-0">Nobody yet. Your role in this project cannot claim quests.</p>;
     case 'join':
     case 'claim':
-      return <ClaimForm join={state.kind === 'join'} slug={slug} taskId={taskId} submit={submit} />;
+      return <ClaimForm join={state.kind === 'join'} credit={state.credit} slug={slug} taskId={taskId} submit={submit} />;
   }
 }
 
@@ -149,17 +165,17 @@ function ReleaseForm({ slug, taskId, submit }: { slug: string; taskId: string; s
   );
 }
 
-function ClaimForm({ join, slug, taskId, submit }: { join: boolean; slug: string; taskId: string; submit: (form: FormData) => void }) {
+function ClaimForm({ join, credit, slug, taskId, submit }: { join: boolean; credit: ClaimCredit; slug: string; taskId: string; submit: (form: FormData) => void }) {
   return (
     <form action={submit} className="grid gap-2">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="taskId" value={taskId} />
       {join ? <input type="hidden" name="join" value="1" /> : null}
-      <p className="td-more !mt-0">Nobody has claimed it yet.</p>
+      <CreditHint credit={credit} slug={slug} />
       <SubmitButton className="td-btn td-btn-primary td-btn-lg" pendingLabel="Claiming">
         {join ? 'Join the project and claim' : 'Claim this quest'}
       </SubmitButton>
-      <p className="td-more !mt-0 text-[12px]">Yours for 48 hours, or as long as your pull request is open.{join ? ' Joining is free.' : ''}</p>
+      <p className="td-more !mt-0 text-[12px]">Yours for 48 hours.{credit !== 'unverified' ? ' A matching open PR keeps the claim.' : ''}{join ? ' Joining is free.' : ''}</p>
     </form>
   );
 }
