@@ -36,7 +36,7 @@ const connection = {
   visibility: 'PUBLIC',
   licenseSpdx: null,
 };
-const editors = ['/projects/fixture/settings/details', '/projects/fixture/settings/story', '/projects/fixture/settings/images'];
+const editors = ['/projects/fixture/settings/details', '/projects/fixture/settings/story', '/projects/fixture/settings/roadmap', '/projects/fixture/settings/images'];
 const page = (github?: string) =>
   ProjectSettings({
     params: Promise.resolve({ projectSlug: 'fixture' }),

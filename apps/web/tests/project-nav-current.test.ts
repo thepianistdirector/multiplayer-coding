@@ -57,6 +57,7 @@ it('marks the section you are on, on public and work pages alike', () => {
     ['/projects/demo/settings', 'Settings'],
     ['/projects/demo/settings/story', 'Settings'],
     ['/projects/demo/settings/images', 'Settings'],
+    ['/projects/demo/settings/roadmap', 'Settings'],
     ['/projects/demo/settings/details', 'Settings'],
   ] as const) {
     expect(current(path), path).toEqual([tab]);
