@@ -50,16 +50,22 @@ describe.skipIf(!PG_ENABLED)('ordinary named-wave populated upgrade', () => {
       expect(publication.request.snapshot.schemaVersion).toBe(1);
       const beforeTasks = (await owner.query('SELECT * FROM tasks ORDER BY id')).rows;
       const beforePublications = (await owner.query('SELECT * FROM task_publications ORDER BY id')).rows;
+      const entries = 'SELECT * FROM task_publication_entries ORDER BY task_id';
+      const beforeEntries = (await owner.query(entries)).rows;
       await migrate(owner); await migrate(owner);
       expect((await owner.query('SELECT * FROM task_publication_drafts')).rows).toEqual([]);
       expect(beforeTasks.every(row => !Object.hasOwn(row, 'supersession') &&
         !Object.hasOwn(row, 'planning_requirements') && !Object.hasOwn(row, 'planning_source_evidence') &&
-        !Object.hasOwn(row, 'completion'))).toBe(true);
+        !Object.hasOwn(row, 'completion') && !Object.hasOwn(row, 'quest_plan_generation'))).toBe(true);
       expect((await owner.query('SELECT * FROM tasks ORDER BY id')).rows).toEqual(beforeTasks.map(row => ({
-        ...row, supersession: null, planning_requirements: null, planning_source_evidence: null, completion: null,
+        ...row, supersession: null, planning_requirements: null, planning_source_evidence: null, completion: null, quest_plan_generation: '0',
       })));
-      expect(beforePublications.every(row => !Object.hasOwn(row, 'withdrawn'))).toBe(true);
-      expect((await owner.query('SELECT * FROM task_publications ORDER BY id')).rows).toEqual(beforePublications.map(row => ({ ...row, withdrawn: null })));
+      expect(beforePublications.every(row => !Object.hasOwn(row, 'withdrawn') && !Object.hasOwn(row, 'quest_plan_generation'))).toBe(true);
+      expect((await owner.query('SELECT * FROM task_publications ORDER BY id')).rows).toEqual(beforePublications.map(row => ({
+        ...row, withdrawn: null, quest_plan_generation: '0',
+      })));
+      expect(beforeEntries.every(row => !Object.hasOwn(row, 'quest_plan_generation'))).toBe(true);
+      expect((await owner.query(entries)).rows).toEqual(beforeEntries.map(row => ({ ...row, quest_plan_generation: '0' })));
       expect((await app.getScopedTaskView(project.slug, legacy.id, null)).task.publication).toMatchObject({ state: 'LEGACY_UNREVIEWED', wave: null });
       expect((await app.getScopedTaskView(project.slug, task.id, 'owner')).task.publication?.wave).toBeNull();
       expect(await hashTaskPublicationSnapshot(publication.request.snapshot)).toBe(publication.request.snapshotHash);
