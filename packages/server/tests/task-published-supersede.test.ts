@@ -1,9 +1,9 @@
+import { createHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import type { Task } from '../src/models.js';
-import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
+import type { TaskPublicationReviewAdapter } from './helpers/history/review.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
-import { createTestApp, type TestApp } from './helpers/test-app.js';
 
 const fields = (title: string): TaskRevisionFields => ({
   title, goal: 'Handle empty input', body: 'Return an empty list for empty input.',
@@ -25,10 +25,10 @@ const reviewer: TaskPublicationReviewAdapter = {
 };
 
 describe('re-planning published quests', () => {
-  let app: TestApp;
+  let app: PlanHistoryFixture;
   let projectId: string;
   beforeEach(async () => {
-    app = await createTestApp();
+    app = await createHistoryApp();
     await app.createSeedUser({ id: 'owner', email: 'owner@local.test', username: 'owner', displayName: 'Owner', password: 'password123' });
     projectId = (await app.createSeedProject('owner', { name: 'Replan quests', slug: 'replan-quests', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' })).id;
     await app.createSeedUser({ id: 'member', email: 'member@local.test', username: 'member', displayName: 'Member', password: 'password123' });

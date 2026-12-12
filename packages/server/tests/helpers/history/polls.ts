@@ -1,0 +1,558 @@
+import { approvedOptionForDecision, decidedStatus } from './proposal-decision.js';
+import * as taskPublications from './publication-storage.js';
+import { DomainError, normalizePollPolicy, normalizeProposalAnalysisUpdate, normalizeProposalPoll, snapshotPollVoters, transitionProposal, PROPOSAL_STATUSES, type PollAdvisoryInput, type PollMode, type PollVoterSnapshot, type PollWeightPolicyInput, type ProposalAnalysisUpdateInput, type ProposalPollInput, type ProposalStatus } from '@multiplayer/domain';
+import { createId, now } from '../../../src/ids.js';
+import { capturePollAnalytics } from '../../../src/analytics.js';
+import type { Project, Proposal, ProposalOption } from '../../../src/models.js';
+import type { ProjectProposalListView, ScopedProposalView } from '../../../src/query-types.js';
+import { toProposalSummary } from '../../../src/query-types.js';
+import { asEpoch, asEpochOrNull, assertChildVisibleByGuc, loadProjectById, loadVisibleProjectBySlug, mapProjectMember, projectOrgCapabilitiesPg, requireCapPg } from '../../../src/pg/authz.js';
+import type { PgContext, PoolClient } from '../../../src/pg/client.js';
+import { withActor } from '../../../src/pg/client.js';
+
+function asText(value: unknown, field: string): string {
+  if (typeof value === 'string') return value;
+  throw new DomainError('INVALID_STATE', `Invalid ${field}`);
+}
+
+function asTextOrNull(value: unknown, field: string): string | null {
+  if (value === null || value === undefined) return null;
+  return asText(value, field);
+}
+
+function asProposalStatus(value: string): ProposalStatus {
+  if ((PROPOSAL_STATUSES as readonly string[]).includes(value)) return value as ProposalStatus;
+  throw new DomainError('INVALID_STATE', 'Invalid proposal status');
+}
+
+function asPollMode(value: string): PollMode {
+  if (value === 'LEGACY_EQUAL' || value === 'SNAPSHOT_WEIGHTED') return value;
+  throw new DomainError('INVALID_STATE', 'Invalid poll mode');
+}
+
+export function mapProposal(row: Record<string, unknown>): Proposal {
+  const snapshot = row.vote_snapshot;
+  if (!Array.isArray(snapshot)) throw new DomainError('INVALID_STATE', 'Invalid poll snapshot');
+  const advisory = row.advisory;
+  if (advisory !== null && advisory !== undefined && typeof advisory !== 'object') {
+    throw new DomainError('INVALID_STATE', 'Invalid poll advisory');
+  }
+  return {
+    id: asText(row.id, 'id'),
+    projectId: asText(row.project_id, 'projectId'),
+    authorUserId: asText(row.author_user_id, 'authorUserId'),
+    title: asText(row.title, 'title'),
+    body: asText(row.body, 'body'),
+    status: asProposalStatus(asText(row.status, 'status')),
+    approvedOptionKey: asTextOrNull(row.approved_option_key, 'approvedOptionKey'),
+    revision: asEpoch(row.revision),
+    pollMode: asPollMode(asText(row.poll_mode, 'pollMode')),
+    pollPolicy: normalizePollPolicy((row.poll_policy ?? {}) as PollWeightPolicyInput),
+    advisory: (advisory ?? null) as PollAdvisoryInput | null,
+    voteOpenedAt: asEpochOrNull(row.vote_opened_at),
+    voteSnapshot: snapshot as PollVoterSnapshot[],
+    createdAt: asEpoch(row.created_at),
+  };
+}
+
+export function mapProposalOption(row: Record<string, unknown>): ProposalOption {
+  const risks = row.risks;
+  if (!Array.isArray(risks) || risks.some((risk) => typeof risk !== 'string')) {
+    throw new DomainError('INVALID_STATE', 'Invalid poll option risks');
+  }
+  return {
+    id: asText(row.id, 'id'),
+    proposalId: asText(row.proposal_id, 'proposalId'),
+    key: asText(row.option_key, 'key'),
+    label: asText(row.label, 'label'),
+    explanation: asText(row.explanation, 'explanation'),
+    estimatedTokenMin: row.estimated_token_min == null ? null : asEpoch(row.estimated_token_min),
+    estimatedTokenMax: row.estimated_token_max == null ? null : asEpoch(row.estimated_token_max),
+    estimateBasis: asTextOrNull(row.estimate_basis, 'estimateBasis'),
+    estimateProvenance: asTextOrNull(row.estimate_provenance, 'estimateProvenance'),
+    estimatedDeveloperMinutesMin:
+      row.estimated_developer_minutes_min == null
+        ? null
+        : asEpoch(row.estimated_developer_minutes_min),
+    estimatedDeveloperMinutesMax:
+      row.estimated_developer_minutes_max == null
+        ? null
+        : asEpoch(row.estimated_developer_minutes_max),
+    developerEstimateBasis: asTextOrNull(
+      row.developer_estimate_basis,
+      'developerEstimateBasis',
+    ),
+    developerEstimateProvenance: asTextOrNull(
+      row.developer_estimate_provenance,
+      'developerEstimateProvenance',
+    ),
+    risks: risks as string[],
+    sortOrder: asEpoch(row.sort_order),
+  };
+}
+
+async function loadProposalRow(tx: PoolClient, proposalId: string): Promise<Record<string, unknown>> {
+  const result = await tx.query('SELECT * FROM lookup_proposal_by_id($1)', [proposalId]);
+  const row = result.rows[0] as Record<string, unknown> | undefined;
+  if (!row) throw new DomainError('NOT_FOUND', 'Proposal not found');
+  if (row.title == null) {
+    await assertChildVisibleByGuc(tx, asText(row.project_id, 'projectId'));
+    throw new DomainError('NOT_FOUND', 'Proposal not found');
+  }
+  return row;
+}
+
+export async function createProposal(
+  ctx: PgContext,
+  userId: string,
+  projectId: string,
+  title: string,
+  body: string,
+  poll?: ProposalPollInput,
+): Promise<Proposal> {
+  const created = await withActor(ctx.pool, userId, async (tx) => {
+    await requireCapPg(tx, userId, projectId, 'proposal.create');
+    const normalized = normalizeProposalPoll(poll);
+    const proposal: Proposal = {
+      id: createId('prp'),
+      projectId,
+      authorUserId: userId,
+      title,
+      body,
+      status: 'DISCUSSION',
+      revision: 1,
+      pollMode: 'SNAPSHOT_WEIGHTED',
+      pollPolicy: normalized.policy,
+      advisory: normalized.advisory,
+      voteOpenedAt: null,
+      voteSnapshot: [],
+      approvedOptionKey: null,
+      createdAt: now(),
+    };
+    await tx.query(
+      `INSERT INTO proposals (
+         id, project_id, author_user_id, title, body, status, revision,
+         poll_mode, poll_policy, advisory, vote_opened_at, vote_snapshot, created_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12::jsonb, $13)`,
+      [
+        proposal.id,
+        proposal.projectId,
+        proposal.authorUserId,
+        proposal.title,
+        proposal.body,
+        proposal.status,
+        proposal.revision,
+        proposal.pollMode,
+        JSON.stringify(proposal.pollPolicy),
+        proposal.advisory === null ? null : JSON.stringify(proposal.advisory),
+        proposal.voteOpenedAt,
+        JSON.stringify(proposal.voteSnapshot),
+        proposal.createdAt,
+      ],
+    );
+    for (const [sortOrder, option] of normalized.options.entries()) {
+      await tx.query(
+        `INSERT INTO proposal_options (
+           id, proposal_id, option_key, label, explanation, estimated_token_min,
+           estimated_token_max, estimate_basis, estimate_provenance,
+           estimated_developer_minutes_min, estimated_developer_minutes_max,
+           developer_estimate_basis, developer_estimate_provenance, risks, sort_order
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15)`,
+        [
+          createId('opt'), proposal.id, option.key, option.label, option.explanation,
+          option.estimatedTokens?.min ?? null, option.estimatedTokens?.max ?? null,
+          option.estimatedTokens?.basis ?? null, option.estimatedTokens?.provenance ?? null,
+          option.estimatedDeveloperMinutes?.min ?? null,
+          option.estimatedDeveloperMinutes?.max ?? null,
+          option.estimatedDeveloperMinutes?.basis ?? null,
+          option.estimatedDeveloperMinutes?.provenance ?? null,
+          JSON.stringify(option.risks), sortOrder,
+        ],
+      );
+    }
+    return { proposal, optionCount: normalized.options.length };
+  });
+  await capturePollAnalytics(ctx.adapters.analytics, {
+    event: 'proposal created',
+    distinctId: userId,
+    properties: {
+      project_id: created.proposal.projectId,
+      proposal_id: created.proposal.id,
+      poll_mode: created.proposal.pollMode,
+      option_count: created.optionCount,
+    },
+  });
+  return created.proposal;
+}
+
+export async function updateProposalAnalysis(
+  ctx: PgContext,
+  userId: string,
+  proposalId: string,
+  input: ProposalAnalysisUpdateInput,
+): Promise<Proposal> {
+  return withActor(ctx.pool, userId, async (tx) => {
+    const proposal = mapProposal(await loadProposalRow(tx, proposalId));
+    await requireCapPg(
+      tx,
+      userId,
+      proposal.projectId,
+      proposal.authorUserId === userId ? 'proposal.create' : 'proposal.decide',
+    );
+
+    await tx.query('SELECT id FROM proposals WHERE id = $1 FOR UPDATE', [proposalId]);
+    const fresh = mapProposal(await loadProposalRow(tx, proposalId));
+    await taskPublications.requireEditablePublicationProposal(tx, proposalId);
+    if (fresh.status !== 'DISCUSSION' || fresh.voteOpenedAt !== null) {
+      throw new DomainError('INVALID_STATE', 'Proposal analysis is frozen after voting opens');
+    }
+    if (input.expectedRevision !== fresh.revision) {
+      throw new DomainError('CONFLICT', 'Proposal revision changed', {
+        expectedRevision: input.expectedRevision,
+        currentRevision: fresh.revision,
+      });
+    }
+
+    const optionRows = await tx.query(
+      `SELECT * FROM proposal_options
+       WHERE proposal_id = $1
+       ORDER BY sort_order, id
+       FOR UPDATE`,
+      [proposalId],
+    );
+    const storedOptions = (optionRows.rows as Record<string, unknown>[]).map(mapProposalOption);
+    const normalized = normalizeProposalAnalysisUpdate(
+      input,
+      storedOptions.map((option) => option.key),
+    );
+
+    for (const [index, option] of storedOptions.entries()) {
+      const update = normalized.options[index]!;
+      await tx.query(
+        `UPDATE proposal_options
+         SET estimated_token_min = $3,
+             estimated_token_max = $4,
+             estimate_basis = $5,
+             estimate_provenance = $6,
+             estimated_developer_minutes_min = $7,
+             estimated_developer_minutes_max = $8,
+             developer_estimate_basis = $9,
+             developer_estimate_provenance = $10,
+             risks = $11::jsonb
+         WHERE proposal_id = $1 AND id = $2`,
+        [
+          proposalId,
+          option.id,
+          update.estimatedTokens?.min ?? null,
+          update.estimatedTokens?.max ?? null,
+          update.estimatedTokens?.basis ?? null,
+          update.estimatedTokens?.provenance ?? null,
+          update.estimatedDeveloperMinutes?.min ?? null,
+          update.estimatedDeveloperMinutes?.max ?? null,
+          update.estimatedDeveloperMinutes?.basis ?? null,
+          update.estimatedDeveloperMinutes?.provenance ?? null,
+          JSON.stringify(update.risks),
+        ],
+      );
+    }
+
+    fresh.advisory = normalized.advisory;
+    fresh.revision += 1;
+    await tx.query(
+      `UPDATE proposals
+       SET advisory = $2::jsonb, revision = $3
+       WHERE id = $1`,
+      [
+        proposalId,
+        fresh.advisory === null ? null : JSON.stringify(fresh.advisory),
+        fresh.revision,
+      ],
+    );
+    return fresh;
+  });
+}
+
+export async function openVote(ctx: PgContext, userId: string, proposalId: string): Promise<Proposal> {
+  const opened = await withActor(ctx.pool, userId, async (tx) => {
+    const proposal = mapProposal(await loadProposalRow(tx, proposalId));
+    await requireCapPg(tx, userId, proposal.projectId, 'proposal.open_vote');
+    await tx.query('SELECT id FROM proposals WHERE id = $1 FOR UPDATE', [proposalId]);
+    const fresh = mapProposal(await loadProposalRow(tx, proposalId));
+    await taskPublications.requirePublicationReadyForVote(tx, fresh);
+    if (
+      fresh.status === 'VOTING' &&
+      (fresh.pollMode === 'LEGACY_EQUAL' || fresh.voteOpenedAt !== null)
+    ) {
+      return { proposal: fresh, transitioned: false };
+    }
+    if (fresh.status !== 'VOTING') fresh.status = transitionProposal(fresh.status, 'VOTING');
+    if (fresh.pollMode === 'LEGACY_EQUAL') fresh.pollMode = 'SNAPSHOT_WEIGHTED';
+    const project = await loadProjectById(tx, fresh.projectId);
+    const memberRows = await tx.query('SELECT * FROM project_members WHERE project_id = $1', [project.id]);
+    const members = (memberRows.rows as Record<string, unknown>[]).map(mapProjectMember);
+    const voters = await Promise.all(members.map(async (member) => ({
+      userId: member.userId,
+      role: member.role,
+      memberSince: member.createdAt,
+      eligible: (await projectOrgCapabilitiesPg(tx, member.userId, project)).has('channel.write'),
+    })));
+    fresh.voteOpenedAt = Math.max(now(), ...members.map((member) => member.createdAt));
+    fresh.voteSnapshot = snapshotPollVoters(voters, fresh.pollPolicy, fresh.voteOpenedAt);
+    await tx.query(
+      `UPDATE proposals
+       SET status = $2, poll_mode = $3, vote_opened_at = $4, vote_snapshot = $5::jsonb
+       WHERE id = $1`,
+      [
+        proposalId,
+        fresh.status,
+        fresh.pollMode,
+        fresh.voteOpenedAt,
+        JSON.stringify(fresh.voteSnapshot),
+      ],
+    );
+    return { proposal: fresh, transitioned: true };
+  });
+  if (opened.transitioned) {
+    await capturePollAnalytics(ctx.adapters.analytics, {
+      event: 'poll opened',
+      distinctId: userId,
+      properties: {
+        project_id: opened.proposal.projectId,
+        proposal_id: opened.proposal.id,
+        poll_mode: opened.proposal.pollMode,
+      },
+    });
+  }
+  return opened.proposal;
+}
+
+export async function vote(
+  ctx: PgContext,
+  userId: string,
+  proposalId: string,
+  option: string,
+): Promise<void> {
+  const proposal = await withActor(ctx.pool, userId, async (tx) => {
+    const proposal = mapProposal(await loadProposalRow(tx, proposalId));
+    await requireCapPg(tx, userId, proposal.projectId, 'channel.write');
+    await tx.query('SELECT id FROM proposals WHERE id = $1 FOR UPDATE', [proposalId]);
+    const fresh = mapProposal(await loadProposalRow(tx, proposalId));
+    if (fresh.status !== 'VOTING') throw new DomainError('INVALID_STATE', 'Proposal is not voting');
+    const selected = await tx.query(
+      'SELECT 1 FROM proposal_options WHERE proposal_id = $1 AND option_key = $2',
+      [proposalId, option],
+    );
+    if ((selected.rowCount ?? 0) === 0) {
+      throw new DomainError('INVALID_INPUT', 'Unknown poll option', { option });
+    }
+    if (
+      fresh.pollMode === 'SNAPSHOT_WEIGHTED' &&
+      !fresh.voteSnapshot.some((snapshot) => snapshot.userId === userId)
+    ) {
+      throw new DomainError('FORBIDDEN', 'Viewer is not eligible in this poll snapshot');
+    }
+    await tx.query(
+      `INSERT INTO votes (proposal_id, user_id, option) VALUES ($1, $2, $3)
+       ON CONFLICT (proposal_id, user_id) DO UPDATE SET option = EXCLUDED.option`,
+      [proposalId, userId, option],
+    );
+    return fresh;
+  });
+  await capturePollAnalytics(ctx.adapters.analytics, {
+    event: 'poll vote cast',
+    distinctId: userId,
+    properties: {
+      project_id: proposal.projectId,
+      proposal_id: proposal.id,
+      poll_mode: proposal.pollMode,
+    },
+  });
+}
+
+export async function decideProposal(
+  ctx: PgContext,
+  userId: string,
+  proposalId: string,
+  approved: boolean,
+  approvedOptionKey?: string,
+): Promise<Proposal> {
+  const { proposal, changed } = await withActor(ctx.pool, userId, async (tx) => {
+    const proposal = mapProposal(await loadProposalRow(tx, proposalId));
+    await requireCapPg(tx, userId, proposal.projectId, 'proposal.decide');
+    await tx.query('SELECT id FROM proposals WHERE id = $1 FOR UPDATE', [proposalId]);
+    const fresh = mapProposal(await loadProposalRow(tx, proposalId));
+    const options = await tx.query<{ key: string }>('SELECT option_key AS key FROM proposal_options WHERE proposal_id = $1', [proposalId]);
+    const selected = approvedOptionForDecision(approved, approvedOptionKey, options.rows);
+    await taskPublications.decideTaskPublication(tx, fresh, approved, approvedOptionKey);
+    const linked = Boolean(await taskPublications.publicationForProposal(tx, proposalId));
+    if (fresh.status === (approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED') && linked) return { proposal: fresh, changed: false };
+    const next = decidedStatus(fresh.status, approved, linked);
+    if (next === 'CANCELLED' && fresh.status === 'CANCELLED') return { proposal: fresh, changed: false }; // a retried decline
+    fresh.status = transitionProposal(fresh.status, next);
+    fresh.approvedOptionKey = selected;
+    await tx.query('UPDATE proposals SET status = $2, approved_option_key = $3 WHERE id = $1', [proposalId, fresh.status, selected]);
+    return { proposal: fresh, changed: true };
+  });
+  if (changed) await capturePollAnalytics(ctx.adapters.analytics, {
+    event: 'proposal decided',
+    distinctId: userId,
+    properties: {
+      project_id: proposal.projectId,
+      proposal_id: proposal.id,
+      poll_mode: proposal.pollMode,
+      decision_state: proposal.status,
+    },
+  });
+  return proposal;
+}
+
+export async function getScopedProposal(
+  ctx: PgContext,
+  projectSlug: string,
+  proposalId: string,
+  userId: string | null,
+): Promise<{ project: Project; proposal: Proposal }> {
+  return withActor(ctx.pool, userId, async (tx) => {
+    const project = await loadVisibleProjectBySlug(tx, projectSlug, userId);
+    const result = await tx.query('SELECT * FROM proposals WHERE id = $1 AND project_id = $2', [
+      proposalId,
+      project.id,
+    ]);
+    const row = result.rows[0] as Record<string, unknown> | undefined;
+    if (!row) throw new DomainError('NOT_FOUND', 'Proposal not found');
+    await taskPublications.requireProposalPublicationVisible(tx, project, proposalId, userId);
+    return { project, proposal: mapProposal(row) };
+  });
+}
+
+export async function listProjectProposals(
+  ctx: PgContext,
+  projectSlug: string,
+  viewerId: string | null,
+): Promise<ProjectProposalListView> {
+  return withActor(ctx.pool, viewerId, async (tx) => {
+    const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
+    const result = await tx.query('SELECT * FROM proposals WHERE project_id = $1', [project.id]);
+    return {
+      project,
+      proposals: (result.rows as Record<string, unknown>[]).map((row) =>
+        toProposalSummary(mapProposal(row)),
+      ),
+    };
+  });
+}
+
+export async function getScopedProposalView(
+  ctx: PgContext,
+  projectSlug: string,
+  proposalId: string,
+  viewerId: string | null,
+): Promise<ScopedProposalView> {
+  return withActor(ctx.pool, viewerId, async (tx) => {
+    const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
+    const result = await tx.query('SELECT * FROM proposals WHERE id = $1 AND project_id = $2', [
+      proposalId,
+      project.id,
+    ]);
+    const row = result.rows[0] as Record<string, unknown> | undefined;
+    if (!row) throw new DomainError('NOT_FOUND', 'Proposal not found');
+    await taskPublications.requireProposalPublicationVisible(tx, project, proposalId, viewerId);
+    const proposal = mapProposal(row);
+    const optionRows = await tx.query(
+      'SELECT * FROM proposal_options WHERE proposal_id = $1 ORDER BY sort_order',
+      [proposal.id],
+    );
+    const options = (optionRows.rows as Record<string, unknown>[]).map(mapProposalOption).map((option) => ({
+      id: option.id,
+      key: option.key,
+      label: option.label,
+      explanation: option.explanation,
+      estimatedTokens:
+        option.estimatedTokenMin === null || option.estimatedTokenMax === null
+          ? null
+          : {
+              min: option.estimatedTokenMin,
+              max: option.estimatedTokenMax,
+              basis: option.estimateBasis ?? '',
+              provenance: option.estimateProvenance ?? '',
+            },
+      estimatedDeveloperMinutes:
+        option.estimatedDeveloperMinutesMin === null ||
+        option.estimatedDeveloperMinutesMax === null ||
+        option.developerEstimateBasis === null ||
+        option.developerEstimateProvenance === null
+          ? null
+          : {
+              min: option.estimatedDeveloperMinutesMin,
+              max: option.estimatedDeveloperMinutesMax,
+              basis: option.developerEstimateBasis,
+              provenance: option.developerEstimateProvenance,
+            },
+      risks: option.risks,
+      sortOrder: option.sortOrder,
+    }));
+    const voteRows = await tx.query<{ proposal_id: string; user_id: string; option: string }>(
+      'SELECT proposal_id, user_id, option FROM votes WHERE proposal_id = $1',
+      [proposal.id],
+    );
+    const votes = voteRows.rows.map((vote) => ({
+      proposalId: vote.proposal_id,
+      userId: vote.user_id,
+      option: vote.option,
+    }));
+    const weights = new Map(
+      proposal.voteSnapshot.map((snapshot) => [snapshot.userId, snapshot.totalWeight]),
+    );
+    const ballotWeight = (userId: string) =>
+      proposal.pollMode === 'LEGACY_EQUAL' ? 1 : (weights.get(userId) ?? 0);
+    const weightedTallies = options.map((option) => {
+      const ballots = votes.filter((vote) => vote.option === option.key);
+      return {
+        optionKey: option.key,
+        ballots: ballots.length,
+        weight: ballots.reduce((sum, vote) => sum + ballotWeight(vote.userId), 0),
+      };
+    });
+    const highestWeight = Math.max(0, ...weightedTallies.map((tally) => tally.weight));
+    const leadingOptionKeys = weightedTallies
+      .filter((tally) => tally.weight === highestWeight && highestWeight > 0)
+      .map((tally) => tally.optionKey);
+    const weightedOutcome = {
+      kind: (highestWeight === 0 ? 'NO_VOTES' : leadingOptionKeys.length === 1 ? 'WINNER' : 'TIE') as
+        | 'NO_VOTES'
+        | 'WINNER'
+        | 'TIE',
+      optionKeys: leadingOptionKeys,
+      weight: highestWeight,
+    };
+    const viewerCapabilities = viewerId
+      ? await projectOrgCapabilitiesPg(tx, viewerId, project)
+      : null;
+    const canMaintain = viewerCapabilities?.has('proposal.decide') ?? false;
+    const publication = await tx.query<{ id: string }>(
+      'SELECT id FROM task_publications WHERE proposal_id = $1', [proposal.id],
+    );
+    return {
+      publicationId: publication.rows[0]?.id ?? null,
+      project,
+      proposal: toProposalSummary(proposal),
+      options,
+      votes,
+      yes: votes.filter((vote) => vote.option === 'yes').length,
+      no: votes.filter((vote) => vote.option === 'no').length,
+      weightedTallies,
+      weightedOutcome,
+      totalVotes: votes.length,
+      totalWeight: weightedTallies.reduce((sum, tally) => sum + tally.weight, 0),
+      currentViewerWeight:
+        viewerId === null
+          ? null
+          : proposal.pollMode === 'LEGACY_EQUAL'
+            ? viewerCapabilities?.has('channel.write')
+              ? 1
+              : null
+            : (proposal.voteSnapshot.find((item) => item.userId === viewerId)?.totalWeight ?? null),
+      canMaintain,
+    };
+  });
+}

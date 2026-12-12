@@ -1,15 +1,16 @@
+import { openHistoryHarness, type HistoryHarness, PlanHistoryFixture } from '../helpers/history/app.js';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { appDatabaseUrl, createPool, createServicePool, migrate, migrationsDir } from '@multiplayer/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PgApp } from '../../src/pg/app.js';
+
 import { comparison } from '../helpers/proposal-decision-fixture.js';
 import { requiredDatabaseUrl } from '../helpers/test-app.js';
-import { insertUser, openPgHarness, PG_ENABLED, projectInput, resetHarness, type PgHarness } from './harness.js';
+import { insertUser, PG_ENABLED, projectInput, resetHarness } from './harness.js';
 
 describe.skipIf(!PG_ENABLED)('ordinary recorded poll decision pg', () => {
-  let harness: PgHarness;
-  beforeAll(async () => { harness = await openPgHarness(); });
+  let harness: HistoryHarness;
+  beforeAll(async () => { harness = await openHistoryHarness(); });
   beforeEach(async () => {
     await resetHarness(harness);
     await insertUser(harness.owner, { id: 'owner', email: 'owner@local.test', username: 'owner' });
@@ -63,7 +64,7 @@ describe.skipIf(!PG_ENABLED)('ordinary recorded poll decision pg', () => {
         await owner.query('INSERT INTO _migrations(id) VALUES ($1)', [file]);
       }
       await insertUser(owner, { id: 'owner', email: 'owner@local.test', username: 'owner' });
-      const oldApp = new PgApp({ pool, servicePool });
+      const oldApp = new PlanHistoryFixture({ pool, servicePool });
       const project = await oldApp.createSeedProject('owner', projectInput('old-decisions'));
       const proposal = await oldApp.createProposal('owner', project.id, 'Old comparison', 'Preserved', comparison);
       await oldApp.openVote('owner', proposal.id);

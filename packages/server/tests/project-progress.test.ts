@@ -1,3 +1,4 @@
+import { createHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { PgApp } from '../src/pg/app.js';
 import { withActor } from '../src/pg/client.js';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,9 +10,9 @@ import {
   createTaskPublicationReviewRequest,
   type TaskPublicationReviewAdapter,
   type TaskPublicationSnapshot,
-} from '../src/task-publication-review.js';
+} from './helpers/history/review.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
-import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import { ownerTestPool } from './helpers/test-app.js';
 
 const empty = { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0 };
 const fields: TaskRevisionFields = {
@@ -55,9 +56,9 @@ const reviewer: TaskPublicationReviewAdapter = {
 };
 
 describe('current published project progress', () => {
-  let app: TestApp, project: Project;
+  let app: PlanHistoryFixture, project: Project;
   beforeEach(async () => {
-    app = await createTestApp();
+    app = await createHistoryApp();
     app.adapters.taskPublicationReview = reviewer;
     for (const id of ['owner', 'member', 'other'])
       await app.createSeedUser({

@@ -1,10 +1,11 @@
+import { createHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
+import type { TaskPublicationReviewAdapter } from './helpers/history/review.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import type { Pool } from 'pg';
 import { withActor } from '../src/pg/client.js';
-import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import { ownerTestPool } from './helpers/test-app.js';
 import { seedBuildSlot } from './helpers/legacy-history.js';
 
 const fields: TaskRevisionFields = {
@@ -30,10 +31,10 @@ const reviewer: TaskPublicationReviewAdapter = {
 };
 
 describe('editing the text of a published quest', () => {
-  let app: TestApp;
+  let app: PlanHistoryFixture;
   let projectId: string;
   beforeEach(async () => {
-    app = await createTestApp();
+    app = await createHistoryApp();
     await app.createSeedUser({ id: 'owner', email: 'owner@local.test', username: 'owner', displayName: 'Owner', password: 'password123' });
     projectId = (await app.createSeedProject('owner', { name: 'Edit quests', slug: 'edit-quests', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' })).id;
     await app.createSeedUser({ id: 'member', email: 'member@local.test', username: 'member', displayName: 'Member', password: 'password123' });

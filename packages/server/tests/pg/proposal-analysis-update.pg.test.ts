@@ -1,13 +1,7 @@
+import { openHistoryHarness, type HistoryHarness } from '../helpers/history/app.js';
 import type { ProposalAnalysisUpdateInput, ProposalPollInput } from '@multiplayer/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import {
-  insertUser,
-  openPgHarness,
-  PG_ENABLED,
-  projectInput,
-  resetHarness,
-  type PgHarness,
-} from './harness.js';
+import { insertUser, PG_ENABLED, projectInput, resetHarness } from './harness.js';
 
 function poll(): ProposalPollInput {
   return {
@@ -88,10 +82,10 @@ function analysis(expectedRevision: number, recommendation = 'focused'): Proposa
 }
 
 describe.skipIf(!PG_ENABLED)('proposal analysis updates pg', () => {
-  let harness: PgHarness;
+  let harness: HistoryHarness;
 
   beforeAll(async () => {
-    harness = await openPgHarness();
+    harness = await openHistoryHarness();
   });
 
   beforeEach(async () => {

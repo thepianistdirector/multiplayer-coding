@@ -1,11 +1,12 @@
+import { PlanHistoryFixture } from '../helpers/history/app.js';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { appDatabaseUrl, createPool, createServicePool, migrate, migrationsDir } from '@multiplayer/db';
 import { describe, expect, it } from 'vitest';
-import { PgApp } from '../../src/pg/app.js';
-import { mapProposalOption } from '../../src/pg/governance.js';
-import { createTaskPublicationReviewRequest, hashTaskPublicationSnapshot } from '../../src/task-publication-review.js';
-import { buildPublicationSnapshot } from '../../src/task-publications.js';
+
+import { mapProposalOption } from '../helpers/history/polls.js';
+import { createTaskPublicationReviewRequest, hashTaskPublicationSnapshot } from '../helpers/history/review.js';
+import { buildPublicationSnapshot } from '../helpers/history/submissions.js';
 import { requiredDatabaseUrl } from '../helpers/test-app.js';
 import { insertUser, PG_ENABLED, projectInput } from './harness.js';
 
@@ -24,7 +25,7 @@ describe.skipIf(!PG_ENABLED)('ordinary named-wave populated upgrade', () => {
         await owner.query('INSERT INTO _migrations(id) VALUES ($1)', [file]);
       }
       await insertUser(owner, { id: 'owner', email: 'owner@local.test', username: 'owner' });
-      const app = new PgApp({ pool, servicePool });
+      const app = new PlanHistoryFixture({ pool, servicePool });
       const project = await app.createSeedProject('owner', projectInput('old-wave-content'));
       const fields = { title: 'Preserved task', goal: 'Preserve old instructions', body: 'Exact content', acceptanceCriteria: ['Unchanged'], repositoryId: null, baseSha: null, allowedPaths: [], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none' as const, secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null };
       const legacy = await app.createTask('owner', project.id, fields);

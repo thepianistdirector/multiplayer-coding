@@ -1,3 +1,4 @@
+import { createSeededHistoryApp } from './helpers/history/app.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createAnalyticsAdapter,
@@ -6,7 +7,7 @@ import {
   type AnalyticsFetchResponse,
 } from '../src/analytics.js';
 import { defaultAdapters } from '../src/app.js';
-import { createSeededTestApp, testQuery } from './helpers/test-app';
+import { testQuery } from './helpers/test-app';
 
 const acceptedResponse = { ok: true, status: 202 };
 
@@ -134,7 +135,7 @@ describe('poll analytics', () => {
 
   it('returns a successful mutation after a non-cooperative delivery times out', async () => {
     const analytics = postHogAnalytics(() => new Promise(() => undefined), 5);
-    const app = await createSeededTestApp({ adapters: { ...defaultAdapters(), analytics } });
+    const app = await createSeededHistoryApp({ adapters: { ...defaultAdapters(), analytics } });
     const project = await app.getPublicProject('neon-colony', 'usr_bob');
 
     const proposal = await app.createProposal(

@@ -1,14 +1,8 @@
+import { openHistoryHarness, type HistoryHarness } from '../helpers/history/app.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type TaskRevisionFields } from '@multiplayer/domain';
 import type { Pool } from 'pg';
-import {
-  insertUser,
-  openPgHarness,
-  PG_ENABLED,
-  projectInput,
-  resetHarness,
-  type PgHarness,
-} from './harness.js';
+import { insertUser, PG_ENABLED, projectInput, resetHarness } from './harness.js';
 
 function taskFields(over: Partial<TaskRevisionFields> = {}): TaskRevisionFields {
   return {
@@ -29,7 +23,7 @@ function taskFields(over: Partial<TaskRevisionFields> = {}): TaskRevisionFields 
   };
 }
 
-async function seedActors(harness: PgHarness): Promise<void> {
+async function seedActors(harness: HistoryHarness): Promise<void> {
   await insertUser(harness.owner, {
     id: 'usr_owner',
     email: 'owner@local.test',
@@ -53,10 +47,10 @@ async function seedActors(harness: PgHarness): Promise<void> {
 }
 
 describe.skipIf(!PG_ENABLED)('governance pg', () => {
-  let harness: PgHarness;
+  let harness: HistoryHarness;
 
   beforeAll(async () => {
-    harness = await openPgHarness();
+    harness = await openHistoryHarness();
   });
 
   beforeEach(async () => {

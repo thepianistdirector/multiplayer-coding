@@ -1,6 +1,7 @@
+import { createHistoryApp } from './history/app.js';
 import { hashTaskRevision, TASK_STATUSES, type TaskRevisionFields } from '@multiplayer/domain';
 import type { Task } from '../../src/models.js';
-import { createTestApp, ownerTestPool } from './test-app.js';
+import { ownerTestPool } from './test-app.js';
 
 export const taskPageFields: TaskRevisionFields = {
   title: 'Pagination fixture',
@@ -20,7 +21,7 @@ export const taskPageFields: TaskRevisionFields = {
 
 /** Local synthetic task data, never a provider review or execution result. */
 export async function taskPageFixture() {
-  const app = await createTestApp();
+  const app = await createHistoryApp();
   await app.createSeedUser({
     id: 'qa22_owner',
     email: 'qa22-owner@local.test',

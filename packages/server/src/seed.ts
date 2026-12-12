@@ -145,14 +145,6 @@ export async function seedApp<T extends AppContract & TrustedSeeding>(target: T)
 
   await target.createTask('usr_bob', neon.id, fields());
 
-  const proposal = await target.createProposal(
-    'usr_bob',
-    neon.id,
-    'Autonomous Alien Ecosystems',
-    'Should flora become a simulated ecosystem before combat systems?',
-  );
-  await target.openVote('usr_bob', proposal.id);
-
   return target;
 }
 

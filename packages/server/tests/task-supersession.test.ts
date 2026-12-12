@@ -1,12 +1,13 @@
+import { createHistoryApp, type PlanHistoryFixture, historyAdapters } from './helpers/history/app.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { readFile } from 'node:fs/promises';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { defaultAdapters } from '../src/app.js';
+
 import type { Task, TaskModelRequirement } from '../src/models.js';
 import type { TaskPublication } from '../src/task-publication-types.js';
 import { parseSupersedeLegacyTaskInput, type SupersedeLegacyTaskInput } from '../src/task-supersession.js';
-import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import { ownerTestPool } from './helpers/test-app.js';
 
 const fields: TaskRevisionFields = { title: 'Original legacy instructions', goal: '  Keep the old goal.\r\n ', body: '## Original\r\n\r\n  Retain every byte.  ', acceptanceCriteria: ['First result', ' Second result '], repositoryId: null, baseSha: null, allowedPaths: ['src/**'], prohibitedPaths: ['generated/**'], requiredCommands: ['echo ordinary fixture'], networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: 'draft_pull_request' };
 const requirement: TaskModelRequirement = { allowed: [{ provider: 'fixture', model: 'fixture-model', minEffort: 'high' }], note: 'Saved model instructions' };
@@ -15,7 +16,7 @@ const expected = (task: Task): SupersedeLegacyTaskInput['expected'] => ({ revisi
 const originalContent = (task: Task) => ({ title: task.title, fields: task.fields, revision: task.revision, revisionId: task.revisionId, revisionHash: task.revisionHash, modelRequirement: task.modelRequirement, createdAt: task.createdAt });
 
 describe('ordinary legacy task supersession', () => {
-  let app: TestApp;
+  let app: PlanHistoryFixture;
   let projectId: string;
   let old: Task;
   let plan: TaskPublication;
@@ -34,10 +35,10 @@ describe('ordinary legacy task supersession', () => {
     await ownerTestPool()!.query('UPDATE tasks SET status=$2 WHERE id=$1', [old.id, status]);
   }
   beforeEach(async () => {
-    const adapters = defaultAdapters();
+    const adapters = historyAdapters();
     // Deterministic provider-shaped transcript fixture only; no actual review/provider invocation.
     adapters.taskPublicationReview = { mode: 'responses', async review(request) { return { requestId: request.requestId, snapshotHash: request.snapshotHash, scope: 'TEXTUAL_PREPUBLICATION_REVIEW', status: 'PASSED', startedAt: 1, summary: 'Synthetic publication fixture, not actual review.', limitations: ['No provider called.'], findings: [], evidence: { kind: 'provider', responseId: 'fixture-response', requestedModel: 'fixture-model', model: 'fixture-model', providerCreatedAtSeconds: 1, receivedAt: 2, usage: null } }; } };
-    app = await createTestApp({ adapters });
+    app = await createHistoryApp({ adapters });
     for (const id of ['owner', 'maintainer', 'member']) await app.createSeedUser({ id, email: `${id}@supersession.test`, username: `sup_${id}`, displayName: id, password: 'password123' });
     const project = await app.createSeedProject('owner', { name: 'LOCAL legacy supersession fixture', slug, tagline: 'Planning fixture', descriptionMarkdown: '', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null });
     projectId = project.id;

@@ -10,7 +10,7 @@ import {
   type TaskPublicationSnapshot,
   type TaskPublicationSnapshotV1,
   type ReviewFetch,
-} from '../src/task-publication-review.js';
+} from './helpers/history/review.js';
 
 function snapshot(): TaskPublicationSnapshotV1 {
   const fields = {

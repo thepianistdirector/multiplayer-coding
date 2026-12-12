@@ -15,13 +15,10 @@ import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlan
 import type { GitHubConnectionCompletion } from './source-control.js';
 import type { CloseQuestInput, SupersedeLegacyTaskInput } from './task-supersession.js';
 import type { CreateProjectFields } from './project-create.js';
-import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublication } from './task-publication-types.js';
 import type {
   Capability,
   EffectiveEntitlements,
   ExecutionManifest,
-  ProposalAnalysisUpdateInput,
-  ProposalPollInput,
   ProjectRole,
   TaskRevisionFields,
 } from '@multiplayer/domain';
@@ -29,7 +26,7 @@ import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import type { QuestPlanCapability, QuestPlanRead, QuestPlanSave, QuestPlanPreview, QuestPlanPage, SavedQuestPlan } from './quest-plan.js';
 import type { TaskWorkBrief } from './task-work-brief.js';
 import type { ClerkIdentity } from './auth/clerk-provider.js';
-import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, Notification, Organization, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
+import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, Notification, Organization, Project, ProjectInvite, ProjectMember, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
 import type {
   AuthSessionResult,
   CreateLocalUserInput,
@@ -40,12 +37,10 @@ import type {
   ProjectHomeView,
   ProjectCampaignContentView,
   ProjectOverviewView,
-  ProjectProposalListView,
   ProjectTaskListView,
   ProjectWorkspaceView,
   PublicProfileView,
   SessionSummary,
-  ScopedProposalView,
   ScopedTaskView,
 } from './query-types.js';
 
@@ -118,11 +113,6 @@ export interface AppContract {
     taskId: string,
     viewerId: string | null,
   ): Promise<TaskWorkBrief>;
-  getScopedProposal(
-    projectSlug: string,
-    proposalId: string,
-    userId: string | null,
-  ): Promise<{ project: Project; proposal: Proposal }>;
   applyGitHubWebhook(
     signature: string,
     eventName: string,
@@ -217,31 +207,10 @@ export interface AppContract {
     role?: ProjectRole,
   ): Promise<ProjectInvite>;
   acceptInvite(userId: string, token: string): Promise<ProjectInvite>;
-  createProposal(
-    userId: string,
-    projectId: string,
-    title: string,
-    body: string,
-    poll?: ProposalPollInput,
-  ): Promise<Proposal>;
-  updateProposalAnalysis(
-    userId: string,
-    proposalId: string,
-    input: ProposalAnalysisUpdateInput,
-  ): Promise<Proposal>;
-  openVote(userId: string, proposalId: string): Promise<Proposal>;
-  vote(userId: string, proposalId: string, option: string): Promise<void>;
-  decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string): Promise<Proposal>;
   listTaskReviewMessages(userId: string, query?: TaskReviewMessageQuery): Promise<TaskReviewMessagePage>;
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input?: PublishedTaskPlanRequest): Promise<PublishedTaskPlanPage>;
   listPublishedTaskPlanHeaders(projectSlug: string, viewerId: string | null, input?: PublishedTaskPlanRequest): Promise<PublishedTaskPlanHeaderPage>;
   getPublishedTaskPlanTaskPage(projectSlug: string, publicationId: string, viewerId: string | null, input?: PublishedTaskPlanTaskRequest): Promise<PublishedTaskPlanTaskPage>;
-  getTaskPublicationDraft(projectSlug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null>;
-  saveTaskPublicationDraft(userId: string, projectId: string, input: SaveTaskPublicationDraftInput): Promise<TaskPublicationDraft>;
-  submitTaskPublicationDraft(userId: string, projectId: string, input: SubmitTaskPublicationDraftInput): Promise<TaskPublication>;
-  submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput): Promise<TaskPublication>;
-  reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED'): Promise<TaskPublication>;
-  getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;
   /** A draft unless options.publish; the size and the publication are saved with it or not at all. Requires task.create. */
   createTask(userId: string, projectId: string, fields: TaskRevisionFields, options?: import('./models.js').NewQuestOptions): Promise<Task>;
   /** Draft to open, with no poll or review. Requires task.create. */
@@ -316,15 +285,6 @@ export interface AppContract {
     taskId: string,
     viewerId: string | null,
   ): Promise<ScopedTaskView>;
-  listProjectProposals(
-    projectSlug: string,
-    viewerId: string | null,
-  ): Promise<ProjectProposalListView>;
-  getScopedProposalView(
-    projectSlug: string,
-    proposalId: string,
-    viewerId: string | null,
-  ): Promise<ScopedProposalView>;
   listProjectMembers(projectSlug: string, viewerId: string | null): Promise<ProjectWorkspaceView>;
   listPublicProjectOverview(
     projectSlug: string,
@@ -350,11 +310,9 @@ export type {
   CreateLocalUserInput,
   ProjectHomeView,
   ProjectOverviewView,
-  ProjectProposalListView,
   ProjectTaskListView,
   ProjectWorkspaceView,
   PublicProfileView,
   SessionSummary,
-  ScopedProposalView,
   ScopedTaskView,
 } from './query-types.js';

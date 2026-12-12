@@ -1,8 +1,8 @@
+import { createHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import type { Project, Proposal, Task } from '../src/models.js';
-import type { SaveTaskPublicationDraftInput } from '../src/task-publication-types.js';
-import { createTestApp, type TestApp } from './helpers/test-app.js';
+import type { SaveTaskPublicationDraftInput } from './helpers/history/history-types.js';
 
 const fields: TaskRevisionFields = { title: 'Planning error task', goal: 'Explain', body: 'Write it.', acceptanceCriteria: ['Done'], repositoryId: null, baseSha: null, allowedPaths: ['docs/**'], prohibitedPaths: [], requiredCommands: ['pnpm test'], networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: 'draft_pull_request' };
 type DraftPlan = SaveTaskPublicationDraftInput['plan'];
@@ -11,9 +11,9 @@ const hint = (code: string, argument: string, nextTool?: string) =>
   ({ code, details: expect.objectContaining(nextTool ? { argument, nextTool } : { argument }) });
 
 describe('planning errors name the argument at fault and the tool that supplies it', () => {
-  let app: TestApp, project: Project, other: Project, task: Task, poll: Proposal;
+  let app: PlanHistoryFixture, project: Project, other: Project, task: Task, poll: Proposal;
   beforeEach(async () => {
-    app = await createTestApp();
+    app = await createHistoryApp();
     await app.createSeedUser({ id: 'owner', email: 'owner@planning-errors.test', username: 'planning_errors_owner', displayName: 'owner', password: 'password123' });
     const input = { tagline: 'Local fixture', descriptionMarkdown: '', visibility: 'PUBLIC' as const, kind: 'OPEN_SOURCE' as const, licenseSpdx: null };
     project = await app.createSeedProject('owner', { ...input, name: 'LOCAL planning errors', slug: 'planning-errors' });

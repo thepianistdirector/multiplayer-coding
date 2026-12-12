@@ -1,12 +1,13 @@
+import { createHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { createHmac } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { createGitHubAdapter, createMockPullRequestGate, type MockPullRequestGate, type PullRequestFactsInput } from '@multiplayer/github';
 import { defaultAdapters } from '../src/app.js';
 import { questIdFromDetailsUrl } from '../src/gauntlet.js';
-import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
+import type { TaskPublicationReviewAdapter } from './helpers/history/review.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
-import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import { ownerTestPool } from './helpers/test-app.js';
 
 const SECRET = 'whsec';
 const SLUG = 'record-quests';
@@ -46,7 +47,7 @@ const sign = (body: string) => `sha256=${createHmac('sha256', SECRET).update(bod
 let deliveries = 0;
 
 describe('Record v1: a merged quest pull request on the public profile', () => {
-  let app: TestApp;
+  let app: PlanHistoryFixture;
   let gate: MockPullRequestGate;
   let projectId: string;
   let taskId: string;
@@ -117,7 +118,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     clock = T0;
     gate = createMockPullRequestGate();
     gate.clock = () => clock;
-    app = await createTestApp({ adapters: { ...defaultAdapters(), github: createGitHubAdapter({ webhookSecret: SECRET }), pullRequestGate: gate } });
+    app = await createHistoryApp({ adapters: { ...defaultAdapters(), github: createGitHubAdapter({ webhookSecret: SECRET }), pullRequestGate: gate } });
     await app.createSeedUser({ id: 'owner', email: 'owner@local.test', username: 'owner', displayName: 'Owner', password: 'password123' });
     await app.createSeedUser({ id: 'member', email: 'member@local.test', username: 'member', displayName: 'Mia Member', password: 'password123' });
     const project = await app.createSeedProject('owner', { name: 'Record quests', slug: SLUG, tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
@@ -289,7 +290,6 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     expect(questIdFromDetailsUrl('https://tanduna.com/projects/p/tasks/tsk_abcdef12?x=1', 'https://tanduna.com')).toBeNull();
     expect(questIdFromDetailsUrl(null, 'https://tanduna.com')).toBeNull();
   });
-
 
   async function storedRecords(): Promise<Array<{ taskId: string }>> {
     

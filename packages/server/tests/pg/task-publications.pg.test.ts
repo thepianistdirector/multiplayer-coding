@@ -1,19 +1,13 @@
+import { openHistoryHarness, type HistoryHarness } from '../helpers/history/app.js';
 import { prepareTaskPlanningFixture } from '../helpers/task-planning-fixture.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import {
-  insertUser,
-  openPgHarness,
-  PG_ENABLED,
-  projectInput,
-  resetHarness,
-  type PgHarness,
-} from './harness.js';
-import * as publications from '../../src/pg/task-publications.js';
-import * as governance from '../../src/pg/governance.js';
+import { insertUser, PG_ENABLED, projectInput, resetHarness } from './harness.js';
+import * as publications from '../helpers/history/publication-storage.js';
+import * as governance from '../helpers/history/polls.js';
 import type { PgContext } from '../../src/pg/client.js';
 import { withActor } from '../../src/pg/client.js';
-import type { TaskPublicationReviewAdapter } from '../../src/task-publication-review.js';
+import type { TaskPublicationReviewAdapter } from '../helpers/history/review.js';
 
 const fields: TaskRevisionFields = {
   title: 'Local publication draft',
@@ -67,10 +61,10 @@ function reviewer(kind: 'provider' | 'fixture'): TaskPublicationReviewAdapter {
 }
 
 describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
-  let harness: PgHarness;
+  let harness: HistoryHarness;
   let ctx: PgContext;
   beforeAll(async () => {
-    harness = await openPgHarness();
+    harness = await openHistoryHarness();
   });
   beforeEach(async () => {
     await resetHarness(harness);
@@ -121,7 +115,6 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
     };
     return { project, first, second, proposal, input };
   }
-
 
   it('shows no submitted publication to the application role without an actor', async () => {
     const { project, input } = await fixture();

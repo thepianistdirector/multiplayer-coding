@@ -51,16 +51,12 @@ export type {
   PledgeSummary,
   ProjectHomeView,
   ProjectOverviewView,
-  ProjectProposalListView,
   ProjectTaskListView,
   ProjectWorkspaceView,
-  ProposalSummary,
   PublicProfileView,
   SessionSummary,
-  ScopedProposalView,
   ScopedTaskView,
   TaskSummary,
-  VoteSummary,
 } from './query-types.js';
 export { PgApp } from './pg/app.js';
 export { createPgRuntime } from './pg/runtime.js';
@@ -82,7 +78,7 @@ export type {
 
 export * from './task-publication-types.js';
 export { isCalendarDay, type WaveDates } from './wave-dates.js';
-export * from './task-publication-review.js';
+export type * from './task-publication-review.js';
 
 export { createDisabledGitHubConnectionAdapter, createLiveGitHubConnectionAdapter, githubConnectionAdapterFromEnv } from './source-control.js';
 export { pullRequestGateFromEnv, type ConfiguredPullRequestGate, type GauntletMode } from './gauntlet-mode.js';

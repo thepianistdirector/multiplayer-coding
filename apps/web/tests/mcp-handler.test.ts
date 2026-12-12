@@ -114,7 +114,7 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     const { POST } = setup(fakeApp());
     const response = await POST(request({ jsonrpc: '2.0', id: 'tools', method: 'tools/list', params: {} }));
     const body = await responseBody(response) as {
-      result: { tools: Array<{ name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean } }> };
+      result: { tools: Array<{ name: string; inputSchema: object; annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean } }> };
     };
 
     expect(body.result.tools.map((tool) => tool.name)).toEqual([
@@ -131,6 +131,10 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.quests.release',
       'tanduna.review.list',
     ]);
+    for (const tool of body.result.tools) {
+      expect(tool.inputSchema).toBeDefined();
+      expect(JSON.stringify(tool.inputSchema)).not.toMatch(/"(?:proposalId|pollId|vote|approvedOptionKey|submitTaskPublication|reviewTaskPublication)"\s*:/);
+    }
     expect(body.result.tools.find((tool) => tool.name === 'tanduna.projects.search')?.annotations)
       .toMatchObject({ readOnlyHint: true, destructiveHint: false });
     expect(body.result.tools.find((tool) => tool.name === 'tanduna.quests.update')?.annotations)

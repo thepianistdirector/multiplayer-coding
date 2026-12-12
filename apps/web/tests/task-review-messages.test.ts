@@ -8,15 +8,24 @@ vi.mock('../lib/actor', () => ({ requireActor: async () => ({ id: 'owner', displ
 vi.mock('../lib/scoped', () => ({ listActorProjects: async () => [] }));
 const readers = vi.hoisted(() => ({ listTaskReviewMessages: vi.fn(), queryInbox: vi.fn() }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => readers, saveApp: vi.fn() }));
-const message: TaskReviewMessage = { id: 'publication:attempt', publicationId: 'publication', attemptId: 'attempt', projectName: 'My project', planTitle: 'Saved plan', status: 'FAILED', summary: 'The review timed out before returning a completed verdict.', findings: [], findingCount: 0, failureReason: 'timeout', fixture: false, selfReview: false, timestamp: 1000, timestampLabel: 'Review started', submittedAt: 0, targetUrl: '/p/project/proposals/poll/tasks', nextStep: 'Open the saved review to inspect the failure and retry when ready. This is not a verdict on the task content.' };
+const message: TaskReviewMessage = { id: 'publication:attempt', publicationId: 'publication', attemptId: 'attempt', projectName: 'My project', planTitle: 'Saved plan', status: 'FAILED', summary: 'The review timed out before returning a completed verdict.', findings: [], findingCount: 0, failureReason: 'timeout', fixture: false, selfReview: false, timestamp: 1000, timestampLabel: 'Review started', submittedAt: 0, targetUrl: '/projects/project', nextStep: 'Archived result. This is not a verdict on the task content.' };
 const render = (items: TaskReviewMessage[] | null, olderHref: string | null = null, continuation = false) => renderToStaticMarkup(React.createElement(TaskReviewMessages, { page: items ? { items, nextCursor: null } : null, olderHref, latestHref: '/me/inbox?state=ARCHIVED', continuation }));
 describe('ordinary task review messages presentation', () => {
   // Page-level cases share the hoisted readers; clearing call records between tests keeps
   // each call-count assertion about its own render only.
   beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal('React', React); }); afterEach(() => vi.unstubAllGlobals());
-  it('labels technical failure honestly with exact review link and stable UTC start time', () => {
-    const html = render([message]); expect(html).toContain('Quest review messages'); expect(html).toContain('Review could not complete'); expect(html).toContain('not a verdict on the task content'); expect(html).toContain('href="/p/project/proposals/poll/tasks"'); expect(html).toContain('Review started:'); expect(html).toContain('1970-01-01T00:00:01.000Z'); expect(html).not.toContain('unread'); expect(html).not.toContain('type="checkbox"'); expect(html).not.toContain('Completed at');
+  it('labels technical failure honestly with current project link and stable UTC start time', () => {
+    const html = render([message]); expect(html).toContain('Quest review messages'); expect(html).toContain('Review could not complete'); expect(html).toContain('not a verdict on the task content'); expect(html).toContain('href="/projects/project"'); expect(html).toContain('Review started:'); expect(html).toContain('1970-01-01T00:00:01.000Z'); expect(html).not.toContain('unread'); expect(html).not.toContain('type="checkbox"'); expect(html).not.toContain('Completed at');
   });
+  it.each(['FAILED', 'CHANGES_REQUESTED'] as const)('treats %s as history without links to retired actions', status => {
+    const html = render([{ ...message, status, findingCount: 5 }]);
+    expect(html).toContain('Saved plan');
+    expect(html).toContain('href="/projects/project"');
+    expect(html).toContain('View project');
+    expect(html).not.toMatch(/open (?:the )?saved (?:plan|review)|\/proposals\/|retry when ready|<form|<button/i);
+    expect(html).toContain('5 findings recorded');
+  });
+
   it('shows real changes, fixture limitation, bounded finding count, and escapes submitted text', () => {
     const html = render([{ ...message, status: 'CHANGES_REQUESTED', summary: '<script>not instructions</script>', findings: [{ taskId: 'task', severity: 'blocking', detail: 'Name the output.' }], findingCount: 5, fixture: true, timestampLabel: 'Submitted' }]);
     expect(html).toContain('Changes requested'); expect(html).toContain('Fixture result'); expect(html).toContain('Required change: Name the output.'); expect(html).toContain('5 findings recorded'); expect(html).toContain('&lt;script&gt;'); expect(html).toContain('Submitted:');
