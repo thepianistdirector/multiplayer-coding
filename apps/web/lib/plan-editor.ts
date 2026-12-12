@@ -13,6 +13,28 @@ export type ReviewResult = Problem | { status: 'preview'; preview: Preview; canS
 export type ReadResult = Problem | { status: 'loaded'; plan: Plan };
 export type SaveResult = Problem | { status: 'saved'; version: string };
 
+export const isOpenQuest = (q: Quest) => q.current && q.status !== 'DONE' && q.status !== 'CANCELLED';
+
+type WaveMembers = { total: number; open: number };
+
+/** Count by stable key. A name can occur in multiple publications. */
+export function waveMembers(quests: Quest[]) {
+  const counts = new Map<string, WaveMembers>();
+  for (const q of quests) {
+    if (!q.waveKey) continue;
+    const count = counts.get(q.waveKey) ?? { total: 0, open: 0 };
+    count.total++;
+    if (isOpenQuest(q)) count.open++;
+    counts.set(q.waveKey, count);
+  }
+  return counts;
+}
+
+export function waveContents(count?: WaveMembers) {
+  if (!count?.total) return 'Empty';
+  return count.open ? `${count.open} open` : 'History only';
+}
+
 export function duplicateTitles(quests: Quest[]) {
   const seen = new Set<string>();
   const repeated = new Set<string>();

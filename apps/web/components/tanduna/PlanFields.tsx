@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useState } from 'react';
-import { canMoveWave, canRemoveWave, duplicateTitles, waveLocked, type Plan, type Preview, type Quest, type Wave } from '../../lib/plan-editor';
+import { canMoveWave, canRemoveWave, duplicateTitles, waveContents, waveLocked, waveMembers, type Plan, type Preview, type Quest, type Wave } from '../../lib/plan-editor';
 import { Icon } from './Icon';
 import { waveDateRange } from './wave-dates';
 import styles from './PlanEditor.module.css';
@@ -17,7 +17,7 @@ export function status(quest: Quest) {
   if (quest.status === 'READY' || quest.status === 'BACKLOG') return 'Waiting';
   return quest.status.toLowerCase().replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
 }
-export const label = (wave?: Wave) => wave ? `Wave ${wave.position} · ${wave.name}` : 'Outside waves';
+export const label = (wave?: Wave) => wave ? `Position ${wave.position} · ${wave.name}` : 'Outside waves';
 export function questLabel(title: string, id: string, repeated: ReadonlySet<string>) {
   return repeated.has(title) ? `${title} · ${id}` : title;
 }
@@ -31,6 +31,7 @@ export function QuestFields({ slug, quest, plan, values, edit }: {
   const [limit, setLimit] = useState(6);
   const { links, waveKey } = values;
   const selected = new Set(links);
+  const members = waveMembers(plan.quests);
   const byId = new Map(plan.quests.map(q => [q.questId, q]));
   const term = query.trim().toLowerCase();
   const duplicates = duplicateTitles(plan.quests);
@@ -48,7 +49,9 @@ export function QuestFields({ slug, quest, plan, values, edit }: {
         <label className={styles.field}>Wave
           <select className="td-input" value={waveKey ?? ''} onChange={e => edit({ ...values, waveKey: e.target.value || null })}>
             <option value="">Outside waves</option>
-            {plan.waves.map(w => <option key={w.key} value={w.key}>{label(w)}</option>)}
+            {plan.waves.map(w => <option key={w.key} value={w.key}>
+              Position {w.position} · {waveContents(members.get(w.key))} · {w.name}
+            </option>)}
           </select>
         </label>
       ) : (
@@ -141,7 +144,7 @@ export function WaveFields({ plan, wave, values, edit, remove, toggle }: {
                 </option>)}
               </select>
             </label>
-          ) : <p className={styles.hint}>This will be wave {plan.waves.length + 1}. Move quests into it after you save.</p>}
+          ) : <p className={styles.hint}>This wave will start at position {plan.waves.length + 1}. Move quests into it after you save.</p>}
         </fieldset>
       )}
       {members.length ? <section className={styles.field}>

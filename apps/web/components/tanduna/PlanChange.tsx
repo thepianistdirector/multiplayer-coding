@@ -140,13 +140,14 @@ export function PlanChange({ plan, slug, target, close, updated, read, review, s
   }
   const disabled = running.current || blocked;
   return (
-    <dialog ref={dialog} className={styles.dialog} aria-labelledby={original ? 'plan-change-title plan-change-id' : 'plan-change-title'}
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby={original || wave ? 'plan-change-title plan-change-id' : 'plan-change-title'}
       onCancel={e => { e.preventDefault(); dismiss(); }}>
       <div className={styles.modal}>
         <header className={styles.modalHead}>
           <p className={styles.kicker}>{discard ? 'Unsaved edit' : checked ? 'Review changes' : original ? 'Quest' : 'Wave'}</p>
           <h2 ref={title} id="plan-change-title" aria-describedby={original ? 'plan-change-id' : undefined} tabIndex={-1}>{discard ? 'Leave this edit?' : heading}</h2>
           {original ? <code id="plan-change-id" className={styles.id}>{original.questId}</code> : null}
+          {wave ? <span id="plan-change-id" className={styles.id}>Position {wave.position} in the original plan</span> : null}
         </header>
         {discard ? (
           <>
