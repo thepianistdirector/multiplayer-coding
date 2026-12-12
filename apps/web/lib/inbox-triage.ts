@@ -262,8 +262,9 @@ export function classifyTargetUrl(targetUrl: string | null | undefined): { href:
   if (typeof targetUrl !== 'string') return null;
   const trimmed = targetUrl.trim();
   // Leave malformed paths as text. Browser URL parsing can change their destination.
-  if (trimmed.length === 0 || /[\\\r\n\t]/.test(trimmed)) return null;
+  if (trimmed.length === 0 || /[\\\s]|%(?![0-9a-f]{2})/i.test(trimmed)) return null;
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return { href: trimmed, external: false };
+  if (!/^https?:\/\/[^/?#]/i.test(trimmed)) return null;
   try {
     const url = new URL(trimmed);
     if (url.protocol === 'http:' || url.protocol === 'https:') return { href: url.href, external: true };

@@ -155,6 +155,14 @@ describe('ordinary QA product polish', () => {
     expect(html).toContain('6 unread');
   });
 
+  it('shows a broken saved address as text on Home without repairing the target', async () => {
+    mocks.inbox.mockResolvedValue(['https:/example.test/review', '/projects/maps%xx'].map((targetUrl, i) =>
+      ({ id: String(i), title: 'Missing destination', body: '', targetUrl, createdAt: i, read: false })));
+    const html = renderToStaticMarkup(await AppHome());
+    expect(html.match(/Missing destination/g)).toHaveLength(2);
+    expect(html).not.toMatch(/<a [^>]*>Missing destination/);
+  });
+
   it('leaves Explore to the top bar once you have a project, with no second bar repeating it', async () => {
     mocks.projects.mockResolvedValue([project]);
     const html = renderToStaticMarkup(await AppHome());
