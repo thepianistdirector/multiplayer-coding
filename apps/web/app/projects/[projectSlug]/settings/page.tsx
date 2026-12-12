@@ -60,6 +60,9 @@ export default async function ProjectSettings({
     canConfigure && isPublic
       ? { href: `/projects/${project.slug}/settings/story`, label: 'Story', hint: 'The description and links on the project page.' }
       : null,
+    canConfigure
+      ? { href: `/projects/${project.slug}/settings/roadmap`, label: 'Roadmap', hint: 'Vision, long-term goals and quarterly milestones.' }
+      : null,
     canConfigure ? { href: `/projects/${project.slug}/settings/images`, label: 'Images', hint: 'The cover and the gallery.' } : null,
   ].filter((editor) => editor !== null);
 

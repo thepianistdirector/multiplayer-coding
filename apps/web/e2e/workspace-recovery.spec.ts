@@ -75,6 +75,24 @@ test('the mobile menu closes before keyboard focus leaves its panel', async ({ p
   await expect(summary).toBeFocused();
 });
 
+test('roadmap validation puts the next edit into the missing field', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/projects/neon-colony/settings/roadmap');
+  await page.locator('textarea[name=vision]').fill('Make the night sky easy to explore.');
+  await page.getByRole('button', { name: 'Add quarter', exact: true }).click();
+  const label = page.getByLabel('Quarter label', { exact: true });
+  await label.fill('Q1');
+  await page.getByRole('button', { name: 'Preview roadmap', exact: true }).press('Enter');
+  const theme = page.getByLabel('Theme', { exact: true });
+  await expect(theme).toBeFocused();
+  await page.keyboard.type('Offline maps');
+  await expect(label).toHaveValue('Q1');
+  await expect(theme).toHaveValue('Offline maps');
+  await page.getByRole('button', { name: 'Preview roadmap', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save roadmap', exact: true })).toBeEnabled();
+  await expect(page.getByRole('main')).toContainText('Offline maps');
+});
+
 test('controlled drafts retain text entered before hydration and after the next edit', async ({
   page,
   context,
@@ -106,6 +124,11 @@ test('controlled drafts retain text entered before hydration and after the next 
         ['textarea[name=goal]', 'Early new goal'],
       ],
       next: (p) => p.locator('textarea[name=body]').fill('Another field'),
+    },
+    {
+      path: '/projects/neon-colony/settings/roadmap',
+      fields: [['textarea[name=vision]', 'A new vision entered before hydration']],
+      next: (p) => p.getByRole('button', { name: 'Add horizon', exact: true }).click(),
     },
     {
       path: '/projects/neon-colony/settings/story',
