@@ -238,6 +238,19 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
     white-space: nowrap;
     transition: background-color .14s ease, color .14s ease;
   }
+  .td-claim-history {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .td-claim-history summary {
+    padding-block: 11px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .td-claim-history summary:hover { color: var(--accent-primary); }
   .td-review-count {
     display: inline-flex;
     align-items: center;

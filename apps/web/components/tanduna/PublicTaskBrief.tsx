@@ -4,6 +4,7 @@ import { ClaimProblem, ClaimRecovery, type PublicQuestClaimState } from './Publi
 import { CopyForAgentButton } from './CopyForAgentButton';
 import Link from 'next/link';
 import { TaskPlanningRequirementsView } from './TaskPlanningRequirementsView';
+import type { MergeOutcome } from '../../lib/quest-outcome';
 import { questStamp, type StampPull } from '../../lib/quest-stamp';
 import { TaskSupersessionNotice } from './TaskSupersessionNotice';
 import { useState, type ReactNode } from 'react';
@@ -16,7 +17,7 @@ import { TaskPublicationStatus, hasPublishedProviderReview, type TaskPublication
 import { AgentSetupButton } from './AgentSetupButton';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
-import { humanize, licenseLabel, isOpenTask, plural } from './labels';
+import { formatDate, humanize, licenseLabel, isOpenTask, plural } from './labels';
 import { RepositoryName } from './RepositoryName';
 import { questBranch } from '@multiplayer/domain';
 import styles from './PublicTaskBrief.module.css';
@@ -76,7 +77,7 @@ function Terms({ values, none }: { values: readonly string[]; none: string }) {
  * is genuinely bound, and opens the project's current roadmap. `publish` and `controls` are the
  * maintainer's actions. The completion link is a maintainer's reference.
  */
-export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], activity, notice, publish, controls, mergedHref, claimKind, holding = false }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; activity?: QuestGauntletView['activity']; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined; claimKind?: PublicQuestClaimState['kind'] | null; holding?: boolean }) {
+export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], activity, notice, publish, controls, mergedHref, outcome, claimKind, holding = false }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; activity?: QuestGauntletView['activity']; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined; outcome?: MergeOutcome | null; claimKind?: PublicQuestClaimState['kind'] | null; holding?: boolean }) {
   const [claimProblem, reportClaimProblem] = useState<string | null>(null);
   const fields = task.fields;
   const goal = fields.goal.trim();
@@ -130,6 +131,20 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
         </header>
         <div className={styles.stub}>
           {claimProblem ? null : <p className={styles.stampLine}><span className={styles.stamp} data-stamp={stamp.tone}>{stamp.label}</span></p>}
+          {stamp.tone === 'merged' && !completion && outcome ? (
+            <div className={styles.outcome}>
+              <p>
+                <a href={outcome.href} rel="noreferrer">PR #{outcome.number} on GitHub</a>
+                {outcome.record ? ` · ${formatDate(outcome.record.mergedAt)}` : null}
+              </p>
+              <p>
+                {outcome.author ? `By @${outcome.author}` : 'Author unavailable'}
+                {outcome.head ? <> · PR head <code title={outcome.head}>{outcome.head.slice(0, 8)}</code></> : null}
+              </p>
+              <p>See GitHub for reviews and merge details.</p>
+              {outcome.record ? <Link href={outcome.record.href}>View public Record</Link> : null}
+            </div>
+          ) : null}
           {closedLine ? <p className={styles.stubLine}>{closedLine}</p> : null}
           {!claimProblem && gauntlet && activity && activity.total > 0 ? (
             <p className={styles.stubLine}><a href="#gauntlet-title">{plural(activity.total, 'linked pull request')}</a></p>
