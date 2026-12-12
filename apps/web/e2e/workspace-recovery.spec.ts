@@ -75,6 +75,33 @@ test('the mobile menu closes before keyboard focus leaves its panel', async ({ p
   await expect(summary).toBeFocused();
 });
 
+test('the agent guide keeps local commands separate and can copy a check without clipboard access', async ({ page }) => {
+  await signIn(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  });
+  await page.goto('/docs/connect-through-mcp');
+  const main = page.getByRole('main');
+  await expect(main).toContainText('Your agent needs its own connection.');
+  const cloud = main.getByRole('radio', { name: 'Codex Cloud' });
+  const codex = main.getByRole('button', { name: 'Copy Codex commands' });
+  const claude = main.getByRole('button', { name: 'Copy Claude Code command' });
+  await expect(cloud).toBeChecked();
+  await expect(codex).toBeHidden();
+  await expect(claude).toBeHidden();
+  await cloud.press('ArrowRight');
+  await expect(codex).toBeVisible();
+  await expect(claude).toBeHidden();
+  await page.keyboard.press('ArrowRight');
+  await expect(claude).toBeVisible();
+  await expect(codex).toBeHidden();
+  await main.getByRole('button', { name: 'Copy read-only check' }).press('Enter');
+  const copy = main.getByLabel('Select and copy the text');
+  await expect(copy).toBeFocused();
+  await expect(copy).toHaveValue(/tanduna\.projects\.search.*No writes/);
+  await expect(copy).not.toHaveValue(/mcp add|quests\.claim/);
+});
+
 test('roadmap validation puts the next edit into the missing field', async ({ page }) => {
   await signIn(page);
   await page.goto('/projects/neon-colony/settings/roadmap');

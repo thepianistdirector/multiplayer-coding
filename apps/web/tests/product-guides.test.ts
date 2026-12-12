@@ -54,6 +54,19 @@ it('puts guide steps and the client-specific connection instructions within reac
       expect(html).toContain('Copy Codex commands');
       expect(html).toContain('Copy Claude Code command');
       expect(html).toContain('href="#connection-recovery"');
+      expect(html).toContain('href="#check-connection"');
+      expect(html.match(/type="radio"/g)).toHaveLength(3);
+      expect(html).toContain('Codex CLI');
+      expect(html.indexOf('id="mcp-setup-title"')).toBeLessThan(html.indexOf('id="check-connection"'));
     }
   }
+});
+
+it('recognizes an existing website session without implying the agent is connected', () => {
+  const section = GUIDE_SECTIONS.find((guide) => guide.extra === 'mcp-setup')!;
+  const html = renderToStaticMarkup(createElement(GuideSection, { section, signedIn: true }));
+  expect(html).toContain('You are signed in on this website.');
+  expect(html).toContain('Your agent needs its own connection.');
+  expect(html).not.toContain('href="/auth/sign-up"');
+  expect(html).toContain('Copy read-only check');
 });

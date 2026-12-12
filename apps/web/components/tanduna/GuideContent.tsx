@@ -112,7 +112,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
     ],
     limits: [
-      'An agent setup checker is not built yet; Copy setup for my agent and the MCP guide are the way to connect today.',
+      'The MCP guide includes a read-only test. Run it in your agent. The website cannot check your chat connection.',
       'Tanduna never receives your agent’s API keys, subscription or browser session.',
       'A claim coordinates work. It does not start an agent run or reserve compute.',
     ],
@@ -270,14 +270,14 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
     slug: 'connect-through-mcp',
     title: 'Connect through MCP',
-    short: 'Connect Codex or Claude Code, sign in through your browser and use project and quest tools.',
+    short: 'Connect Codex CLI, Claude Code or Codex Cloud and test a read in your session.',
     lede:
-      'Connect Codex or Claude Code to Tanduna with the Model Context Protocol (MCP). After you sign in through your browser, your agent can use tools with your Tanduna permissions. This connection is in beta.',
+      'Connect your coding agent using the Model Context Protocol (MCP). Test it by searching for a project before you claim work.',
     icon: 'sparkle',
     needs: [
       'A Tanduna account (GitHub or email) with your username chosen on the website.',
-      'Codex or Claude Code, recent enough to sign in to MCP servers through the browser.',
-      'A browser on the same computer as your client.',
+      'A supported ChatGPT workspace with Plugins, or a recent local Codex CLI or Claude Code installation.',
+      'For local setup, a browser on the same computer as your client.',
     ],
     steps: [
       {
@@ -291,8 +291,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Add Tanduna to your client and sign in',
-        body: 'Run your client’s commands from MCP connection setup below. Your browser opens Tanduna’s sign-in; approve access and return to the client. Then ask it to run tanduna.projects.search to confirm the connection.',
-        secondaryActions: [{ label: 'Setup commands', href: '/docs/connect-through-mcp#mcp-setup-title' }],
+        body: 'Check for an existing connection in the client you use. Configure it once, review what the client requests and approve access in your browser.',
+        secondaryActions: [{ label: 'Choose a client', href: '/docs/connect-through-mcp#mcp-setup-title' }],
         beta: true,
       },
       {
@@ -302,11 +302,11 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
     ],
     limits: [
-      'The MCP tools cover projects, authorized repository candidates, quests and Inbox reads. Billing, GitHub management and admin functions are not exposed.',
+      'The MCP tools cover projects, authorized repository candidates, quests and Inbox reads. A client can limit which tools are available. Billing, GitHub management and admin functions are not exposed.',
       'Signing in from your client does not merge accounts or connect a project repository.',
-      'MCP does not run your agent for you and moves no tokens or capacity.',
+      'Your agent runs in your own client or workspace. Tanduna does not provide compute.',
       'You will never be asked to paste browser cookies, tokens or provider API keys into Tanduna or your terminal.',
-      'Signing out of the website does not disconnect your agent; disconnect it from the client (codex mcp logout tanduna, or clear authentication in /mcp).',
+      'Signing out of the website does not disconnect your agent. Manage the connection in the client that holds it.',
     ],
     extra: 'mcp-setup',
   },

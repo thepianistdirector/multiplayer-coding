@@ -21,7 +21,7 @@ export default async function GuideSectionPage({ params }: { params: Promise<{ s
   const viewer: Viewer = user ? { displayName: user.displayName, username: user.username } : null;
   return (
     <GuideFrame viewer={viewer}>
-      <GuideSection section={section} />
+      <GuideSection section={section} signedIn={user !== null && user.usernameClaimedAt != null} />
     </GuideFrame>
   );
 }
