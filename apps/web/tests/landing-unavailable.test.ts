@@ -37,7 +37,7 @@ describe('pages without live data', () => {
     expect(html).toContain('role="status"');
     expect(html).not.toContain('The first roadmaps are on their way');
     expect(html).not.toContain('exceeded the quota');
-    expect(html).not.toMatch(/\d+ ready to claim/);
+    expect(html).not.toMatch(/\d+(?:<\/strong>)? ready to claim/);
   });
 
   it('shows a retry and the pages that need no live data when a page fails', () => {

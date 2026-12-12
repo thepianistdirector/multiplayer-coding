@@ -211,7 +211,7 @@ function QuestTicket({ entry, query = '' }: { entry: QuestBoardEntry; query?: st
         </h2>
         <SearchContext entry={entry} query={query} />
       </div>
-      {sizeClass ? <ul aria-label="Quest size" className={styles.size}><li>Size {sizeClass}</li></ul> : null}
+      {sizeClass ? <span className={styles.size}>Size {sizeClass}</span> : null}
       <div className={styles.stub}>
         {task.claim ? (
           <span className={styles.claimed}>Claimed · {task.claim.displayName}</span>

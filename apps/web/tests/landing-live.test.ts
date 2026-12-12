@@ -28,6 +28,11 @@ function twentyTwoProjects() {
   mocks.searchPublicQuests.mockResolvedValue({ total: 600, quests: [{ project: { slug: 'project-3', name: 'Project 3', category: '' }, task: { id: 't1', title: 'Fix the parser', available: true }, sizeClass: null }] });
 }
 
+function counts(html: string) {
+  return [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*><strong>([\d,]+)<\/strong> (ready to claim|open quests?|public projects?)<\/a>/g)]
+    .map(([, href, value, label]) => [href, `${value} ${label}`]);
+}
+
 async function wholePage(): Promise<string> {
   const stream = await renderToReadableStream(await LandingPage());
   await stream.allReady;
@@ -74,10 +79,11 @@ describe('landing page', () => {
     twentyTwoProjects();
     const html = await wholePage();
     expect(html).toMatch(/Open now<\/span><a[^>]*href="\/projects\/project-3\/quests\/t1"/);
-    expect(html).toContain('22 public projects');
-    expect(html).toContain('640 open quests');
-    expect(html).toMatch(/href="\/quests\?open=1"[^>]*>600 ready to claim<\/a>/);
-    expect(html.indexOf('600 ready to claim')).toBeLessThan(html.indexOf('640 open quests'));
+    expect(counts(html)).toEqual([
+      ['/quests?open=1', '600 ready to claim'],
+      ['/quests', '640 open quests'],
+      ['/projects', '22 public projects'],
+    ]);
     const destinations = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>Find a quest/g)];
     expect(destinations.map(([, url]) => url)).toEqual(['/quests?open=1', '/quests?open=1']);
     expect(html).toContain('Link your GitHub account before opening a pull request.');
@@ -115,8 +121,7 @@ describe('landing page', () => {
     twentyTwoProjects();
     mocks.searchPublicQuests.mockResolvedValue({ total: 0, quests: [] });
     const html = await wholePage();
-    expect(html).toContain('0 ready to claim');
-    expect(html).toContain('640 open quests');
+    expect(counts(html).slice(0, 2)).toEqual([['/quests?open=1', '0 ready to claim'], ['/quests', '640 open quests']]);
     expect(html).not.toContain('Open now');
     const { LandingFacts } = await import('../components/tanduna/LandingLive');
     expect(await LandingFacts({ data: Promise.resolve(null) })).toBeNull();
@@ -131,5 +136,6 @@ describe('landing page', () => {
     expect(html).toContain('This spot is for the first public roadmap.');
     expect(html).not.toContain('Open now');
     expect(html).not.toMatch(/\d+ public projects?/);
+    expect(counts(html)).toEqual([]);
   });
 });
