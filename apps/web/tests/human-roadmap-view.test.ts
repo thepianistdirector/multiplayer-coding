@@ -70,6 +70,69 @@ describe('human roadmap', () => {
     expect(html).toContain('href="/projects/demo/quests/w3"');
   });
 
+  it('opens the first actionable wave and keeps closed and waiting work in the original order', () => {
+    const waiting = { taskId: 'wait', title: 'Still waiting', goal: '', waveId: 'w2', status: 'READY' as const };
+    const retired = { header: { ...header([{ id: 'w1', name: 'Past', total: 1, done: 1 }]), id: 'past' },
+      quests: [{ ...waiting, title: 'First release', taskId: 'done', status: 'DONE' as const, waveId: 'w1' }] };
+    const active = {
+      header: { ...header([{ id: 'w2', name: 'Held up', total: 1 }, { id: 'w3', name: 'Build next', total: 2 }]), taskCount: 4 },
+      quests: [
+        waiting,
+        { ...waiting, waveId: 'w3', taskId: 'old', title: 'Retired', status: 'CANCELLED' as const },
+        { ...waiting, waveId: 'w3', taskId: 'take', title: 'Build this', editedTitle: 'New title' },
+        { ...waiting, waveId: 'w3', taskId: 'held', title: 'Someone else', status: 'CLAIMED' as const },
+      ],
+    };
+    const html = renderToStaticMarkup(React.createElement(HumanRoadmap, {
+      roadmap: null, projectSlug: 'demo', plans: [retired, active], available: new Set(['take']),
+    }));
+    const waves = [...html.matchAll(/<details([^>]*)><summary[^>]*>([\s\S]*?)<\/summary>/g)];
+    expect(waves.map((w) => w[1]!.includes('open'))).toEqual([false, false, true]);
+    expect(waves[2]![2]).toContain('1 ready');
+    expect(html).toContain('aria-label="Filter quests in waves"');
+    expect(html).toMatch(/aria-label="Open, 3 quests"[^>]*checked/);
+    expect(html).toContain('aria-label="Ready, 1 quest"');
+    expect(html).toContain('aria-label="All, 5 quests"');
+    expect(html).toMatch(/First release[\s\S]*Still waiting[\s\S]*Retired[\s\S]*New title[\s\S]*Someone else/);
+  });
+
+  it('keeps unknown, moved and unassigned entries accessible without offering stale work as ready', () => {
+    const headerWithMore = header([{ id: 'q', name: 'A sprint', total: 4 }], 2);
+    const html = renderToStaticMarkup(React.createElement(HumanRoadmap, {
+      roadmap: null, projectSlug: 'demo', available: new Set(['moved', 'missing', 'later', 'extra']),
+      plans: [{ header: headerWithMore, quests: [
+        { taskId: 'moved', title: 'Old', waveId: 'q', goal: '', status: 'READY', movedTo: { title: 'New', href: '/projects/demo#roadmap-waves' } },
+        { taskId: 'missing', title: 'Unknown', waveId: 'q', goal: '', status: null },
+        { taskId: 'later', title: 'Ongoing', waveId: 'q', goal: '', status: 'IN_REVIEW' },
+        { taskId: 'extra', title: 'Loose', waveId: null, status: 'BACKLOG', goal: '' },
+      ] }],
+    }));
+    expect(html).toContain('aria-label="Open, 2 quests"');
+    expect(html).toContain('aria-label="Ready, 1 quest"');
+    expect(html).toContain('aria-label="All, 4 quests"');
+    expect(html).toContain('Counts cover the quests shown here');
+    expect(html).toContain('2 more quests are in the');
+    expect(html).toContain('Moved to');
+    expect(html).toMatch(/<details open=""><summary[^>]*>[\s\S]*?More quests/);
+    expect(html).toContain('href="/projects/demo/quests/extra"');
+  });
+
+  it('keeps an all-closed history readable and offers no empty ready filter', () => {
+    const old = { taskId: 'old', title: 'Mapped', waveId: 'q', goal: '', status: 'DONE' as const };
+    const allClosed = view({ roadmap: null, projectSlug: 'demo', plans: [{
+      header: header([{ id: 'q', name: 'Finished', total: 1, done: 1 }]), quests: [old],
+    }] });
+    expect(allClosed).toContain('Wave history');
+    expect(allClosed).toContain('<details open="">');
+    expect(allClosed).not.toContain('type="radio"');
+    const noReady = view({ roadmap: null, projectSlug: 'demo', plans: [{
+      header: header([{ id: 'q', name: 'Last sprint', total: 2, done: 1 }]),
+      quests: [old, { ...old, taskId: 'waiting', status: 'READY' }],
+    }] });
+    expect(noReady).toContain('aria-label="Open, 1 quest"');
+    expect(noReady).not.toContain('aria-label="Ready,');
+  });
+
   it('shows an edited quest by its current title and a moved quest with a link to its new plan', () => {
     const html = view({
       roadmap: null,
