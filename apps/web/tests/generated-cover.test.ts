@@ -275,7 +275,7 @@ describe('generated cover call sites', () => {
   });
 
   it('Landing: the project cards are the ones from Projects, all lazy under the hero', async () => {
-    const projects = ['commonwild', 'motion-foundry', 'summer-jam'].map((slug) => ({ project: project(slug), cover: null, progress: null, activity: null }));
+    const projects = ['commonwild', 'motion-foundry', 'summer-jam'].map((slug) => ({ project: project(slug), cover: null, progress: null, activity: null, available: null }));
     const html = renderToStaticMarkup(await LandingProjects({ data: Promise.resolve({ total: 3, openQuests: 0, quest: null, projects }), signedIn: false }));
     const cards = images(html);
     expect(cards.map((img) => img.file).sort()).toEqual(['/project-references/commonwild-concept.png', '/project-references/motion-foundry-concept.png']);

@@ -84,6 +84,7 @@ describe('current published project progress', () => {
     statuses: TaskStatus[],
     groups: { id: string; name: string; indexes: number[] }[] = [],
     state: 'published' | 'reviewed' | 'submitted' = 'published',
+    dependencies: [dependent: number, prerequisite: number][] = [],
   ) {
     const tasks: Task[] = [];
     for (let index = 0; index < statuses.length; index++)
@@ -99,6 +100,7 @@ describe('current published project progress', () => {
       proposalId: proposal.id,
       optionKey: 'yes',
       taskIds: tasks.map((task) => task.id),
+      dependencies: dependencies.map(([child, parent]) => ({ taskId: tasks[child]!.id, dependsOnTaskIds: [tasks[parent]!.id] })),
       waves: groups.map((group) => ({
         id: group.id,
         name: group.name,
@@ -211,6 +213,28 @@ describe('current published project progress', () => {
     expect(b.waves[0]!.progress).toEqual({ ...empty, total: 2, done: 1 });
     expect(b.unassignedProgress).toEqual({ ...empty, total: 1, done: 1 });
   });
+  it('counts ready work on the card exactly as the anonymous quest list does', async () => {
+    const { tasks } = await createPlan(['READY', 'READY', 'DONE', 'CANCELLED'], [], 'published', [[1, 0]]);
+    await app.createTask('owner', project.id, { ...fields, title: 'Hidden draft' });
+    const sameCount = async (expected: number) => {
+      const list = await app.listProjectTaskPage(project.slug, null, { available: true });
+      const cards = await app.listPublicProjectCards([project.id]);
+      expect(list.page.total).toBe(expected);
+      expect(cards[0]!.available).toBe(expected);
+    };
+    await sameCount(1);
+    await app.claimTask('member', tasks[0]!.id);
+    await sameCount(0);
+    await app.releaseTaskClaim('member', tasks[0]!.id);
+    await status(tasks[0]!.id, 'DONE');
+    await sameCount(1);
+    await app.createTask('owner', project.id, { ...fields, title: 'One step' }, { publish: true });
+    await sameCount(2);
+    const legacy = await app.createTask('owner', project.id, { ...fields, title: 'Imported' });
+    await ownerTestPool()!.query("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE task_id=$1", [legacy.id]);
+    await sameCount(3);
+  });
+
   it('reads public discovery cards together, equal to the anonymous per-project reads', async () => {
     await createPlan(['DONE', 'READY', 'CANCELLED'], [{ id: 'wave-a', name: 'A', indexes: [0, 1, 2] }]);
     const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='), (c) => c.charCodeAt(0));
@@ -232,6 +256,7 @@ describe('current published project progress', () => {
     expect(cards[0]!.progress.progress).toMatchObject({ total: 2, done: 1, cancelled: 1 });
     expect(cards[0]!.cover).toMatchObject({ id: staged.id, position: 0 });
     expect(cards[1]!.cover).toBeNull();
+    expect(cards.map((card) => card.available)).toEqual([1, 0]);
     await changeVisibility('PUBLIC', true);
     expect((await app.listPublicProjectCards([project.id, bare.id])).map((card) => card.progress.project.id)).toEqual([bare.id]);
     await changeVisibility('PRIVATE');

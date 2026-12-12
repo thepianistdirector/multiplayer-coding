@@ -121,6 +121,19 @@ describe('campaign discovery helpers', () => {
       expect(html).not.toContain('Other project spaces');
     });
 
+    it('offers the ready filter only for public cards with a positive count', () => {
+      const open = project('atlas', { kind: 'OPEN_SOURCE', visibility: 'PUBLIC', licenseSpdx: null });
+      const other = project('hidden', { kind: 'OPEN_SOURCE', visibility: 'PRIVATE', licenseSpdx: null });
+      const html = renderToStaticMarkup(createElement(DiscoveryCampaigns, {
+        publicProjects: [open], otherProjects: [other], kinds: ['OPEN_SOURCE'], categories: [],
+        filters: noFilters, viewer: true, availableByProject: { [open.id]: 2, [other.id]: 9 },
+      }));
+      expect(html).toContain('href="/projects/atlas/quests?available=1"');
+      expect(html).toContain('href="/projects/atlas/quests"');
+      expect(html).not.toContain('9 ready');
+      expect(html).not.toContain('/projects/hidden/quests?available=1');
+    });
+
     it('gives every project the same card, the most recently active first', () => {
       const now = Date.UTC(2026, 11, 10);
       const day = 86_400_000;

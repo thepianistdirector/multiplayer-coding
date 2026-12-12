@@ -65,6 +65,8 @@ export interface ProjectActivity {
 }
 /** One discovery card: anonymous progress, activity and the cover image of a publicly discoverable project. */
 export interface PublicProjectCard {
+  /** Count on the anonymous available quest list, independent of plan progress. */
+  available: number;
   progress: ProjectProgress;
   cover: ProjectMedia | null;
   activity: ProjectActivity | null;
