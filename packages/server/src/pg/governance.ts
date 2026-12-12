@@ -16,6 +16,7 @@ import { withActor, withService } from './client.js';
 import { questGauntletSettingsFor, saveQuestGauntletSettings } from './gauntlet-settings.js';
 import { requireGauntletSettings } from '../gauntlet.js';
 import { joinCommunityTx } from './social.js';
+import { CLAIMABLE } from './task-list-page.js';
 
 function asText(value: unknown, field: string): string {
   if (typeof value === 'string') return value;
@@ -782,18 +783,21 @@ export async function getScopedTask(
   projectSlug: string,
   taskId: string,
   userId: string | null,
-): Promise<{ project: Project; task: Task }> {
+): Promise<{ project: Project; task: Task; available: boolean }> {
   return withActor(ctx.pool, userId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, projectSlug, userId);
-    const result = await tx.query('SELECT * FROM tasks WHERE id = $1 AND project_id = $2', [
-      taskId,
-      project.id,
-    ]);
+    // Read status, claim and prerequisite eligibility from the same snapshot as the task.
+    const result = await tx.query(
+      `SELECT t.*, ${CLAIMABLE} AS quest_available
+       FROM tasks t LEFT JOIN task_publication_entries e ON e.task_id = t.id
+       WHERE t.id = $1 AND t.project_id = $2`,
+      [taskId, project.id],
+    );
     const row = result.rows[0] as Record<string, unknown> | undefined;
     if (!row) throw new DomainError('NOT_FOUND', 'Task not found');
     const task = mapTask(row);
     await taskPublications.requireTaskPublicationVisible(tx, project, task, userId);
-    return { project, task };
+    return { project, task, available: row.quest_available === true };
   });
 }
 
