@@ -356,7 +356,15 @@ export async function reconcileGauntlet(ctx: PgContext, limit = 25): Promise<Gau
 async function readView(tx: PoolClient, taskId: string, canManage: boolean): Promise<QuestGauntletView> {
   const settings = await questGauntletSettingsFor(tx, taskId);
   const result = await tx.query(
-    `SELECT totals.*, detail.*
+    `SELECT totals.*, detail.*,
+              (SELECT g.pull_number
+                 FROM tasks t
+                 JOIN gauntlet_pulls g ON g.task_id=t.id AND g.project_id=t.project_id
+                 JOIN LATERAL lookup_repository_connection_guarded(t.project_id) r
+                   ON r.id=t.fields->>'repositoryId' AND r.provider=g.provider
+                  AND r.provider_repository_id=g.provider_repository_id
+                WHERE t.id=$1 AND t.status='DONE' AND g.pull_state='merged'
+                  AND g.pull_number::text=t.completion->>'pullNumber') AS merged_reference
        FROM (SELECT ${PULL_ACTIVITY_COLUMNS} FROM gauntlet_pulls p WHERE p.task_id=$1) totals
        LEFT JOIN (
          SELECT ${PUBLIC_PULL_COLUMNS} FROM gauntlet_pulls WHERE task_id=$1
@@ -366,7 +374,7 @@ async function readView(tx: PoolClient, taskId: string, canManage: boolean): Pro
     [taskId],
   );
   const rows = result.rows as Record<string, unknown>[];
-  const activity = readPullActivity(rows[0]!);
+  const activity = { ...readPullActivity(rows[0]!), mergedReference: num(rows[0]!.merged_reference) };
   return questGauntletView(taskId, settings, canManage, rows.filter((row) => row.id != null).map(mapPull), activity);
 }
 

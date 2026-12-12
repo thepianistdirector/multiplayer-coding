@@ -13,6 +13,7 @@ export const PULL_ACTIVITY_COLUMNS = `
   count(DISTINCT lower(NULLIF(btrim(p.author_login),''))) AS linked_authors,
   count(*) FILTER (WHERE NULLIF(btrim(p.author_login),'') IS NULL) AS linked_unknown_authors,
   count(*) FILTER (WHERE p.pull_state='open' AND p.status='PASSED' AND p.evaluated_sha=p.head_sha) AS linked_passed,
+  count(*) FILTER (WHERE p.pull_state='open' AND p.status='BOUNCED' AND p.evaluated_sha=p.head_sha) AS linked_bounced,
   count(*) FILTER (WHERE ${REVIEWABLE_HEAD}) AS linked_reviewable,
   min(COALESCE(p.passed_at,p.evaluated_at)) FILTER (WHERE ${REVIEWABLE_HEAD}) AS linked_oldest_pass,
   count(*) FILTER (WHERE p.evaluated_sha=p.head_sha AND p.status IS NOT NULL
@@ -28,6 +29,7 @@ export function readPullActivity(row: Record<string, unknown>): PullActivity {
     authors: Number(row.linked_authors),
     unknownAuthors: Number(row.linked_unknown_authors),
     openPassed: Number(row.linked_passed),
+    openBounced: Number(row.linked_bounced),
     reviewable: Number(row.linked_reviewable),
     oldestPass: row.linked_oldest_pass == null ? null : Number(row.linked_oldest_pass),
     ciPassed: Number(row.linked_ci_passed),

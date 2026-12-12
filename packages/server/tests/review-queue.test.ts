@@ -78,7 +78,7 @@ describe('review queue and Gauntlet notices', () => {
     const view = await app.getQuestGauntlet('queue', taskId, null);
     expect(view.activity).toEqual({
       total: 54, open: 3, drafts: 1, merged: 50, closed: 1, authors: 2, unknownAuthors: 1,
-      openPassed: 2, reviewable: 1, oldestPass: 10, ciPassed: 1,
+      openPassed: 2, reviewable: 1, oldestPass: 10, ciPassed: 1, openBounced: 0, mergedReference: null,
     });
     expect(view.pulls).toHaveLength(50);
     expect(view.pulls.slice(0, 3).map((pr) => pr.number)).toEqual([3, 2, 1]);
@@ -90,6 +90,32 @@ describe('review queue and Gauntlet notices', () => {
     expect(JSON.stringify(view)).not.toContain('Old result');
     expect(JSON.stringify(view)).not.toContain('authorProviderUserId');
     expect(JSON.stringify(view)).not.toContain('conn_queue');
+  });
+
+  it('checks a completion reference and a bounced head even outside the detail page', async () => {
+    taskId = (await app.createTask('usr_bob', projectId, {
+      title: 'Check a recorded reference', goal: 'Goal', body: 'Body', acceptanceCriteria: ['Done'], repositoryId: 'conn_queue', baseSha: HEAD,
+      allowedPaths: ['src/**'], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none', secretScope: [],
+      maxExecutionPermissions: [], expectedArtifactType: 'pull_request',
+    })).id;
+    await app.publishQuest('usr_bob', taskId);
+    await pull(1, { pull_state: 'merged' });
+    await pull(2, { status: 'BOUNCED' });
+    await pull(3, { status: 'BOUNCED', evaluated_sha: NEXT });
+    await testQuery(
+      `INSERT INTO gauntlet_pulls (id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id,
+          title, html_url, pull_state, draft, head_sha, requested_at, publish_state, created_at, updated_at)
+       SELECT 'gpr_'||i, 'github', '4242', i, $1, 'conn_queue', $2, 'Current work', 'https://github.com/octo/queue/pull/'||i,
+          'open', false, $3, 100, 'NONE', 100, 100+i FROM generate_series(4,53) AS i`,
+      [projectId, taskId, HEAD],
+    );
+    const open = await app.getQuestGauntlet('queue', taskId, null);
+    expect(open.pulls.map((pr) => pr.number)).toEqual(Array.from({ length: 50 }, (_, i) => 53 - i));
+    expect(open.activity).toMatchObject({ total: 53, openBounced: 1, mergedReference: null });
+    await app.markQuestDone('usr_bob', taskId, 1);
+    expect((await app.getQuestGauntlet('queue', taskId, null)).activity.mergedReference).toBe(1);
+    await testQuery("UPDATE gauntlet_pulls SET provider_repository_id='5678' WHERE id='gpr_1'");
+    expect((await app.getQuestGauntlet('queue', taskId, null)).activity.mergedReference).toBeNull();
   });
 
   it('counts no draft-quest activity for an anonymous reader', async () => {
@@ -104,7 +130,7 @@ describe('review queue and Gauntlet notices', () => {
     const visible = await app.getQuestGauntlet('queue', taskId, null);
     expect(visible.activity).toEqual({
       total: 0, open: 0, drafts: 0, merged: 0, closed: 0, authors: 0, unknownAuthors: 0,
-      openPassed: 0, reviewable: 0, oldestPass: null, ciPassed: 0,
+      openPassed: 0, reviewable: 0, oldestPass: null, ciPassed: 0, openBounced: 0, mergedReference: null,
     });
     expect(visible.pulls).toEqual([]);
   });

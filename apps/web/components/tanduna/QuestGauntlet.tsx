@@ -119,7 +119,8 @@ function PullSummary({ view }: { view: QuestGauntletView }) {
         {a.authors ? plural(a.authors, 'GitHub author') : 'Authors unavailable'}
         {a.authors > 0 && a.unknownAuthors > 0 ? ` · Author unavailable for ${plural(a.unknownAuthors, 'PR')}` : null}
       </p>
-      <p>Proof commands unverified. Model and token usage not reported.</p>
+      <p>{a.ciPassed ? `${plural(a.ciPassed, 'PR')} with a reported CI pass.` : 'No CI passes reported.'} Proof commands unverified.</p>
+      <p>Model and token usage not reported.</p>
       {view.pulls.length < a.total ? (
         <p>Showing {view.pulls.length} of {a.total}. Open first, then most recently updated.</p>
       ) : null}

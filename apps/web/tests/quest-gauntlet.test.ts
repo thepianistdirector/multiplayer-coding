@@ -29,7 +29,7 @@ function pull(over: Partial<GauntletPullView> = {}): GauntletPullView {
 function view(over: Partial<QuestGauntletView> = {}): QuestGauntletView {
   const activity = {
     total: 0, open: 0, drafts: 0, merged: 0, closed: 0, authors: 0, unknownAuthors: 0,
-    openPassed: 0, reviewable: 0, oldestPass: null, ciPassed: 0,
+    openPassed: 0, reviewable: 0, oldestPass: null, ciPassed: 0, openBounced: 0, mergedReference: null,
   };
   return { taskId: TASK, activity, settings: { sizeClass: 'M', maxChangedLines: null, budgetReason: null }, isDefault: true, budget: 600, canManage: false, pulls: [], ...over };
 }
@@ -74,7 +74,7 @@ describe('quest Gauntlet section', () => {
       ],
       activity: {
         total: 4, open: 2, drafts: 1, merged: 1, closed: 1, authors: 1, unknownAuthors: 1,
-        openPassed: 2, reviewable: 1, oldestPass: Date.now() - 3 * 60 * 60_000, ciPassed: 1,
+        openPassed: 2, reviewable: 1, oldestPass: Date.now() - 3 * 60 * 60_000, ciPassed: 1, openBounced: 0, mergedReference: null,
       },
     }));
     expect(html).toContain('4 linked pull requests');
@@ -93,6 +93,7 @@ describe('quest Gauntlet section', () => {
     expect(html).toContain('Draft');
     expect(html).toContain('Author unavailable');
     expect(html).toContain('CI passed');
+    expect(html).toContain('1 PR with a reported CI pass');
     expect(html).toContain('CI not reported');
     expect(html).toContain('Proof commands unverified');
     expect(html).toContain('Model and token usage not reported');
@@ -104,7 +105,7 @@ describe('quest Gauntlet section', () => {
     const html = render(view({
       activity: {
         total: 55, open: 0, drafts: 0, merged: 55, closed: 0, authors: 1, unknownAuthors: 0,
-        openPassed: 0, reviewable: 0, oldestPass: null, ciPassed: 0,
+        openPassed: 0, reviewable: 0, oldestPass: null, ciPassed: 0, openBounced: 0, mergedReference: null,
       },
       pulls: Array.from({ length: 50 }, (_, i) => pull({ number: i + 1, pullState: 'merged' })),
     }));

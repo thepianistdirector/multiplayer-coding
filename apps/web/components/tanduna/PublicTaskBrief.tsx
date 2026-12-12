@@ -7,7 +7,7 @@ import { TaskPlanningRequirementsView } from './TaskPlanningRequirementsView';
 import { questStamp, type StampPull } from '../../lib/quest-stamp';
 import { TaskSupersessionNotice } from './TaskSupersessionNotice';
 import { useState, type ReactNode } from 'react';
-import type { AppContract, Project, PullActivity } from '@multiplayer/server';
+import type { AppContract, Project, QuestGauntletView } from '@multiplayer/server';
 import { prerequisiteHold, type TaskPrerequisite } from '../../lib/task-prerequisites';
 import { taskWorkStatus } from '../../lib/task-work-status';
 import { TaskPrerequisites } from './TaskPrerequisites';
@@ -76,7 +76,7 @@ function Terms({ values, none }: { values: readonly string[]; none: string }) {
  * is genuinely bound, and opens the project's current roadmap. `publish` and `controls` are the
  * maintainer's actions. The completion link is a maintainer's reference.
  */
-export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], activity, notice, publish, controls, mergedHref, claimKind, holding = false }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; activity?: PullActivity; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined; claimKind?: PublicQuestClaimState['kind'] | null; holding?: boolean }) {
+export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], activity, notice, publish, controls, mergedHref, claimKind, holding = false }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; activity?: QuestGauntletView['activity']; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined; claimKind?: PublicQuestClaimState['kind'] | null; holding?: boolean }) {
   const [claimProblem, reportClaimProblem] = useState<string | null>(null);
   const fields = task.fields;
   const goal = fields.goal.trim();

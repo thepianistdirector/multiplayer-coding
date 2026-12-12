@@ -125,6 +125,7 @@ export interface PullActivity {
   unknownAuthors: number;
   /** Gauntlet passes on current open heads, including drafts. */
   openPassed: number;
+  openBounced: number;
   reviewable: number;
   oldestPass: number | null;
   /** Pulls with an explicit current CI pass, independent of Gauntlet status. */
@@ -132,7 +133,8 @@ export interface PullActivity {
 }
 
 export interface QuestGauntletView {
-  activity: PullActivity;
+  /** A manual reference is confirmed only against the saved quest and connected repository. */
+  activity: PullActivity & { mergedReference: number | null };
   taskId: string;
   settings: GauntletSettings;
   isDefault: boolean;
@@ -318,7 +320,7 @@ export function questGauntletView(
   settings: GauntletSettings | null,
   canManage: boolean,
   pulls: readonly GauntletPullRecord[],
-  activity: PullActivity,
+  activity: QuestGauntletView['activity'],
 ): QuestGauntletView {
   return {
     taskId,

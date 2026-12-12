@@ -150,7 +150,7 @@ describe('the quest page reads as a ticket', () => {
   });
 
   it('keeps the saved work status readable when a verdict takes the stamp', () => {
-    const html = render({ task: { ...open, status: 'BLOCKED' } as SavedTask, pulls: [{ pullState: 'open', status: 'PASSED' }] });
+    const html = render({ task: { ...open, status: 'BLOCKED' } as SavedTask, pulls: [{ number: 3, draft: false, pullState: 'open', status: 'PASSED' }] });
     expect(html).toContain('data-stamp="passed">Passed<');
     expect(html).toContain('<dt>Status</dt><dd>Blocked</dd>');
   });
@@ -200,15 +200,27 @@ describe('the quest page reads as a ticket', () => {
       task: { ...open, status: 'CLAIMED' } as SavedTask, gauntlet: createElement('h2', { id: 'gauntlet-title' }, 'The Gauntlet'),
       activity: {
         total: 54, open: 51, drafts: 50, merged: 1, closed: 2, authors: 1, unknownAuthors: 0,
-        openPassed: 51, reviewable: 1, oldestPass: 1, ciPassed: 2,
+        openPassed: 51, reviewable: 1, oldestPass: 1, ciPassed: 2, openBounced: 0, mergedReference: null,
       },
-      pulls: Array.from({ length: 50 }, () => ({ pullState: 'open', draft: true, status: 'PASSED' })),
+      pulls: Array.from({ length: 50 }, (_, i) => ({ number: i + 1, pullState: 'open', draft: true, status: 'PASSED' })),
     });
     expect(html).toContain('data-stamp="passed">Passed<');
     expect(html).toContain('href="#gauntlet-title"');
     expect(html).toContain('54 linked pull requests');
     expect(html.indexOf('54 linked pull requests')).toBeLessThan(html.indexOf('Done when'));
     expect(render()).not.toContain('href="#gauntlet-title"');
+  });
+
+  it('uses the full set for a referenced merge or an older bounced head', () => {
+    const activity = {
+      total: 53, open: 52, drafts: 0, merged: 1, closed: 0, authors: 1, unknownAuthors: 0,
+      openPassed: 0, reviewable: 0, oldestPass: null, ciPassed: 0, openBounced: 1, mergedReference: 1,
+    };
+    const pulls = Array.from({ length: 50 }, (_, i) => ({ number: i + 4, pullState: 'open' as const, draft: false, status: null }));
+    const task = { ...open, status: 'DONE', completion: { pullNumber: 1 } } as unknown as SavedTask;
+    expect(render({ task, activity, pulls })).toContain('Merged in pull request #1');
+    expect(render({ task, activity: { ...activity, mergedReference: 5 }, pulls })).not.toContain('Merged in');
+    expect(render({ task: open, activity: { ...activity, mergedReference: null }, pulls })).toContain('data-stamp="bounced">Bounced<');
   });
 
   it('lets the wave start on its own line without an orphan separator', () => {
@@ -221,7 +233,7 @@ describe('the quest page reads as a ticket', () => {
   it('does not label a maintainer reference as a verified merge', () => {
     const html = render({
       task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask,
-      pulls: [{ number: 12, pullState: 'closed', status: 'PASSED' }],
+      pulls: [{ number: 12, draft: false, pullState: 'closed', status: 'PASSED' }],
       claim: null, mergedHref: 'https://github.com/acme/neon-colony/pull/12',
     });
     expect(html).toContain('data-stamp="done">Done<');
@@ -230,18 +242,22 @@ describe('the quest page reads as a ticket', () => {
   });
 
   it('keeps a passed draft distinct from a pull request ready for review', () => {
-    const html = render({ task: { ...open, status: 'CLAIMED' } as SavedTask, pulls: [{ pullState: 'open', draft: true, status: 'PASSED' }] });
+    const html = render({ task: { ...open, status: 'CLAIMED' } as SavedTask, pulls: [{ number: 1, pullState: 'open', draft: true, status: 'PASSED' }] });
     expect(html).toContain('>Draft PR<');
     expect(html).not.toContain('data-stamp="passed"');
   });
 
+  const confirmed = {
+    total: 1, open: 0, drafts: 0, merged: 1, closed: 0, authors: 1, unknownAuthors: 0,
+    openPassed: 0, reviewable: 0, oldestPass: null, ciPassed: 0, openBounced: 0, mergedReference: 12,
+  };
   it('links the pull request that merged it', () => {
-    const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, pulls: [{ number: 12, pullState: 'merged', status: 'PASSED' }], claim: null, mergedHref: 'https://github.com/acme/neon-colony/pull/12' });
+    const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, activity: confirmed, pulls: [{ number: 12, draft: false, pullState: 'merged', status: 'PASSED' }], claim: null, mergedHref: 'https://github.com/acme/neon-colony/pull/12' });
     expect(html).toContain('<a href="https://github.com/acme/neon-colony/pull/12">Merged in pull request #12</a>');
   });
 
   it('drops the claim and the hand-off once the work is over', () => {
-    const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, pulls: [{ number: 12, pullState: 'merged', status: 'PASSED' }], claim: null });
+    const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, activity: confirmed, pulls: [{ number: 12, draft: false, pullState: 'merged', status: 'PASSED' }], claim: null });
     expect(html).toContain('data-stamp="merged">Merged<');
     expect(html).toContain('Merged in pull request #12');
     expect(html).not.toContain('Copy for my agent');
@@ -260,7 +276,8 @@ describe('the stamp says where a quest stands', () => {
     ['passed', { status: 'CLAIMED' }, null, [bounced, passed], 'Passed'],
     ['bounced', { status: 'CLAIMED' }, null, [bounced], 'Bounced'],
     ['claimed', { status: 'CLAIMED' }, null, [{ pullState: 'closed', status: 'PASSED' }], 'Claimed'],
-    ['merged', { status: 'DONE', completion: { pullNumber: 4 } }, null, [{ number: 4, pullState: 'merged' }], 'Merged'],
+    ['merged', { status: 'DONE' }, null, [{ number: 4, pullState: 'merged' }], 'Merged'],
+    ['done', { status: 'DONE', completion: { pullNumber: 4 } }, null, [{ number: 4, pullState: 'merged' }], 'Done'],
     ['done', { status: 'DONE', completion: { pullNumber: 4 } }, null, [], 'Done'],
     ['done', { status: 'DONE', completion: { pullNumber: 4 } }, null, [{ number: 5, pullState: 'merged' }], 'Done'],
     ['done', { status: 'DONE' }, null, [], 'Done'],
