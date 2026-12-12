@@ -1,4 +1,4 @@
-import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, GAUNTLET_SIZE_CLASSES, isDomainError, normalizeGauntletSettings, PROJECT_SLUG_MAX, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
+import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, GAUNTLET_SIZE_CLASSES, isDomainError, normalizeGauntletSettings, PROJECT_ROLES, PROJECT_SLUG_MAX, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
 import type { AppContract, InboxQuery, ProjectMedia, ProjectMediaSelection } from '@multiplayer/server';
 import { parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
 import { clearPublicReadCache } from './public-read-cache';
@@ -311,7 +311,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.get',
       title: 'Read a Tanduna project',
-      description: 'Read one visible project with its saved campaign story, members, connected GitHub repository, images (position 0 is the cover shown in discovery) and long-term roadmap (roadmap.updatedAt is the expectedUpdatedAt when tanduna.projects.update replaces the roadmap). repository.connectionId is the value for a quest\'s fields.repositoryId; repository is null when no repository is connected.',
+      description: `Read one visible project with its campaign, members, repository, images and roadmap. membershipRole is your direct role on this project or null if you have no direct membership. It does not confirm write access. Roles include ${PROJECT_ROLES.join(', ')}. Image 0 is the discovery cover. Use roadmap.updatedAt as expectedUpdatedAt to replace the roadmap with tanduna.projects.update. Use repository.connectionId for a quest’s fields.repositoryId. The repository is null if none is connected.`,
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200) }, ['projectSlug']),
       annotations: readAnnotations,
     },
@@ -327,10 +327,12 @@ const tools: RegisteredTool[] = [
         app.listProjectMedia(slug, actorId),
         app.getProjectRoadmap(slug, actorId),
       ]);
+      const member = workspace.members.find((entry) => entry.userId === actorId);
       return {
         project: campaign.project,
         campaign: { cover: campaign.cover, links: campaign.links, storySections: campaign.storySections },
         members: workspace.members,
+        membershipRole: PROJECT_ROLES.find((role) => role === member?.role) ?? null,
         repository: connection
           ? {
               connectionId: connection.id,

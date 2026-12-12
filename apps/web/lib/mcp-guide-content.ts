@@ -12,7 +12,7 @@ export const MCP_READ_CHECK = 'Call tanduna.projects.search with the query "Tand
 export const MCP_HOSTED_RECOVERY = [
   { problem: 'Installed but no tools', action: 'Check the account and workspace under Plugins. Finish connecting the existing app. If connected, use Refresh tools and try the read again in the same chat. If needed, compare with a fresh chat. Keep your original chat for its files.' },
   { problem: 'OAuth invalid_scope', action: 'If the error names openid, the registered client may lack that permission. Ask the server operator to check the exact client and return address. Share the error name only. Never share the sign-in link or create a duplicate plugin.' },
-  { problem: 'Reads work but changes are blocked', action: 'Check the permissions in your client and your role on this project. A successful read proves only that read. Get agreement on the exact change before requesting write access.' },
+  { problem: 'Reads work but changes are blocked', action: 'Check membershipRole in tanduna.projects.get. It shows your direct role on this project. A null result means no direct membership. Check your client permissions separately and agree on the change before requesting write access.' },
 ];
 
 export const MCP_CODEX_COMMANDS = [
