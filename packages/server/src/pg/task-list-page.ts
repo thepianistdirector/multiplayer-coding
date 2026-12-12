@@ -31,11 +31,17 @@ const TASK_SUMMARY_COLUMNS = `t.id, t.project_id, t.title, t.status, t.revision,
               t.fields->'acceptanceCriteria' AS quest_acceptance_criteria, t.fields->>'goal' AS quest_goal,
               t.fields->'requiredCommands' AS quest_required_commands, t.fields->'allowedPaths' AS quest_allowed_paths`;
 
-/** Load publication metadata only for returned tasks; never transfer every frozen task plan. */
+/** Detail reads retain saved wave dates. Compact lists continue to return only the wave name and position. */
+export async function taskPublicationDetails(tx: PoolClient, projectId: string, taskId: string) {
+  return (await pagePublications(tx, projectId, [taskId], true)).get(taskId);
+}
+
+/** Read only the placement and provenance of the requested tasks, under the caller's row policies. */
 async function pagePublications(
   tx: PoolClient,
   projectId: string | null,
   ids: string[],
+  includeDates = false,
 ): Promise<Map<string, TaskPublicationSummary>> {
   if (!ids.length) return new Map();
   const result = await tx.query(
@@ -45,9 +51,10 @@ async function pagePublications(
       CASE WHEN p.review->>'status' IN ('PASSED', 'CHANGES_REQUESTED') THEN p.review->'evidence'->>'kind' END AS evidence_kind,
       p.request->>'snapshotHash' AS snapshot_hash,
       detail.ordinality AS roadmap_position, detail.item->'dependsOnTaskIds' AS dependencies,
-      wave.item->>'id' AS wave_id, wave.item->>'name' AS wave_name, wave.ordinality AS wave_position
+      wave.item->>'id' AS wave_id, wave.item->>'name' AS wave_name, wave.ordinality AS wave_position,
+      wave.item->>'startsOn' AS starts_on, wave.item->>'endsOn' AS ends_on
     FROM task_publication_entries e
-    LEFT JOIN task_publications p ON p.id = e.publication_id
+    LEFT JOIN task_publications p ON p.id = e.publication_id AND p.project_id = e.project_id
     LEFT JOIN LATERAL (
       SELECT item, ordinality FROM jsonb_array_elements(p.request->'snapshot'->'tasks') WITH ORDINALITY AS d(item, ordinality)
       WHERE item->>'taskId' = e.task_id LIMIT 1
@@ -65,7 +72,11 @@ async function pagePublications(
     result.rows.map((row) => [
       String(row.task_id),
       {
-        wave: row.wave_id == null ? null : { id: String(row.wave_id), name: String(row.wave_name), position: Number(row.wave_position) },
+        wave: row.wave_id == null ? null : {
+          id: String(row.wave_id), name: String(row.wave_name), position: Number(row.wave_position),
+          ...(includeDates && row.starts_on != null ? { startsOn: String(row.starts_on) } : {}),
+          ...(includeDates && row.ends_on != null ? { endsOn: String(row.ends_on) } : {}),
+        },
         state: row.state as TaskPublicationSummary['state'],
         publicationId: row.publication_id as string | null,
         reviewStatus: row.review_status as TaskPublicationSummary['reviewStatus'],

@@ -1,5 +1,6 @@
 import { prepareTaskPlanningFixture } from './helpers/task-planning-fixture.js';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import pg from 'pg';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { createTaskPublicationReviewRequest, hashTaskPublicationSnapshot, type TaskPublicationReviewAdapter, type TaskPublicationSnapshotV1, type TaskPublicationSnapshotV2 } from '../src/task-publication-review.js';
 import type { SaveTaskPublicationDraftInput } from '../src/task-publication-types.js';
@@ -68,6 +69,46 @@ describe('ordinary named-wave draft lifecycle', () => {
     const final = await app.getTaskPublication('waves', submitted.id, null);
     expect(final.request).toEqual(submitted.request);
     expect(await app.submitTaskPublicationDraft('owner', projectId, { proposalId, expectedDraftRevision: draft.revision })).toEqual(final);
+  });
+
+  it.each(['detail', 'brief'])('loads only the selected placement for a %s, including wave dates and prerequisites', async (read) => {
+    const dates = { startsOn: '2027-03-01', endsOn: '2027-03-15' };
+    const marker = 'Unrelated quest instructions must stay in Postgres';
+    const unrelated = (await app.getScopedTask('waves', tasks[2]!, 'owner')).task;
+    await app.updateTask('owner', unrelated.id, { ...unrelated.fields, body: marker }, unrelated.revision);
+    const draft = await app.saveTaskPublicationDraft('owner', projectId, {
+      ...input, plan: { ...input.plan, waves: input.plan.waves.map((wave, i) => i === 1 ? { ...wave, ...dates } : wave) },
+    });
+    const submitted = await app.submitTaskPublicationDraft('owner', projectId, { proposalId, expectedDraftRevision: draft.revision });
+    Object.assign(app.adapters, { taskPublicationReview: reviewer });
+    await app.reviewTaskPublication('owner', submitted.id);
+    await app.openVote('owner', proposalId);
+    await app.decideProposal('owner', proposalId, true, 'yes');
+    expect(JSON.stringify(submitted.request)).toContain(marker);
+
+    // Observe real query results. A small HTTP response alone cannot tell us what crossed the database connection.
+    const calls = vi.spyOn(pg.Client.prototype, 'query');
+    try {
+      if (read === 'detail') {
+        const view = await app.getScopedTaskView('waves', tasks[1]!, null);
+        expect(view.task.publication).toMatchObject({
+          wave: { ...dates, name: 'Launch', position: 2, id: draft.plan.waves[1]!.id },
+          roadmapPosition: 2, dependsOnTaskIds: [tasks[0]], snapshotHash: submitted.request.snapshotHash,
+          state: 'PUBLISHED', reviewStatus: 'PASSED', reviewEvidenceKind: 'provider',
+        });
+      } else {
+        const brief = await app.getTaskWorkBrief('waves', tasks[1]!, 'owner');
+        expect(brief.markdown).toContain('2. Launch');
+        expect(brief.markdown).toContain(tasks[0]);
+      }
+      const results = await Promise.all(calls.mock.results.map(({ value }) => value)) as unknown as { rows: unknown[] }[];
+      const received = JSON.stringify(results.flatMap((result) => result.rows));
+      expect(received).toContain(tasks[1]);
+      expect(received.includes(marker)).toBe(false);
+      expect(received.includes(tasks[2]!)).toBe(false);
+    } finally {
+      calls.mockRestore();
+    }
   });
 
   it('rejects malformed assignments and empty submission while allowing an editable empty wave', async () => {
