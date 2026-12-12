@@ -154,8 +154,9 @@
   box-shadow: var(--ticket-shadow);
 }
 .orderHint { flex-basis: 100%; text-wrap: pretty; color: var(--text-secondary); font-size: 14px; line-height: 1.5; margin: 0; }
-@media (max-width: 640px) {
-  .order { width: 100%; margin-top: 6px; }
+/* Leave the filter menu room to open toward the left of its trigger. */
+@media (max-width: 767px) {
+  .order { width: 100%; }
   .order a { flex: 1 0 auto; min-height: 44px; padding-inline: 10px; }
   .orderHint { font-size: 13px; }
 }
@@ -256,7 +257,6 @@
   }
   .resultHeading[data-compact='true'] span { font-size: 15px; font-weight: 560; color: var(--text-primary); }
   .sectionHead { gap: 6px; margin-bottom: 14px; }
-  .order { margin-top: 0; }
   .filterBar { justify-content: flex-end; }
   .noLinks { min-height: 30px; padding: 5px 0; }
   .cardName { padding: 16px 16px 0; }

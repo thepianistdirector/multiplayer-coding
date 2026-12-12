@@ -45,6 +45,9 @@ test('project discovery keeps a second project and the work links in reach on mo
   await menu.press('Enter');
   const all = page.getByRole('link', { name: 'All projects', exact: true });
   await expect(all).toBeVisible();
+  // The open filter panel stays on screen when sorting moves alongside the trigger.
+  await page.setViewportSize({ width: 681, height: 844 });
+  await expect(all).toBeInViewport({ ratio: 1 });
   await all.press('Escape');
   await expect(menu).toBeFocused();
   const first = cards.first();
