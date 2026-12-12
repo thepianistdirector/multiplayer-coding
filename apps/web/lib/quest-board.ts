@@ -33,6 +33,34 @@ export type QuestBoard = {
   pages: number;
 };
 
+/** One hydration input for the whole grid. The page still renders every ticket on
+ * the server. Sending a tree of lazy ticket elements lets later stream chunks
+ * suspend the already-started list, replacing user input during hydration. */
+export function boardForDisplay(board: QuestBoard) {
+  const { categories, open, matching, page, pages } = board;
+  const quests = board.quests.map(({ project, task, prohibitedPaths, sizeClass }) => ({
+    project: { slug: project.slug, name: project.name },
+    task: {
+      id: task.id,
+      title: task.title,
+      goal: task.goal,
+      status: task.status,
+      available: task.available,
+      claim: task.claim ? { displayName: task.claim.displayName } : null,
+      wave: task.publication?.wave?.name ?? null,
+      allowedPaths: task.allowedPaths,
+      requiredCommands: task.requiredCommands,
+      criteriaCount: task.acceptanceCriteria.length,
+      acceptanceCriteria: task.acceptanceCriteria.slice(0, 3),
+    },
+    prohibitedPaths,
+    sizeClass,
+  }));
+  return { categories, open, matching, page, pages, quests };
+}
+
+export type QuestBoardDisplay = ReturnType<typeof boardForDisplay>;
+
 /** "1,234 open quests". */
 export function openQuestCount(open: number): string {
   return `${open.toLocaleString('en-US')} open ${open === 1 ? 'quest' : 'quests'}`;

@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { createTestApp, testQuery, type TestApp } from '../../../packages/server/tests/helpers/test-app';
 import { QuestBoard } from '../components/tanduna/QuestBoard';
-import { loadQuestBoard, questFilterHref, readQuestFilters, type QuestBoardFilters } from '../lib/quest-board';
+import { boardForDisplay, loadQuestBoard, questFilterHref, readQuestFilters, type QuestBoardFilters } from '../lib/quest-board';
 
 // TD-211: contributors filter the public board by the quest's saved Gauntlet size class.
 const SLUG = 'sized-quests';
@@ -49,7 +49,7 @@ describe('quest board size filter', () => {
     const filters = { ...none, q: 'Change any example' };
     const board = await loadQuestBoard(app, filters);
     expect(board.quests).toHaveLength(1);
-    const html = renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board, filters }));
+    const html = renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: boardForDisplay(board), filters }));
     expect(html).not.toContain('Whole repo');
     expect(html).toContain('2 exclusions');
     const preview = html.match(/<details[^>]*data-preview[^>]*>([\s\S]*?)<\/details>/)?.[1];
@@ -74,7 +74,7 @@ describe('quest board size filter', () => {
     expect(questFilterHref({ ...none, size: 'S' }, { size: '' })).toBe('/quests');
 
     const render = async (filters: QuestBoardFilters) =>
-      renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: await loadQuestBoard(app, filters), filters }));
+      renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: boardForDisplay(await loadQuestBoard(app, filters)), filters }));
     const all = await render(none);
     expect(all).toContain('4 open quests');
     for (const size of ['S', 'M', 'L']) expect(all).toContain(`href="/quests?size=${size}"`);

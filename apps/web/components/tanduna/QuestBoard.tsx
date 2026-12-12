@@ -1,10 +1,14 @@
+'use client';
+
 import Link from 'next/link';
 import { SiteFrame, type Viewer } from './Frame';
 import { DisclosureMenu } from './DisclosureMenu';
 import { Icon } from './Icon';
 import { humanize, plural } from './labels';
-import { QUEST_SIZES, categoryLabel, openQuestCount, questFilterHref, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../../lib/quest-board';
+import { QUEST_SIZES, categoryLabel, openQuestCount, questFilterHref, type QuestBoardDisplay as Board, type QuestBoardFilters } from '../../lib/quest-board';
 import styles from './QuestBoard.module.css';
+
+type QuestBoardEntry = Board['quests'][number];
 
 /** Search, compare and inspect quests without losing the current results. */
 export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: Board; filters: QuestBoardFilters }) {
@@ -187,10 +191,10 @@ function QuestDescription({ entry, query }: { entry: QuestBoardEntry; query: str
 }
 
 /** One quest as a ticket. The title is the keyboard route; the brief is a secondary link. */
-export function QuestTicket({ entry, query = '' }: { entry: QuestBoardEntry; query?: string }) {
+function QuestTicket({ entry, query = '' }: { entry: QuestBoardEntry; query?: string }) {
   const { project, task, sizeClass, prohibitedPaths } = entry;
   const href = `/projects/${project.slug}/quests/${task.id}`;
-  const wave = task.publication?.wave ?? null;
+  const wave = task.wave;
   const fence = task.allowedPaths.includes('**') ? [] : task.allowedPaths;
   const exclusions = prohibitedPaths.length ? plural(prohibitedPaths.length, 'exclusion') : '';
   const scope = fence.length ? fence[0] + (fence.length > 1 ? ` +${fence.length - 1}` : '') : exclusions ? null : 'Whole repo';
@@ -198,7 +202,7 @@ export function QuestTicket({ entry, query = '' }: { entry: QuestBoardEntry; que
     <li className={styles.ticket} data-claimed={task.claim ? 'true' : undefined}>
       <p className={styles.kicker}>
         <Link href={`/projects/${project.slug}`}>{project.name}</Link>
-        {wave ? <span>{wave.name}</span> : null}
+        {wave !== null ? <span>{wave}</span> : null}
       </p>
       <div className={styles.work}>
         <h2 className={styles.name}>
@@ -207,7 +211,7 @@ export function QuestTicket({ entry, query = '' }: { entry: QuestBoardEntry; que
         <QuestDescription entry={entry} query={query} />
         <ul className={styles.contract} aria-label="Contract">
           {sizeClass ? <li>Size {sizeClass}</li> : null}
-          <li>{plural(task.acceptanceCriteria.length, 'criterion', 'criteria')}</li>
+          <li>{plural(task.criteriaCount, 'criterion', 'criteria')}</li>
           <li>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual check'}</li>
           {scope ? <li className={styles.fence} title={fence.join(', ') || undefined}>{scope}</li> : null}
           {exclusions ? <li>{exclusions}</li> : null}
@@ -235,10 +239,10 @@ export function QuestTicket({ entry, query = '' }: { entry: QuestBoardEntry; que
         <div className={styles.previewBody}>
           <div>
             <h3>Done when</h3>
-            {task.acceptanceCriteria.length ? (
-              <ul>{task.acceptanceCriteria.slice(0, 3).map((criterion, i) => <li key={i}>{criterion}</li>)}</ul>
+            {task.criteriaCount ? (
+              <ul>{task.acceptanceCriteria.map((criterion, i) => <li key={i}>{criterion}</li>)}</ul>
             ) : <p>No acceptance criteria saved.</p>}
-            {task.acceptanceCriteria.length > 3 ? <p>{task.acceptanceCriteria.length - 3} more on the quest page</p> : null}
+            {task.criteriaCount > 3 ? <p>{task.criteriaCount - 3} more on the quest page</p> : null}
           </div>
           <div>
             <h3>Allowed files</h3>

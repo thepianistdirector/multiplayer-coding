@@ -3,7 +3,7 @@ import type { Viewer } from '../../components/tanduna/Frame';
 import { QuestBoard } from '../../components/tanduna/QuestBoard';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
-import { loadQuestBoard, readQuestFilters } from '../../lib/quest-board';
+import { boardForDisplay, loadQuestBoard, readQuestFilters } from '../../lib/quest-board';
 
 export const metadata: Metadata = {
   title: 'Quests · Tanduna',
@@ -20,5 +20,5 @@ export default async function QuestsPage({
   const app = await getApp();
   const board = await loadQuestBoard(app, filters);
   const viewer: Viewer = user ? { displayName: user.displayName, username: user.username } : null;
-  return <QuestBoard viewer={viewer} board={board} filters={filters} />;
+  return <QuestBoard viewer={viewer} board={boardForDisplay(board)} filters={filters} />;
 }
