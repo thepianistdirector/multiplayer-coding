@@ -99,7 +99,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
             ) : null}
             <p id="quest-count" className={styles.count} aria-live="polite">
               {filtered ? `${board.matching.toLocaleString('en-US')} of ${openQuestCount(board.open)}` : openQuestCount(board.open)}
-              {filtered && board.quests.length > 0 ? (
+              {filtered && (board.quests.length > 0 || !board.open) ? (
                 <Link href="/quests" className={styles.clear}>
                   Clear filters
                 </Link>
@@ -165,27 +165,25 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
   );
 }
 
-/** Explain a match in a saved command or path while the preview is still folded. */
-function MatchContext({ entry, query }: { entry: QuestBoardEntry; query: string }) {
-  if (!query) return null;
+/** Keep matches in long goals or folded contract details visible before opening a ticket. */
+function QuestDescription({ entry, query }: { entry: QuestBoardEntry; query: string }) {
   const { project, task } = entry;
+  const goal = task.goal && task.goal !== task.title ? <p className={styles.goal}>{task.goal}</p> : null;
+  if (!query) return goal;
   const match = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
-  if ([project.name, task.title, task.goal].some((value) => match.test(value))) return null;
-  for (const [label, items] of [['Proof', task.requiredCommands], ['Allowed file', task.allowedPaths]] as const) {
+  if (match.test(project.name) || match.test(task.title)) return goal;
+  for (const [label, items] of [['Goal', [task.goal]], ['Proof', task.requiredCommands], ['Allowed file', task.allowedPaths]] as const) {
     for (const text of items) {
       const hit = match.exec(text);
       if (!hit) continue;
       const before = Array.from(text.slice(0, hit.index));
       const after = Array.from(text.slice(hit.index + hit[0].length));
-      return (
-        <p className={styles.match}>
-          <span>{label}</span>
-          <code>{before.length > 32 ? '…' : ''}{before.slice(-32).join('')}<mark>{hit[0]}</mark>{after.slice(0, 56).join('')}{after.length > 56 ? '…' : ''}</code>
-        </p>
-      );
+      const context = <>{before.length > 48 ? '…' : ''}{before.slice(-48).join('')}<mark>{hit[0]}</mark>{after.slice(0, 72).join('')}{after.length > 72 ? '…' : ''}</>;
+      if (label === 'Goal') return <p className={styles.matchedGoal}>{context}</p>;
+      return <>{goal}<p className={styles.match}><span>{label}</span><code>{context}</code></p></>;
     }
   }
-  return null;
+  return goal;
 }
 
 /** One quest as a ticket. The title is the keyboard route; the brief is a secondary link. */
@@ -206,8 +204,7 @@ export function QuestTicket({ entry, query = '' }: { entry: QuestBoardEntry; que
         <h2 className={styles.name}>
           <Link href={href}>{task.title}</Link>
         </h2>
-        {task.goal && task.goal !== task.title ? <p className={styles.goal}>{task.goal}</p> : null}
-        <MatchContext entry={entry} query={query} />
+        <QuestDescription entry={entry} query={query} />
         <ul className={styles.contract} aria-label="Contract">
           {sizeClass ? <li>Size {sizeClass}</li> : null}
           <li>{plural(task.acceptanceCriteria.length, 'criterion', 'criteria')}</li>

@@ -73,12 +73,13 @@ describe('the public quest board read', () => {
     const project = await app.getProjectBySlug('alpha', 'owner');
     const task = await app.createTask('owner', project.id, fields('Legacy import'));
     await testQuery(
-      `UPDATE tasks SET fields = fields || '{"requiredCommands":null,"allowedPaths":"hidden"}'::jsonb WHERE id=$1`,
+      `UPDATE tasks SET fields = fields || '{"requiredCommands":null,"allowedPaths":[{"hidden":true},"still-valid.txt"]}'::jsonb WHERE id=$1`,
       [task.id],
     );
     await testQuery("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE task_id=$1", [task.id]);
     expect(await titles({ q: 'Legacy import' })).toEqual(['Legacy import']);
     expect(await titles({ q: 'hidden' })).toEqual([]);
+    expect(await titles({ q: 'still-valid.txt' })).toEqual(['Legacy import']);
     expect(await titles({ q: 'pnpm' })).toEqual(['Alpha one', 'Beta one', 'Alpha two', 'Alpha three']);
   });
 

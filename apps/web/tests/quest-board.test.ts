@@ -114,6 +114,10 @@ describe('quest board markup', () => {
     expect(summary('Export')).not.toContain('<mark>');
     expect(summary('editor')).not.toContain('<mark>');
     expect(summary('')).not.toContain('<mark>');
+    const long = { ...result, task: { ...result.task, goal: 'First sentence. '.repeat(60) + 'Finish with a panorama.' } };
+    const context = render({ quests: [long] }, { ...none, q: 'panorama' });
+    expect(context).toContain('Finish with a <mark>panorama</mark>.');
+    expect(context).not.toContain('First sentence. '.repeat(10));
   });
 
   it('distinguishes two unclaimed tickets with the same saved READY status', () => {
@@ -141,7 +145,9 @@ describe('quest board markup', () => {
     const empty = render({ quests: [], matching: 0 }, { ...none, q: 'zzz' });
     expect(empty).toContain('No quest matches.');
     expect(empty.match(/>Clear filters</g)).toHaveLength(1);
-    expect(render({ quests: [], open: 0, matching: 0, categories: [] })).toContain('No open quests yet.');
+    const noWork = { quests: [], open: 0, matching: 0, categories: [] };
+    expect(render(noWork)).toContain('No open quests yet.');
+    expect(render(noWork, { ...none, q: 'zzz' })).toContain('Clear filters');
   });
 });
 
