@@ -122,6 +122,39 @@ describe('ordinary QA product polish', () => {
     expect(html).toContain('Active notice 1');
     expect(html).not.toContain('Active notice 0');
   });
+  it('opens saved inbox destinations from Home and distinguishes alerts with the same title', async () => {
+    const notice = (id: string, targetUrl: string | null, body: string, read = false) =>
+      ({ id, title: 'Ready for review', targetUrl, body, read, createdAt: 1, archivedAt: null });
+    mocks.inbox.mockResolvedValue([
+      notice('passed', '/app/review', 'Review the map change.'),
+      notice('merged', '/projects/maps/tasks/tsk_1', 'Check the linked quest.', true),
+      notice('remote', 'https://github.com/preview/maps/pull/5', 'Open the GitHub pull request.'),
+    ]);
+    const html = renderToStaticMarkup(await AppHome());
+    const titles = html.match(/<a [^>]*>Ready for review[\s\S]*?<\/a>/g) ?? [];
+    expect(titles).toHaveLength(3);
+    expect(titles[0]).toContain('href="/app/review"');
+    expect(titles[1]).toContain('href="/projects/maps/tasks/tsk_1"');
+    expect(titles[2]).toContain('href="https://github.com/preview/maps/pull/5"');
+    expect(titles[2]).toContain('rel="noreferrer"');
+    expect(titles[2]).toContain('(external link)');
+    const descriptions = titles.map((text) => /aria-describedby="([^"]+)"/.exec(text)?.[1]);
+    expect(new Set(descriptions).size).toBe(3);
+    expect(html).toContain(`id="${descriptions[0]}">Review the map change.`);
+    expect(html).toContain(`id="${descriptions[1]}">Check the linked quest.`);
+    expect(html).toContain('2 unread');
+  });
+
+  it('keeps notifications without a usable destination as text and does not link their body', async () => {
+    mocks.inbox.mockResolvedValue([null, '', 'not-a-path', '//external.example/a', 'javascript:void(0)', '/projects/word\\split'].map((targetUrl, i) =>
+      ({ id: String(i), title: 'Plain notice', body: 'Try /projects/example', targetUrl, createdAt: i, read: false })));
+    const html = renderToStaticMarkup(await AppHome());
+    expect(html.match(/Plain notice/g)).toHaveLength(6);
+    expect(html).not.toMatch(/<a [^>]*>Plain notice/);
+    expect(html).not.toContain('href="/projects/example"');
+    expect(html).toContain('6 unread');
+  });
+
   it('leaves Explore to the top bar once you have a project, with no second bar repeating it', async () => {
     mocks.projects.mockResolvedValue([project]);
     const html = renderToStaticMarkup(await AppHome());

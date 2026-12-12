@@ -261,7 +261,8 @@ export function toMomentView(ms: number): MomentView {
 export function classifyTargetUrl(targetUrl: string | null | undefined): { href: string; external: boolean } | null {
   if (typeof targetUrl !== 'string') return null;
   const trimmed = targetUrl.trim();
-  if (trimmed.length === 0) return null;
+  // Leave malformed paths as text. Browser URL parsing can change their destination.
+  if (trimmed.length === 0 || /[\\\r\n\t]/.test(trimmed)) return null;
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return { href: trimmed, external: false };
   try {
     const url = new URL(trimmed);

@@ -6,10 +6,12 @@ import { ContentTitle, Group } from '../../components/tanduna/LocationBar';
 import { Avatar } from '../../components/tanduna/Avatar';
 import { Icon } from '../../components/tanduna/Icon';
 import { MyQuestList } from '../../components/tanduna/MyQuestList';
+import { NotificationTitle } from '../../components/tanduna/NotificationTitle';
 import { ProjectListItem } from '../../components/tanduna/ProjectListItem';
 import { formatDate, isPublicProject, plural } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
+import { classifyTargetUrl } from '../../lib/inbox-triage';
 import { loadMyQuests } from '../../lib/my-quests';
 import { listActorProjects } from '../../lib/scoped';
 
@@ -121,15 +123,20 @@ export default async function AppHome() {
           >
             {recent.length > 0 ? (
               <ul className="td-list">
-                {recent.map((item) => (
+                {recent.map((item, index) => (
                   <li key={item.id} className="td-row">
                     <span className="td-dot" data-tone={item.read ? 'muted' : 'accent'} aria-hidden="true" />
                     <div className="td-row-main">
                       <p className={item.read ? 'm-0 text-[14px] text-[var(--text-secondary)]' : 'td-row-title'}>
                         {item.read ? null : <span className="sr-only">Unread: </span>}
-                        {item.title}
+                        <NotificationTitle
+                          title={item.title}
+                          target={classifyTargetUrl(item.targetUrl)}
+                          className="td-link [&>svg]:ml-1 [&>svg]:inline"
+                          descriptionId={item.body ? `home-notice-${index}` : undefined}
+                        />
                       </p>
-                      {item.body ? <p className="td-row-sub">{item.body}</p> : null}
+                      {item.body ? <p className="td-row-sub" id={`home-notice-${index}`}>{item.body}</p> : null}
                     </div>
                     <div className="td-row-meta">
                       <span>{formatDate(item.createdAt)}</span>
