@@ -1,4 +1,4 @@
-import { MCP_ENDPOINT, MCP_HOSTED_STEPS, MCP_PLUGINS_URL, MCP_READ_CHECK, MCP_CODEX_COMMANDS, MCP_CLAUDE_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
+import { MCP_VERIFICATION, MCP_ENDPOINT, MCP_HOSTED_STEPS, MCP_PLUGINS_URL, MCP_READ_CHECK, MCP_CODEX_COMMANDS, MCP_CLAUDE_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
 import { CopyTextButton } from './CopyTextButton';
 import { AgentSetupButton } from './AgentSetupButton';
 import { TANDUNA_MCP_TOOLS } from '../../lib/mcp-tools';
@@ -29,7 +29,7 @@ export function GuideMcpSetup({ signedIn = false }: { signedIn?: boolean } = {})
         {signedIn ? 'You are signed in on this website. Your agent needs its own connection.' : (
           <><a className="td-link" href="/auth/sign-in">Sign in</a> or <a className="td-link" href="/auth/sign-up">create your account</a> and choose a username first.</>
         )}{' '}
-        Use the same account when you approve access.
+        Use the same account when you approve access. {MCP_VERIFICATION}
       </p>
 
       <fieldset className={styles.clients} id="mcp-setup-title">

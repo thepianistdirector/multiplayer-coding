@@ -1,5 +1,6 @@
 /** Shared user guidance for the rendered guide and generated agent documentation. */
 export const MCP_ENDPOINT = 'https://tanduna.com/api/mcp';
+export const MCP_VERIFICATION = 'We have not verified sign-in and the first tool call end to end across all local and hosted clients.';
 export const MCP_PLUGINS_URL = 'https://chatgpt.com/plugins';
 export const MCP_HOSTED_STEPS = [
   'Open Plugins in the same workspace as your Codex Cloud chat. Look for Tanduna in Installed. Local setup stays on your computer.',

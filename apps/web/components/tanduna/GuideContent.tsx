@@ -268,6 +268,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     ],
   },
   {
+    // The searchable text and agent reference use the linear steps. The page groups them by client.
     slug: 'connect-through-mcp',
     title: 'Connect through MCP',
     short: 'Connect Codex CLI, Claude Code or Codex Cloud and test a read in your session.',

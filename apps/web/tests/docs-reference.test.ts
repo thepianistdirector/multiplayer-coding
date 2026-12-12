@@ -116,6 +116,13 @@ describe('ordinary public documentation', () => {
     }
   });
 
+  it('qualifies both local and hosted access wherever the beta setup is offered', async () => {
+    const html = renderToStaticMarkup(createElement(GuideMcpSetup));
+    for (const surface of [html, await getIndex().text(), await getFull().text()]) {
+      expect(surface).toMatch(/not verified.{0,100}end to end.{0,65}local and hosted clients/i);
+    }
+  });
+
   it('makes MCP setup reachable from the landing without promising automatic execution', () => {
     const html = renderToStaticMarkup(createElement(LandingPresentation, { viewer: null }));
     expect(html).toContain('href="/docs/connect-through-mcp"');

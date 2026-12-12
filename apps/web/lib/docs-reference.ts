@@ -1,10 +1,10 @@
-import { MCP_ENDPOINT, MCP_PLUGINS_URL, MCP_HOSTED_STEPS, MCP_READ_CHECK, MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from './mcp-guide-content';
+import { MCP_VERIFICATION, MCP_ENDPOINT, MCP_PLUGINS_URL, MCP_HOSTED_STEPS, MCP_READ_CHECK, MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from './mcp-guide-content';
 import { AGENT_SETUP_BRIEF } from './agent-setup-brief';
 import { GUIDE_SECTIONS, GUIDE_GLOSSARY, PREPARED_PROJECTS, PREPARED_PROJECTS_LICENSE, CREATOR_PLAN_QUOTE, guideHref, type GuideSectionData } from '../components/tanduna/GuideContent';
 import { MCP_DEPRECATED_ARGUMENTS, TANDUNA_MCP_TOOLS } from './mcp-tools';
 
 export const DOCS_ORIGIN = 'https://tanduna.com';
-export const MCP_STATUS = `Connect a supported ChatGPT or Codex Cloud workspace, Codex CLI or Claude Code by adding the Tanduna MCP endpoint to your client and signing in through Tanduna’s page in your browser. The current catalogue contains ${TANDUNA_MCP_TOOLS.length} scoped tools. Confirm the connection inside your chosen client before relying on it.`;
+export const MCP_STATUS = `Try the setup for your client by adding the Tanduna MCP endpoint and signing in through Tanduna’s page in your browser. ${MCP_VERIFICATION} The current catalogue contains ${TANDUNA_MCP_TOOLS.length} scoped tools. Confirm the connection inside your chosen client before relying on it.`;
 /** One argument name per concept across every MCP tool (TD-106). */
 export const MCP_ARGUMENT_NAMES: readonly { name: string; meaning: string }[] = [
   { name: 'projectSlug', meaning: 'the project, including the slug of a new project' },
