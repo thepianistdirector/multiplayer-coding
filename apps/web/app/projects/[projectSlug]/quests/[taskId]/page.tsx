@@ -66,6 +66,7 @@ export default async function PublicTaskPage({
   return (
     <SiteFrame viewer={viewer} subnav={<ProjectBar project={project} canManage={canManage} />}>
       <PublicTaskBrief
+        key={`${task.id}:${task.revision}:${claimState?.kind}:${task.claim?.claimedAt ?? ''}`}
         project={project}
         task={task}
         publication={summary.publication ?? null}

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useMemo, useRef } from 'react';
+import { createContext, useActionState, useContext, useEffect, useMemo, useRef } from 'react';
 import { guardFormAction } from '../../lib/conversation-form';
 import type { TaskActionState, TaskFormAction } from '../../lib/task-form';
 import { SubmitButton } from './SubmitButton';
@@ -15,6 +15,9 @@ export type PublicQuestClaimState =
   | { kind: 'join' }
   | { kind: 'claim' }
   | { kind: 'no-role' };
+
+/** The ticket's stamp and handoff instructions are also stale after an unsuccessful write. */
+export const ClaimRecovery = createContext<((required: boolean) => void) | null>(null);
 
 export function PublicQuestClaim({
   state,
@@ -31,6 +34,31 @@ export function PublicQuestClaim({
   releaseAction: TaskFormAction;
   justReleased?: boolean;
 }) {
+  const report = useContext(ClaimRecovery);
+  const releasing = state.kind === 'claimed';
+  const guarded = useMemo(() => guardFormAction<TaskActionState>(releasing ? releaseAction : action, () => ({
+    status: 'error',
+    message: releasing ? 'The server did not confirm the release.' : 'The server did not confirm the claim.',
+  })), [action, releaseAction, releasing]);
+  const [result, submit] = useActionState(guarded, { status: 'idle' });
+  const alert = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (result.status === 'error') {
+      report?.(true);
+      alert.current?.focus();
+    }
+  }, [report, result]);
+
+  if (result.status === 'error') {
+    // A plain link reads the canonical page without replaying the action or an old confirmation.
+    return (
+      <div className="grid gap-3">
+        <p ref={alert} role="alert" tabIndex={-1} className="td-notice text-sm" data-tone="warning">{result.message}</p>
+        <a href={`/projects/${slug}/quests/${taskId}`} className="td-btn td-btn-primary td-btn-lg">Check quest status</a>
+      </div>
+    );
+  }
+
   return (
     <section className="min-w-0" aria-labelledby="quest-claim-title">
       {/* The stamp above says where the quest stands; the heading is for screen readers. */}
@@ -40,7 +68,7 @@ export function PublicQuestClaim({
           Released. The quest is back on the board.
         </p>
       ) : null}
-      <ClaimBody state={state} slug={slug} taskId={taskId} action={action} releaseAction={releaseAction} />
+      <ClaimBody state={state} slug={slug} taskId={taskId} submit={submit} />
     </section>
   );
 }
@@ -49,14 +77,12 @@ function ClaimBody({
   state,
   slug,
   taskId,
-  action,
-  releaseAction,
+  submit,
 }: {
   state: PublicQuestClaimState;
   slug: string;
   taskId: string;
-  action: TaskFormAction;
-  releaseAction: TaskFormAction;
+  submit: (form: FormData) => void;
 }) {
   switch (state.kind) {
     case 'claimed': {
@@ -80,7 +106,7 @@ function ClaimBody({
               </Link>
             </p>
           ) : null}
-          {state.canRelease ? <ReleaseForm slug={slug} taskId={taskId} action={releaseAction} /> : null}
+          {state.canRelease ? <ReleaseForm slug={slug} taskId={taskId} submit={submit} /> : null}
         </>
       );
     }
@@ -101,38 +127,15 @@ function ClaimBody({
       return <p className="td-more !mt-0">Nobody yet. Your role in this project cannot claim quests.</p>;
     case 'join':
     case 'claim':
-      return <ClaimForm join={state.kind === 'join'} slug={slug} taskId={taskId} action={action} />;
+      return <ClaimForm join={state.kind === 'join'} slug={slug} taskId={taskId} submit={submit} />;
   }
 }
 
-type ClientState = TaskActionState & { responseNumber: number };
-
-function useGuardedAction(action: TaskFormAction, unconfirmed: string) {
-  const guarded = useMemo(() => guardFormAction<TaskActionState>(action, () => ({ status: 'error', message: unconfirmed })), [action, unconfirmed]);
-  const [state, formAction] = useActionState<ClientState, FormData>(
-    async (previous, formData) => ({ ...(await guarded(previous, formData)), responseNumber: previous.responseNumber + 1 }),
-    { status: 'idle', responseNumber: 0 },
-  );
-  const errorRef = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (state.status === 'error') errorRef.current?.focus();
-  }, [state]);
-  const error =
-    state.status === 'error' ? (
-      <p ref={errorRef} tabIndex={-1} role="alert" className="td-notice text-sm outline-none" data-tone="danger">
-        {state.message}
-      </p>
-    ) : null;
-  return { formAction, error };
-}
-
-function ReleaseForm({ slug, taskId, action }: { slug: string; taskId: string; action: TaskFormAction }) {
-  const { formAction, error } = useGuardedAction(action, 'The server did not confirm the release. Reload the page to see whether it was saved.');
+function ReleaseForm({ slug, taskId, submit }: { slug: string; taskId: string; submit: (form: FormData) => void }) {
   return (
-    <form action={formAction} className="mt-3 grid gap-2">
+    <form action={submit} className="mt-3 grid gap-2">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="taskId" value={taskId} />
-      {error}
       <SubmitButton className="td-btn td-btn-sm justify-self-start" pendingLabel="Releasing">
         Release this quest
       </SubmitButton>
@@ -141,14 +144,12 @@ function ReleaseForm({ slug, taskId, action }: { slug: string; taskId: string; a
   );
 }
 
-function ClaimForm({ join, slug, taskId, action }: { join: boolean; slug: string; taskId: string; action: TaskFormAction }) {
-  const { formAction, error } = useGuardedAction(action, 'The server did not confirm the claim. Reload the page to see whether it was saved.');
+function ClaimForm({ join, slug, taskId, submit }: { join: boolean; slug: string; taskId: string; submit: (form: FormData) => void }) {
   return (
-    <form action={formAction} className="grid gap-2">
+    <form action={submit} className="grid gap-2">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="taskId" value={taskId} />
       {join ? <input type="hidden" name="join" value="1" /> : null}
-      {error}
       <p className="td-more !mt-0">Nobody has claimed it yet.</p>
       <SubmitButton className="td-btn td-btn-primary td-btn-lg" pendingLabel="Claiming">
         {join ? 'Join the project and claim' : 'Claim this quest'}
