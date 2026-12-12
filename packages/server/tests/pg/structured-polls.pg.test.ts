@@ -1,3 +1,4 @@
+import { openHistoryHarness, type HistoryHarness, PlanHistoryFixture } from '../helpers/history/app.js';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -9,16 +10,9 @@ import {
 } from '@multiplayer/db';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PgApp } from '../../src/pg/app.js';
+
 import { requiredDatabaseUrl } from '../helpers/test-app.js';
-import {
-  insertUser,
-  openPgHarness,
-  PG_ENABLED,
-  projectInput,
-  resetHarness,
-  type PgHarness,
-} from './harness.js';
+import { insertUser, PG_ENABLED, projectInput, resetHarness } from './harness.js';
 
 async function migrateThrough(pool: Pool, lastFile: string): Promise<void> {
   await pool.query(`
@@ -73,10 +67,10 @@ async function withUpgradeDatabase(run: (url: string, owner: Pool) => Promise<vo
 }
 
 describe.skipIf(!PG_ENABLED)('structured polls pg', () => {
-  let harness: PgHarness;
+  let harness: HistoryHarness;
 
   beforeAll(async () => {
-    harness = await openPgHarness();
+    harness = await openHistoryHarness();
   });
 
   beforeEach(async () => {
@@ -274,7 +268,7 @@ describe.skipIf(!PG_ENABLED)('structured polls pg', () => {
 
       const appPool = createPool(appDatabaseUrl(url), { max: 2 });
       const servicePool = createServicePool(url, { max: 2 });
-      const app = new PgApp({ pool: appPool, servicePool });
+      const app = new PlanHistoryFixture({ pool: appPool, servicePool });
       try {
         const openBefore = await app.getScopedProposalView(
           'legacy-upgrade',

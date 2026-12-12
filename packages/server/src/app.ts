@@ -1,8 +1,6 @@
 import * as feedback from './feedback.js';
 import { feedbackAdapterFromEnv } from './feedback-adapter.js';
 import * as sourceControl from './source-control.js';
-import type { TaskPublicationReviewRecovery } from './task-publication-types.js';
-import type { TaskPublicationReviewAdapter } from './task-publication-review.js';
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createGitHubAdapter, createMockPullRequestGate, type GitHubAdapter, type PullRequestGatePort } from '@multiplayer/github';
 import { createMemoryObjectStore, type ObjectStore } from '@multiplayer/storage';
@@ -12,8 +10,6 @@ import { createAnalyticsAdapter, type AnalyticsAdapter } from './analytics.js';
 export interface AppAdapters {
   feedback?: feedback.FeedbackAdapter | undefined;
   taskPlanningEvidence?: import('./task-planning-requirements.js').TaskPlanningEvidenceAdapter;
-  taskPublicationReview?: TaskPublicationReviewAdapter;
-  taskPublicationReviewRecovery?: TaskPublicationReviewRecovery;
   githubConnection: sourceControl.GitHubConnectionAdapter;
   github: GitHubAdapter;
   /** Reads pull requests and publishes the Gauntlet check run. Absent: the Gauntlet does not run. */

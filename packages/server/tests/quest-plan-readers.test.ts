@@ -1,10 +1,11 @@
+import { createHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { prepareTaskPlanningFixture } from './helpers/task-planning-fixture.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { type TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
-import type { SaveTaskPublicationDraftInput } from '../src/task-publication-types.js';
-import { createTestApp, type TestApp, testQuery } from './helpers/test-app.js';
+import { type TaskPublicationReviewAdapter } from './helpers/history/review.js';
+import type { SaveTaskPublicationDraftInput } from './helpers/history/history-types.js';
+import { testQuery } from './helpers/test-app.js';
 
 const fields: TaskRevisionFields = { title: 'Wave task', goal: 'Explain the agreed work', body: 'Saved instructions', acceptanceCriteria: ['Copy is clear'], repositoryId: null, baseSha: null, allowedPaths: [], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null };
 // Synthetic transcript exercises lifecycle only; no actual model is called.
@@ -13,13 +14,13 @@ const reviewer: TaskPublicationReviewAdapter = { mode: 'responses', async review
 } };
 
 describe('live quest plan and immutable publication', () => {
-  let app: TestApp;
+  let app: PlanHistoryFixture;
   let projectId: string;
   let proposalId: string;
   let tasks: string[];
   let input: SaveTaskPublicationDraftInput;
   beforeEach(async () => {
-    app = await createTestApp();
+    app = await createHistoryApp();
     await app.createSeedUser({ id: 'owner', email: 'waves@local.test', username: 'waveowner', displayName: 'Owner', password: 'password123' });
     const project = await app.createSeedProject('owner', { name: 'Wave fixture', slug: 'waves', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
     projectId = project.id;

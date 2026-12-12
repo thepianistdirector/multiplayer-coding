@@ -1,15 +1,16 @@
+import { createHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { PgApp } from '../src/pg/app.js';
 import {
   createTaskPublicationReviewRequest,
   type TaskPublicationReviewAdapter,
-} from '../src/task-publication-review.js';
-import { buildPublicationSnapshot } from '../src/task-publications.js';
-import { mapProposalOption } from '../src/pg/governance.js';
+} from './helpers/history/review.js';
+import { buildPublicationSnapshot } from './helpers/history/submissions.js';
+import { mapProposalOption } from './helpers/history/polls.js';
 import type { TaskPublication } from '../src/task-publication-types.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
-import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import { ownerTestPool } from './helpers/test-app.js';
 import {
   listPublishedTaskPlanHeaders as pgHeaders,
   getPublishedTaskPlanTaskPage as pgPage,
@@ -56,7 +57,7 @@ const reviewer: TaskPublicationReviewAdapter = {
   },
 };
 async function fixture(visibility: 'PUBLIC' | 'PRIVATE' = 'PUBLIC') {
-  const app = await createTestApp();
+  const app = await createHistoryApp();
   app.adapters.taskPublicationReview = reviewer;
   for (const id of ['owner', 'member', 'other'])
     await app.createSeedUser({
@@ -86,7 +87,7 @@ async function fixture(visibility: 'PUBLIC' | 'PRIVATE' = 'PUBLIC') {
   return { app, project };
 }
 async function plan(
-  app: TestApp,
+  app: PlanHistoryFixture,
   project: { id: string; slug: string },
   count: number,
   state: 'pending' | 'reviewed' | 'published' | 'rejected' = 'published',
@@ -204,7 +205,7 @@ async function plan(
   }
   return app.getTaskPublication(project.slug, submitted.id, 'owner');
 }
-async function replacePublication(app: TestApp, publication: TaskPublication) {
+async function replacePublication(app: PlanHistoryFixture, publication: TaskPublication) {
   await ownerTestPool()!.query(
       'UPDATE task_publications SET request=$2::jsonb, review=$3::jsonb, published_at=$4 WHERE id=$1',
       [

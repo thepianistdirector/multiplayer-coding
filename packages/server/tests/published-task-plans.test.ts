@@ -1,17 +1,18 @@
+import { createHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { PgApp } from '../src/pg/app.js';
 import { listProjectTaskPage as pgTaskPage } from '../src/pg/task-list-page.js';
-import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
-import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import type { TaskPublicationReviewAdapter } from './helpers/history/review.js';
+import { ownerTestPool } from './helpers/test-app.js';
 
 const fields: TaskRevisionFields = { title: 'Published plan task', goal: 'Explain work', body: 'Exact instructions', acceptanceCriteria: ['Clear'], repositoryId: null, baseSha: null, allowedPaths: [], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null };
 // Local provider-shaped transcript for ordinary readback fixtures; no provider runs.
 const reviewer: TaskPublicationReviewAdapter = { mode: 'responses', async review(request) {
   return { requestId: request.requestId, snapshotHash: request.snapshotHash, scope: 'TEXTUAL_PREPUBLICATION_REVIEW', status: 'PASSED', startedAt: 1, summary: 'Fixture review', limitations: ['No actual provider called'], findings: [], evidence: { kind: 'provider', responseId: 'fixture', requestedModel: 'fixture', model: 'fixture', providerCreatedAtSeconds: 1, receivedAt: 2, usage: null } };
 } };
-async function plan(app: TestApp, projectId: string, title: string, state: 'pending' | 'reviewed' | 'published' | 'rejected', v2 = true) {
+async function plan(app: PlanHistoryFixture, projectId: string, title: string, state: 'pending' | 'reviewed' | 'published' | 'rejected', v2 = true) {
   const task = await app.createTask('owner', projectId, { ...fields, title });
   await preparePublicationReadFixture(app, { id: projectId }, [task]);
   const poll = await app.createProposal('owner', projectId, title, `Saved poll ${title}`);
@@ -27,7 +28,7 @@ async function plan(app: TestApp, projectId: string, title: string, state: 'pend
 
 describe('ordinary published task plan listing', () => {
   it('pages separate immutable plans in stable order, excludes unapproved/fixture states, and keeps task-page waves consistent', async () => {
-    const app = await createTestApp();
+    const app = await createHistoryApp();
     await app.createSeedUser({ id: 'owner', email: 'planowner@local.test', username: 'planowner', displayName: 'Owner', password: 'password123' });
     Object.assign(app.adapters, { taskPublicationReview: reviewer });
     const projectInput = (slug: string) => ({ name: slug, slug, tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC' as const, kind: 'OPEN_SOURCE' as const });

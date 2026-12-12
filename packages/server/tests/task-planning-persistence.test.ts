@@ -1,15 +1,16 @@
+import { createHistoryApp, type PlanHistoryFixture, historyAdapters } from './helpers/history/app.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { defaultAdapters } from '../src/app.js';
-import { createTestApp, ownerTestPool, testQuery, type TestApp } from './helpers/test-app.js';
-import { mapProposalOption } from '../src/pg/governance.js';
-import { buildPublicationSnapshot, requireCurrentPublicationSnapshot } from '../src/task-publications.js';
+
+import { ownerTestPool, testQuery } from './helpers/test-app.js';
+import { mapProposalOption } from './helpers/history/polls.js';
+import { buildPublicationSnapshot, requireCurrentPublicationSnapshot } from './helpers/history/submissions.js';
 import type { ProjectRepositoryConnection, Task } from '../src/models.js';
 import type {
   TaskPlanningRequirements,
   TaskPlanningSourceEvidence,
 } from '../src/task-planning-requirements.js';
-import { createTaskPublicationReviewRequest, hashTaskPublicationSnapshot, planningPublicationFindings } from '../src/task-publication-review.js';
+import { createTaskPublicationReviewRequest, hashTaskPublicationSnapshot, planningPublicationFindings } from './helpers/history/review.js';
 
 const pin = 'a'.repeat(40);
 const fields: TaskRevisionFields = {
@@ -77,9 +78,9 @@ function evidence(projectId: string, input: TaskPlanningRequirements): TaskPlann
 }
 const slug = 'requirements-fixture';
 describe('persisted task planning requirements', () => {
-  let app: TestApp, task: Task, projectId: string;
+  let app: PlanHistoryFixture, task: Task, projectId: string;
   beforeEach(async () => {
-    const adapters = defaultAdapters();
+    const adapters = historyAdapters();
     adapters.taskPlanningEvidence = { observe: async (id, input) => evidence(id, input) };
     adapters.taskPublicationReview = {
       mode: 'responses',
@@ -103,7 +104,7 @@ describe('persisted task planning requirements', () => {
         },
       }),
     };
-    app = await createTestApp({ adapters });
+    app = await createHistoryApp({ adapters });
     for (const id of ['owner', 'member'])
       await app.createSeedUser({
         id,
@@ -570,7 +571,7 @@ describe('persisted task planning requirements', () => {
       const pool = ownerTestPool()!,
         publication = await submit();
       const source = publication.request
-        .snapshot as import('../src/task-publication-review.js').TaskPublicationSnapshotV3;
+        .snapshot as import('./helpers/history/review.js').TaskPublicationSnapshotV3;
       const legacySnapshot = {
         ...source,
         schemaVersion: 2 as const,

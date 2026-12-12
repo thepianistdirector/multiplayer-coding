@@ -1,9 +1,10 @@
+import { openHistoryHarness, type HistoryHarness } from '../helpers/history/app.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { prepareTaskPlanningFixture } from '../helpers/task-planning-fixture.js';
 import { withActor } from '../../src/pg/client.js';
-import type { TaskPublicationReviewAdapter } from '../../src/task-publication-review.js';
-import { insertUser, openPgHarness, PG_ENABLED, projectInput, resetHarness, type PgHarness } from './harness.js';
+import type { TaskPublicationReviewAdapter } from '../helpers/history/review.js';
+import { insertUser, PG_ENABLED, projectInput, resetHarness } from './harness.js';
 
 const fields: TaskRevisionFields = {
   title: 'Local publication draft',
@@ -26,9 +27,9 @@ const selfReview = { kind: 'maintainer_agent', model: 'claude-opus-5-5', reporte
 // Reviews by a maintainer's own agent, corrected drafts and withdrawn plans: nothing writes them any
 // more, and what was saved still has to read the same and stay as private.
 describe.skipIf(!PG_ENABLED)('plans saved by features that are gone pg', () => {
-  let harness: PgHarness;
+  let harness: HistoryHarness;
   beforeAll(async () => {
-    harness = await openPgHarness();
+    harness = await openHistoryHarness();
   });
   beforeEach(async () => {
     await resetHarness(harness);

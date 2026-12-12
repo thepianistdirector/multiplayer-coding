@@ -1,6 +1,7 @@
+import { createHistoryApp } from '../../../packages/server/tests/helpers/history/app';
 import { describe, expect, it, vi } from 'vitest';
 import { type AppContract, type User } from '@multiplayer/server';
-import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
+
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 
 const fields = {
@@ -52,7 +53,7 @@ function transport(
   };
 }
 async function fixture() {
-  const app = await createTestApp();
+  const app = await createHistoryApp();
   await app.createSeedUser({
     id: 'owner',
     email: 'owner@planning.test',

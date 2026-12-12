@@ -1,6 +1,7 @@
+import { createSeededHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { countRows, createSeededTestApp, testQuery, type TestApp } from './helpers/test-app.js';
+import { countRows, testQuery } from './helpers/test-app.js';
 
 const fields: TaskRevisionFields = {
   title: 'Add a night theme',
@@ -19,10 +20,10 @@ const fields: TaskRevisionFields = {
 };
 
 describe('publishing a quest in one step', () => {
-  let app: TestApp;
+  let app: PlanHistoryFixture;
   let projectId: string;
   beforeEach(async () => {
-    app = await createSeededTestApp();
+    app = await createSeededHistoryApp();
     projectId = (await app.getProjectBySlug('neon-colony', 'usr_bob')).id;
   });
 

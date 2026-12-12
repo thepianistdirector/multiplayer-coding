@@ -1,8 +1,9 @@
+import { createHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
-import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import type { TaskPublicationReviewAdapter } from './helpers/history/review.js';
+import { ownerTestPool } from './helpers/test-app.js';
 
 const fields: TaskRevisionFields = {
   title: 'Ordinary claim publication fixture', goal: 'Explain the change', body: 'Saved fixture instructions',
@@ -24,10 +25,10 @@ const reviewer: TaskPublicationReviewAdapter = {
 };
 
 describe('ordinary task claim publication state', () => {
-  let app: TestApp;
+  let app: PlanHistoryFixture;
   let projectId: string;
   beforeEach(async () => {
-    app = await createTestApp();
+    app = await createHistoryApp();
     await app.createSeedUser({ id: 'owner', email: 'owner@local.test', username: 'owner', displayName: 'Owner', password: 'password123' });
     const project = await app.createSeedProject('owner', { name: 'Claim publication', slug: 'claim-publication', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
     projectId = project.id;

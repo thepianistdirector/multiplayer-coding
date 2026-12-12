@@ -1,13 +1,14 @@
 import { DomainError } from '@multiplayer/domain';
-import { now } from '../ids.js';
-import { planningError } from '../planning-errors.js';
-import { draftSubmission, draftTaskIds, normalizeDraftPlan, requireDraftRevision, requireDraftTasks, requireEditableDraftPoll } from '../task-publication-drafts.js';
-import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft } from '../task-publication-types.js';
-import type { PgContext, PoolClient } from './client.js';
-import { withActor } from './client.js';
-import { asEpoch, loadVisibleProjectBySlug, requireCapPg } from './authz.js';
-import { mapProposal, mapTask } from './governance.js';
-import { publicationForProposal, submitTaskPublication } from './task-publications.js';
+import { now } from '../../../src/ids.js';
+import { planningError } from '../../../src/planning-errors.js';
+import { draftSubmission, draftTaskIds, normalizeDraftPlan, requireDraftRevision, requireDraftTasks, requireEditableDraftPoll } from './drafts.js';
+import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft } from './history-types.js';
+import type { PgContext, PoolClient } from '../../../src/pg/client.js';
+import { withActor } from '../../../src/pg/client.js';
+import { asEpoch, loadVisibleProjectBySlug, requireCapPg } from '../../../src/pg/authz.js';
+import { mapProposal } from './polls.js';
+import { mapTask } from '../../../src/pg/governance.js';
+import { publicationForProposal, submitTaskPublication } from './publication-storage.js';
 
 function mapDraft(row: Record<string, unknown>): TaskPublicationDraft {
   return { projectId: String(row.project_id), proposalId: String(row.proposal_id), revision: Number(row.revision),

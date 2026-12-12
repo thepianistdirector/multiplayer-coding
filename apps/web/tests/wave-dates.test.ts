@@ -1,10 +1,11 @@
+import { createHistoryApp } from '../../../packages/server/tests/helpers/history/app';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import type { TaskPublicationReviewAdapter } from '../../../packages/server/src/task-publication-review';
+import type { TaskPublicationReviewAdapter } from '../../../packages/server/tests/helpers/history/review';
 import { preparePublicationReadFixture } from '../../../packages/server/tests/helpers/publication-read-fixture';
-import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
+
 import { HumanRoadmap } from '../components/tanduna/HumanRoadmap';
 import { waveDateRange } from '../components/tanduna/wave-dates';
 
@@ -25,7 +26,7 @@ const reviewer: TaskPublicationReviewAdapter = {
 };
 
 async function fixture() {
-  const app = await createTestApp();
+  const app = await createHistoryApp();
   await app.createSeedUser({ id: 'owner', email: 'owner@waves.test', username: 'waves_owner', displayName: 'Owner', password: 'password123' });
   const project = await app.createSeedProject('owner', { name: 'Dated waves', slug: 'dated-waves', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
   Object.assign(app.adapters, { taskPublicationReview: reviewer });

@@ -25,15 +25,10 @@ import * as publicationPlans from './task-publication-plans.js';
 import { closeQuest, supersedeLegacyTask } from './task-supersession.js';
 import type { CloseQuestInput, SupersedeLegacyTaskInput } from '../task-supersession.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from '../task-publication-plans.js';
-import * as publicationDrafts from './task-publication-drafts.js';
 import * as sourceControl from './source-control.js';
-import * as taskPublications from './task-publications.js';
-import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput } from '../task-publication-types.js';
 import type {
   Capability,
   ProjectRole,
-  ProposalAnalysisUpdateInput,
-  ProposalPollInput,
   TaskRevisionFields,
 } from '@multiplayer/domain';
 import { defaultAdapters, type AppAdapters } from '../app.js';
@@ -242,21 +237,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   acceptInvite(userId: string, token: string) {
     return social.acceptInvite(this.ctx(), userId, token);
   }
-  createProposal(userId: string, projectId: string, title: string, body: string, poll?: ProposalPollInput) {
-    return governance.createProposal(this.ctx(), userId, projectId, title, body, poll);
-  }
-  updateProposalAnalysis(userId: string, proposalId: string, input: ProposalAnalysisUpdateInput) {
-    return governance.updateProposalAnalysis(this.ctx(), userId, proposalId, input);
-  }
-  openVote(userId: string, proposalId: string) {
-    return governance.openVote(this.ctx(), userId, proposalId);
-  }
-  vote(userId: string, proposalId: string, option: string) {
-    return governance.vote(this.ctx(), userId, proposalId, option);
-  }
-  decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string) {
-    return governance.decideProposal(this.ctx(), userId, proposalId, approved, approvedOptionKey);
-  }
   listTaskReviewMessages(userId: string, query: TaskReviewMessageQuery = {}): Promise<TaskReviewMessagePage> {
     return taskReviewMessages.listTaskReviewMessages(this.ctx(), userId, query);
   }
@@ -268,25 +248,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanPage> {
     return publicationPlans.listPublishedTaskPlans(this.ctx(), projectSlug, viewerId, input);
-  }
-  getTaskPublicationDraft(projectSlug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null> {
-    return publicationDrafts.getTaskPublicationDraft(this.ctx(), projectSlug, proposalId, viewerId);
-  }
-  saveTaskPublicationDraft(userId: string, projectId: string, input: SaveTaskPublicationDraftInput) {
-    return publicationDrafts.saveTaskPublicationDraft(this.ctx(), userId, projectId, input);
-  }
-  submitTaskPublicationDraft(userId: string, projectId: string, input: SubmitTaskPublicationDraftInput) {
-    return publicationDrafts.submitTaskPublicationDraft(this.ctx(), userId, projectId, input);
-  }
-
-  submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput) {
-    return taskPublications.submitTaskPublication(this.ctx(), userId, projectId, input);
-  }
-  reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED') {
-    return taskPublications.reviewTaskPublication(this.ctx(), userId, publicationId, expectedReviewStatus);
-  }
-  getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null) {
-    return taskPublications.getTaskPublication(this.ctx(), projectSlug, publicationId, viewerId);
   }
   createTask(userId: string, projectId: string, fields: TaskRevisionFields, options?: import('../models.js').NewQuestOptions) {
     return governance.createTask(this.ctx(), userId, projectId, fields, options);
@@ -335,9 +296,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   getTaskWorkBrief(projectSlug: string, taskId: string, viewerId: string | null) {
     return governance.getTaskWorkBrief(this.ctx(), projectSlug, taskId, viewerId);
-  }
-  getScopedProposal(projectSlug: string, proposalId: string, userId: string | null) {
-    return governance.getScopedProposal(this.ctx(), projectSlug, proposalId, userId);
   }
   applyGitHubWebhook(signature: string, eventName: string, rawBody: string, deliveryId: string) {
     return economy.applyGitHubWebhook(this.ctx(), signature, eventName, rawBody, deliveryId);
@@ -445,12 +403,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   getScopedTaskView(projectSlug: string, taskId: string, viewerId: string | null) {
     return governance.getScopedTaskView(this.ctx(), projectSlug, taskId, viewerId);
-  }
-  listProjectProposals(projectSlug: string, viewerId: string | null) {
-    return governance.listProjectProposals(this.ctx(), projectSlug, viewerId);
-  }
-  getScopedProposalView(projectSlug: string, proposalId: string, viewerId: string | null) {
-    return governance.getScopedProposalView(this.ctx(), projectSlug, proposalId, viewerId);
   }
   listProjectMembers(projectSlug: string, viewerId: string | null) {
     return identity.listProjectMembers(this.ctx(), projectSlug, viewerId);

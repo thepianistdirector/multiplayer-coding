@@ -1,13 +1,14 @@
+import { createHistoryApp, type PlanHistoryFixture, historyAdapters } from './helpers/history/app.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { defaultAdapters } from '../src/app.js';
+
 import type { TaskPublication } from '../src/task-publication-types.js';
-import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import { ownerTestPool } from './helpers/test-app.js';
 
 const fields = { title: 'LOCAL task message fixture', goal: 'Explain joining', body: 'Write help copy.', acceptanceCriteria: ['Joining is explained'], repositoryId: null, baseSha: null, allowedPaths: [], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none' as const, secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null };
 
 describe('ordinary task review messages', () => {
-  let app: TestApp;
+  let app: PlanHistoryFixture;
   let projectId: string;
   let verdict: 'FAILED' | 'CHANGES_REQUESTED';
   let publication: TaskPublication;
@@ -26,27 +27,28 @@ describe('ordinary task review messages', () => {
   }
   beforeEach(async () => {
     verdict = 'FAILED';
-    const adapters = defaultAdapters();
+    const adapters = historyAdapters();
     adapters.taskPublicationReview = { mode: 'responses', async review(request) {
       const binding = { requestId: request.requestId, snapshotHash: request.snapshotHash, scope: 'TEXTUAL_PREPUBLICATION_REVIEW' as const };
       if (verdict === 'FAILED') return { ...binding, status: 'FAILED', reason: 'timeout' };
       return { ...binding, status: 'CHANGES_REQUESTED', startedAt: 1, summary: 'Specify the help copy destination.', limitations: ['LOCAL synthetic fixture, no provider call.'], findings: Array.from({ length: 4 }, (_, i) => ({ taskId: request.snapshot.tasks[0]!.taskId, severity: 'blocking' as const, category: 'scope' as const, detail: `Saved finding ${i + 1}` })), evidence: { kind: 'fixture', responseId: 'fixture', requestedModel: 'fixture', model: 'fixture', providerCreatedAtSeconds: 1, receivedAt: 2, usage: null } };
     } };
-    app = await createTestApp({ adapters });
+    app = await createHistoryApp({ adapters });
     for (const id of ['owner', 'other']) await app.createSeedUser({ id, email: `${id}@review-messages.test`, username: `msg_${id}`, displayName: id, password: 'password123' });
     projectId = (await app.createSeedProject('owner', { name: 'LOCAL review messages', slug: 'review-messages', tagline: 'Test fixture', descriptionMarkdown: '', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' })).id;
     await app.joinCommunity('other', projectId);
     await ownerTestPool()!.query("UPDATE project_members SET role='MAINTAINER' WHERE project_id=$1 AND user_id='other'", [projectId]);
     publication = await createPlan();
   });
-  it('reads durable technical failure, exact plan link and real attempt time without inventing a content verdict or inbox write', async () => {
+  it('reads durable technical failure, the current project link and real attempt time without inventing a content verdict or inbox write', async () => {
     const before = await app.queryInbox('owner');
     const saved = await app.reviewTaskPublication('owner', publication.id);
     const page = await app.listTaskReviewMessages('owner');
     expect(page.items).toHaveLength(1);
-    expect(page.items[0]).toMatchObject({ publicationId: publication.id, attemptId: saved.reviewAttempt!.id, status: 'FAILED', failureReason: 'timeout', timestamp: saved.reviewAttempt!.startedAt, timestampLabel: 'Review started', planTitle: 'Saved poll title', targetUrl: `/p/review-messages/proposals/${publication.proposalId}/tasks` });
+    expect(page.items[0]).toMatchObject({ publicationId: publication.id, attemptId: saved.reviewAttempt!.id, status: 'FAILED', failureReason: 'timeout', timestamp: saved.reviewAttempt!.startedAt, timestampLabel: 'Review started', planTitle: 'Saved poll title', targetUrl: '/projects/review-messages' });
     expect(page.items[0]!.summary).toContain('timed out');
     expect(page.items[0]!.nextStep).toContain('not a verdict');
+    expect(page.items[0]!.nextStep).not.toMatch(/retry|open the saved review/i);
     expect(await app.queryInbox('owner')).toEqual(before);
     expect(await app.listTaskReviewMessages('other')).toEqual({ items: [], nextCursor: null });
     expect((await app.getTaskPublication('review-messages', publication.id, 'owner')).review).toEqual(saved.review);
@@ -59,6 +61,10 @@ describe('ordinary task review messages', () => {
     await app.reviewTaskPublication('owner', second.id);
     const page = await app.listTaskReviewMessages('owner');
     expect(page.items).toHaveLength(2);
+    for (const message of page.items) {
+      expect(message.targetUrl).toBe('/projects/review-messages');
+      expect(message.nextStep).not.toMatch(/open the saved review|corrected task plan/i);
+    }
     expect(page.items.find(row => row.publicationId === publication.id)).toMatchObject({ status: 'CHANGES_REQUESTED', summary: 'Specify the help copy destination.', fixture: true, findingCount: 4, findings: [expect.objectContaining({ detail: 'Saved finding 1' }), expect.objectContaining({ detail: 'Saved finding 2' }), expect.objectContaining({ detail: 'Saved finding 3' })] });
   });
   it('retains deterministic V3 incomplete-requirements feedback instead of presenting only adapter findings', async () => {

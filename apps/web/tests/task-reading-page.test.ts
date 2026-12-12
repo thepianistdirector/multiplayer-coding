@@ -1,8 +1,9 @@
+import { createHistoryApp } from '../../../packages/server/tests/helpers/history/app';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { preparePublicationReadFixture } from '../../../packages/server/tests/helpers/publication-read-fixture';
-import { createTestApp, storeSnapshot, testQuery } from '../../../packages/server/tests/helpers/test-app';
+import { storeSnapshot, testQuery } from '../../../packages/server/tests/helpers/test-app';
 
 const mock = vi.hoisted(() => ({ app: vi.fn(), actor: vi.fn() }));
 vi.mock('../lib/app-instance', () => ({ getApp: mock.app }));
@@ -34,7 +35,7 @@ const fields = {
 };
 
 async function fixture() {
-  const app = await createTestApp();
+  const app = await createHistoryApp();
   const actors = new Map<string, Awaited<ReturnType<typeof app.createSeedUser>>>();
   for (const id of [...roles.filter((role) => role !== 'anonymous'), ...orgRoles]) {
     actors.set(

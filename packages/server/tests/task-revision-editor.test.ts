@@ -1,6 +1,7 @@
+import { createHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import { ownerTestPool } from './helpers/test-app.js';
 
 const fields: TaskRevisionFields = {
   title: 'Original task', goal: 'Original goal', body: 'Original instructions',
@@ -10,10 +11,10 @@ const fields: TaskRevisionFields = {
   maxExecutionPermissions: ['workspace-write'], expectedArtifactType: 'pull_request',
 };
 describe('ordinary task revision editor', () => {
-  let app: TestApp;
+  let app: PlanHistoryFixture;
   let taskId: string;
   beforeEach(async () => {
-    app = await createTestApp();
+    app = await createHistoryApp();
     await app.createSeedUser({ id: 'usr_owner', email: 'owner@task-edit.test', username: 'owner', displayName: 'Owner', password: 'password123' });
     const project = await app.createSeedProject('usr_owner', { name: 'Task editing', slug: 'task-editing', tagline: 'Edit saved work', descriptionMarkdown: 'Task editing fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
     taskId = (await app.createTask('usr_owner', project.id, fields)).id;

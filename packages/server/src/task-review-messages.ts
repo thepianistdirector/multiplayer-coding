@@ -37,7 +37,7 @@ const failureCopy: Record<TaskPublicationReviewFailure, string> = {
   incomplete: 'The reviewer did not return a complete result.',
   declined: 'The reviewer declined the request.',
   invalid_output: 'The reviewer returned a result that could not be validated.',
-  monthly_budget: 'This month\'s review budget is used up. Reviews resume next month.',
+  monthly_budget: 'The monthly review budget was exhausted at the time.',
 };
 
 export function normalizeTaskReviewMessageQuery(query: TaskReviewMessageQuery = {}) {
@@ -89,10 +89,10 @@ export function taskReviewMessage(record: TaskReviewMessageRecord, project: Pick
     timestamp: hasStart ? startedAt : record.createdAt,
     timestampLabel: hasStart ? 'Review started' : 'Submitted',
     submittedAt: record.createdAt,
-    targetUrl: `/p/${encodeURIComponent(project.slug)}/proposals/${encodeURIComponent(record.proposalId)}/tasks`,
+    targetUrl: `/projects/${encodeURIComponent(project.slug)}`,
     nextStep: review.status === 'CHANGES_REQUESTED'
-      ? 'Open the saved review and prepare a corrected task plan. Submitted text stays unchanged.'
-      : 'Open the saved review to inspect the failure and retry when ready. This is not a verdict on the task content.',
+      ? 'This review belongs to an earlier plan. The submitted text is preserved.'
+      : 'This technical failure is not a verdict on the task content.',
   };
 }
 
