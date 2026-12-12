@@ -8,6 +8,7 @@ import { resolveProjectCampaignContent } from '../project-campaign.js';
 import { toTaskSummary } from '../query-types.js';
 import { mapTask } from './governance.js';
 import { CLAIMABLE } from './task-list-page.js';
+import { withProgressSnapshot } from './project-progress.js';
 import { publicationSummaries } from './task-publications.js';
 import { findOrgMemberRole, insertGrantsFromPlan, loadPublicProfiles, loadUser, loadVisibleProjectBySlug, requireCapPg } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
@@ -95,7 +96,7 @@ export async function listPublicProjectOverview(
   projectSlug: string,
   viewerId: string | null,
 ): Promise<ProjectOverviewView> {
-  return withActor(ctx.pool, viewerId, async (tx) => {
+  return withProgressSnapshot(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
     // Reuse the board's condition in the same viewer-scoped read, including closed prerequisites.
     const tasks = await tx.query(
@@ -108,7 +109,10 @@ export async function listPublicProjectOverview(
     const mappedTasks = rows.map(mapTask);
     const names = await loadPublicProfiles(tx, mappedTasks.flatMap((task) => task.claim ? [task.claim.userId] : []));
     const publications = await publicationSummaries(tx, project.id);
+    const { rows: [layout] } = await tx.query<{ waves: Record<string, NonNullable<ProjectOverviewView['questWaves']>[number]> | null }>(
+      'SELECT current_quest_waves($1) AS waves', [project.id]);
     return {
+      ...(layout?.waves ? { questWaves: Object.values(layout.waves).sort((a, b) => a.position - b.position) } : {}),
       project,
       availableTaskIds: rows.filter((row) => row.quest_available === true).map((row) => String(row.id)),
       tasks: mappedTasks.map((task) => ({

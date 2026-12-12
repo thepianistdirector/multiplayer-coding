@@ -8,7 +8,7 @@ import styles from './HumanRoadmap.module.css';
 
 /** One published plan's quests, as plain lines grouped by wave. */
 export interface HumanRoadmapPlan {
-  header: PublishedTaskPlanHeader;
+  header: Pick<PublishedTaskPlanHeader, 'id' | 'title' | 'waves' | 'unassignedProgress' | 'taskCount'> & Partial<PublishedTaskPlanHeader>;
   /** The plan's first quests, in roadmap order. */
   /** title and goal are the reviewed text; editedTitle is the current title of a quest edited after review,
    * movedTo the newer plan a superseded quest moved to. */

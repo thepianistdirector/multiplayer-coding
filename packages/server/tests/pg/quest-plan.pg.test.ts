@@ -352,4 +352,26 @@ describe.skipIf(!PG_ENABLED)('guarded quest plan storage', () => {
     await h.owner.query("DELETE FROM build_slots WHERE id='slot'");
     await expect(invoke('save', proposal)).rejects.toMatchObject({ code: 'CONFLICT' });
   });
+  it('rejects a stale snapshot that predates a newly inserted work record or dependency', async () => {
+    await one('a');
+    await one('b');
+    await enable();
+    const pending = await staged();
+    const tx = await h.app.pool.connect();
+    try {
+      await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+      await tx.query("SELECT set_config('app.user_id',$1,true)", [actor]);
+      await tx.query('SELECT read_quest_plan($1)', [project]);
+      await one('late');
+      await expect(tx.query(saving, [project, ...pending])).rejects.toMatchObject({ code: '40001' });
+      await tx.query('ROLLBACK');
+      await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+      await tx.query("SELECT set_config('app.user_id',$1,true)", [actor]);
+      await tx.query('SELECT read_quest_plan($1)', [project]);
+      await invoke('save', await staged());
+      await expect(tx.query(claiming)).rejects.toMatchObject({ code: '40001' });
+    } finally {
+      tx.release(true);
+    }
+  });
 });

@@ -16,7 +16,6 @@ import {
   requireCurrentReviewAttempt,
   requireReviewRetryAvailable,
   taskReviewRecovery,
-  taskPublicationSummary,
 } from '../task-publications.js';
 import {
   applyPlanningPublicationFeedback,
@@ -27,7 +26,6 @@ import {
 import type {
   SubmitTaskPublicationInput,
   TaskPublication,
-  TaskPublicationEntry,
   TaskPublicationReviewRecovery,
   TaskPublicationSummary,
   TaskPublicationWithdrawal,
@@ -40,6 +38,7 @@ import {
 } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
 import { withActor } from './client.js';
+import { pagePublications } from './task-list-page.js';
 import { mapProposal, mapProposalOption, mapTask } from './governance.js';
 
 export function mapPublication(row: Record<string, unknown>): TaskPublication {
@@ -58,15 +57,6 @@ export function mapPublication(row: Record<string, unknown>): TaskPublication {
   };
   if (row.withdrawn != null) publication.withdrawn = row.withdrawn as TaskPublicationWithdrawal;
   return publication;
-}
-
-function mapEntry(row: Record<string, unknown>): TaskPublicationEntry {
-  return {
-    taskId: String(row.task_id),
-    projectId: String(row.project_id),
-    state: row.state as TaskPublicationEntry['state'],
-    publicationId: row.publication_id == null ? null : String(row.publication_id),
-  };
 }
 
 export async function publicationForProposal(
@@ -164,25 +154,7 @@ export async function publicationSummaries(
   tx: PoolClient,
   projectId: string,
 ): Promise<Map<string, TaskPublicationSummary>> {
-  const entries = await tx.query('SELECT * FROM task_publication_entries WHERE project_id = $1', [
-    projectId,
-  ]);
-  const records = await tx.query('SELECT * FROM task_publications WHERE project_id = $1', [
-    projectId,
-  ]);
-  const publications = (records.rows as Record<string, unknown>[]).map(mapPublication);
-  return new Map(
-    (entries.rows as Record<string, unknown>[]).map((row) => {
-      const entry = mapEntry(row);
-      return [
-        entry.taskId,
-        taskPublicationSummary(
-          entry,
-          publications.find((item) => item.id === entry.publicationId),
-        ),
-      ];
-    }),
-  );
+  return pagePublications(tx, projectId, null, true);
 }
 
 export async function requireTaskPublicationVisible(

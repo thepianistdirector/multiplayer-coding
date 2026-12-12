@@ -12,6 +12,8 @@ export interface TaskPublicationStatusData {
   snapshotHash: string | null;
   roadmapPosition: number | null;
   dependsOnTaskIds: readonly string[];
+  reviewedDependsOnTaskIds?: readonly string[];
+  planAdjusted?: boolean;
 }
 
 export function hasPublishedProviderReview(value?: TaskPublicationStatusData | null): boolean {
@@ -70,7 +72,8 @@ export function TaskPublicationStatus({
   if (!publication) return null;
   const named = publicationLabel(publication);
   const label = !draftLabel && named === 'Draft' ? null : named;
-  const wave = publication.wave && publication.snapshotHash ? waveLabel(publication.wave.position, publication.wave.name) : null;
+  const wave = publication.wave && (publication.snapshotHash || publication.planAdjusted) ? waveLabel(publication.wave.position, publication.wave.name) : null;
+  const reviewed = publication.reviewedDependsOnTaskIds ?? publication.dependsOnTaskIds;
   const deps = publication.dependsOnTaskIds.length;
   const listed = deps > 0 && prerequisites && taskHrefBase;
   if (!label && !wave && deps === 0 && !(publication.snapshotHash && taskHrefBase)) return null;
@@ -92,7 +95,8 @@ export function TaskPublicationStatus({
           <div className="mt-2 space-y-1">
             <code className="block break-all text-[12px]">{publication.snapshotHash}</code>
             {publication.roadmapPosition !== null ? <p>Roadmap position: {publication.roadmapPosition}</p> : null}
-            {deps > 0 ? <p className="break-all">Depends on: {publication.dependsOnTaskIds.join(', ')}</p> : null}
+            {publication.planAdjusted ? <p>The wave and prerequisites on this page reflect the current plan.</p> : null}
+            {reviewed.length > 0 ? <p className="break-all">{publication.planAdjusted ? 'Original prerequisites' : 'Depends on'}: {reviewed.join(', ')}</p> : null}
           </div>
         </details>
       ) : null}

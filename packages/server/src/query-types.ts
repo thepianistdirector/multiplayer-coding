@@ -203,6 +203,8 @@ export interface ScopedProposalView {
 }
 
 export interface ProjectOverviewView {
+  /** Present only after the project has saved a live quest plan. Includes empty waves. */
+  questWaves?: { key: string; name: string; position: number; startsOn: string | null; endsOn: string | null }[];
   project: Project;
   tasks: TaskSummary[];
   /** The same viewer-scoped subset the project list shows with its available filter. */

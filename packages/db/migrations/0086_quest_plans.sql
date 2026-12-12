@@ -174,6 +174,17 @@ BEGIN
     ||public.quest_plan_structure(p_project,COALESCE(v_content,'{"quests":{},"waves":{}}'::jsonb));
 END $$;
 
+-- Public display data, under the caller's existing project visibility. Never expose the
+-- private work evidence used to decide editability. Projects without edits skip the projection.
+CREATE FUNCTION public.current_quest_waves(p_project text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE overlay jsonb;
+BEGIN
+  SELECT content INTO overlay FROM public.project_quest_plans WHERE project_id=p_project;
+  IF NOT FOUND OR NOT COALESCE(public.can_read_project_content(p_project),false) THEN RETURN NULL; END IF;
+  RETURN public.quest_plan_structure(p_project,overlay)->'waves';
+END $$;
+
 -- A proposal has no side effects. The save calls the same function after acquiring locks.
 CREATE FUNCTION public.prepare_quest_plan(p_project text,p_version text,p_edits jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
@@ -324,6 +335,10 @@ BEGIN
   IF NOT public.can_edit_quest_plan(p_project) THEN
     RAISE EXCEPTION 'Project owner or admin required' USING ERRCODE='42501';
   END IF;
+  -- A transaction-wide snapshot could miss a new work row or a just-saved edge.
+  IF current_setting('transaction_isolation')<>'read committed' THEN
+    RAISE EXCEPTION 'Use a fresh read committed transaction' USING ERRCODE='40001';
+  END IF;
   PERFORM 1 FROM public.quest_plan_release WHERE enabled FOR SHARE NOWAIT;
   IF NOT FOUND THEN RAISE EXCEPTION 'Quest plan saves are disabled' USING ERRCODE='55000'; END IF;
   PERFORM 1 FROM public.projects WHERE id=p_project FOR UPDATE NOWAIT;
@@ -352,6 +367,10 @@ END $$;
 CREATE FUNCTION public.guard_quest_plan_claim() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
+  -- A transaction-wide snapshot could miss a new work row or a just-saved edge.
+  IF current_setting('transaction_isolation')<>'read committed' THEN
+    RAISE EXCEPTION 'Use a fresh read committed transaction' USING ERRCODE='40001';
+  END IF;
   IF EXISTS (
     SELECT 1 FROM public.task_publication_entries e
     LEFT JOIN public.project_quest_plans layout ON layout.project_id=e.project_id
@@ -396,6 +415,7 @@ BEGIN
       'quest_plan_capability',
       'quest_plan_structure',
       'read_quest_plan',
+      'current_quest_waves',
       'prepare_quest_plan',
       'preview_quest_plan',
       'save_quest_plan_guarded',
@@ -414,3 +434,4 @@ GRANT EXECUTE ON FUNCTION public.quest_plan_capability(text) TO app_user;
 GRANT EXECUTE ON FUNCTION public.read_quest_plan(text) TO app_user;
 GRANT EXECUTE ON FUNCTION public.preview_quest_plan(text,text,jsonb) TO app_user;
 GRANT EXECUTE ON FUNCTION public.save_quest_plan_guarded(text,text,jsonb,text) TO app_user;
+GRANT EXECUTE ON FUNCTION public.current_quest_waves(text) TO app_user;

@@ -45,9 +45,10 @@ export default async function PublicProjectPage({
   const user = await currentActor();
   const app = await getApp();
   const viewerId = user?.id ?? null;
-  const { project, tasks, availableTaskIds } = await loadOrNotFound(() =>
+  const overview = await loadOrNotFound(() =>
     listPublicProjectOverview(app, projectSlug, viewerId),
   );
+  const { project, tasks, availableTaskIds } = overview;
   // Only after the overview has authorized the viewer. The saved campaign story
   // sections come from the existing scoped content read, with the same viewer and
   // not-found handling. The optional cover stays unrendered here. The independent
@@ -55,7 +56,7 @@ export default async function PublicProjectPage({
   const [{ members, storySections, links, repository, images, projectProgress }, { roadmap, plans }] =
     await Promise.all([
       loadProjectPresentationReads({ app, projectSlug, viewerId, guard: (fn) => loadOrNotFound(fn) }),
-      loadHumanRoadmap(app, projectSlug, viewerId, (fn) => loadOrNotFound(fn)),
+      loadHumanRoadmap(app, projectSlug, viewerId, (fn) => loadOrNotFound(fn), overview),
     ]);
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;

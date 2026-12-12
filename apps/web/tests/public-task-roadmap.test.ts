@@ -79,6 +79,18 @@ describe('public task brief roadmap navigation',()=>{
     expect(html).not.toContain('Open in the workspace');
   });
 
+  it('distinguishes a saved Ready status from waiting on the live plan and labels reviewed links', () => {
+    const html = render({ ...backlog, status: 'READY' }, {
+      ...bound, planAdjusted: true, dependsOnTaskIds: ['new-quest'], reviewedDependsOnTaskIds: ['original-quest'],
+    });
+    expect(html).toContain('<dt>Saved status</dt><dd>Ready</dd>');
+    expect(html).toContain('Original prerequisites');
+    const review = html.split('<summary class="cursor-pointer">Review record</summary>')[1]?.split('</details>')[0];
+    expect(review).toContain('original-quest');
+    expect(review).not.toContain('new-quest');
+    expect(html).toContain('new-quest');
+  });
+
   it('renders the saved model and effort with an accessible instruction disclosure',()=>{
     const html=render({...backlog,modelRequirement:{allowed:[{provider:'anthropic',model:'claude-fable-5-1',minEffort:'medium'}],note:'Use the saved brief'}} as SavedTask);
     for(const text of ['Claude Fable 5.1','effort medium or higher','Use the saved brief','<summary>About model instructions</summary>','does not yet verify which model ran'])expect(html).toContain(text);
