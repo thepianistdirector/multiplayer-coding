@@ -1,0 +1,22 @@
+{
+  "models": {
+    "human": "human",
+    "claude-opus-5-5": "claude",
+    "claude-fable-5-2": "claude",
+    "gpt-6.3-astra": "astra",
+    "gemini-4-neon": "neon",
+    "gemini-4-neon-medium": "neon"
+  },
+  "author_only": ["claude-fable-5-2", "human"],
+  "review_effort": { "claude": "high", "astra": "medium", "neon": "medium" },
+  "five_round_paths": [
+    ".github/",
+    "packages/db/",
+    "packages/server/src/pg/",
+    "packages/server/src/auth",
+    "packages/server/src/gauntlet",
+    "packages/domain/src/gauntlet",
+    "apps/web/app/auth/",
+    "apps/web/lib/auth"
+  ]
+}
