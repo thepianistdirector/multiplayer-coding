@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -95,6 +96,61 @@ describe('quest board markup', () => {
     expect(preview).toContain('pnpm test');
     expect(preview).toContain('docs/**');
     expect(preview).toContain('href="/projects/motion-foundry/quests/t1"');
+  });
+
+  describe('model instructions', () => {
+    const allowed = [
+      { provider: 'anthropic', model: 'claude-opus-5', minEffort: 'high' },
+      { provider: 'OpenAI', model: 'gpt-6-astra', minEffort: null },
+      { provider: 'acme-labs', model: 'acme/unlisted-model-2027-01-preview', minEffort: 'medium' },
+    ] as const;
+    const saved = { allowed: [...allowed], note: 'Keep the planning note off the board.' };
+    const instructed: QuestBoardEntry = { ...entries[0]!, task: { ...entries[0]!.task, modelRequirement: saved } };
+
+    it('lists each allowed model, its provider and any minimum effort inside the preview, not in the row', () => {
+      const html = render({ quests: [instructed] });
+      // The note about verification is a disclosure of its own inside the preview.
+      const [row, ...opened] = html.split('<h2').at(-1)!.split('<details');
+      const preview = opened.join('<details');
+      expect(preview).toContain('Model instructions');
+      expect(preview).toContain('Claude Opus 5');
+      expect(preview).toContain('Anthropic · effort high or higher');
+      expect(preview).toContain('GPT-6 Astra');
+      expect(preview).toMatch(/>OpenAI<\/span>/);
+      // An identifier Tanduna has no name for is shown as the maintainer saved it.
+      expect(preview).toContain('acme/unlisted-model-2027-01-preview');
+      expect(preview).toContain('acme-labs · effort medium or higher');
+      expect(preview).toContain('Tanduna does not yet verify which model ran the work.');
+      expect(row).not.toContain('Model instructions');
+      expect(row).not.toContain('Claude Opus 5');
+      expect(html).not.toContain('planning note');
+    });
+
+    it('shows no block for a quest without instructions or without an allowed model', () => {
+      const unlisted = { ...entries[2]!, task: { ...entries[2]!.task, modelRequirement: { allowed: [], note: 'Only a note.' } } };
+      const html = render({ quests: [entries[0]!, unlisted] });
+      expect(html.match(/data-preview=/g)).toHaveLength(2);
+      expect(html).not.toContain('Model instructions');
+      expect(html).not.toContain('Only a note.');
+    });
+
+    it('sends the client only the provider, model and minimum effort of each option, leaving the saved values alone', () => {
+      const withExtras = { ...instructed, task: { ...instructed.task, modelRequirement: { ...saved, allowed: saved.allowed.map((option) => ({ ...option, optionId: 'private' })) } } };
+      const display = boardForDisplay(board({ quests: [withExtras, entries[2]!] }));
+      expect(display.quests[0]!.task.allowedModels).toEqual(allowed);
+      expect(display.quests[0]!.task).not.toHaveProperty('modelRequirement');
+      expect(display.quests[1]!.task).not.toHaveProperty('allowedModels');
+      expect(JSON.stringify(display)).not.toMatch(/note|optionId/);
+      expect(withExtras.task.modelRequirement.note).toBe('Keep the planning note off the board.');
+      expect(withExtras.task.modelRequirement.allowed[0]).toHaveProperty('optionId', 'private');
+    });
+  });
+
+  it('positions only the preview toggle itself, leaving a disclosure inside the preview its own layout', () => {
+    // The verification note is a nested <details>; a descendant selector would lift its summary over the card's controls.
+    const css = readFileSync(new URL('../components/tanduna/QuestBoard.module.css', import.meta.url), 'utf8');
+    expect(css.match(/\.preview(\[open\])? summary/g)).toBeNull();
+    expect(css).toContain('.preview > summary { position: absolute;');
   });
 
   it('keeps size and category removable separately, preserving search and readiness', () => {

@@ -5,6 +5,7 @@ import { SiteFrame, type Viewer } from './Frame';
 import { DisclosureMenu } from './DisclosureMenu';
 import { Icon } from './Icon';
 import { humanize, plural } from './labels';
+import { ModelInstructionHelp, ModelRequirementList } from './TaskModel';
 import { QUEST_SIZES, categoryLabel, openQuestCount, questFilterHref, type QuestBoardDisplay as Board, type QuestBoardFilters } from '../../lib/quest-board';
 import styles from './QuestBoard.module.css';
 
@@ -258,6 +259,13 @@ function QuestTicket({ entry, query = '' }: { entry: QuestBoardEntry; query?: st
             ) : null}
             <h3>Proof</h3>
             {task.requiredCommands.length ? task.requiredCommands.map((command, i) => <code key={i}>{command}</code>) : <p>Manual check</p>}
+            {task.allowedModels ? (
+              <>
+                <h3>Model instructions</h3>
+                <ModelRequirementList requirement={{ allowed: task.allowedModels, note: null }} />
+                <ModelInstructionHelp />
+              </>
+            ) : null}
           </div>
           <Link href={href} className="td-btn td-btn-sm">View full quest <Icon name="arrow-right" size={14} /></Link>
         </div>
