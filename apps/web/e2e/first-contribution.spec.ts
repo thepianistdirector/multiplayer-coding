@@ -1,12 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Sign-in allows ten attempts per account every five minutes, counted over the whole suite.
-// alice owns Pixel Commons; the reviewer belongs to another project and has to join this one.
-// account-return.spec.ts signs in with both as well (alice four times, the reviewer twice), so
-// with the one and two sign-ins here they end at five and four. The other specs spend eight of
-// bob's. No other browser test touches Pixel Commons, a claim or the reviewer's Home.
+// Alice publishes once. Each viewport uses a different non-member because release keeps
+// project membership. With account-return.spec.ts, Alice and the observer sign in five
+// times each and the reviewer three times, below the ten-attempt limit per account.
 const MAINTAINER = 'alice@local.test';
-const CONTRIBUTOR = 'reviewer@local.test';
 const TITLE = 'Paint the first shared tile';
 
 async function signInHere(page: Page, email: string) {
@@ -16,8 +13,8 @@ async function signInHere(page: Page, email: string) {
 }
 
 const viewports = [
-  { name: 'desktop', width: 1440, height: 900 },
-  { name: 'mobile', width: 390, height: 844 },
+  { name: 'desktop', width: 1440, height: 900, contributor: 'reviewer@local.test' },
+  { name: 'mobile', width: 390, height: 844, contributor: 'observer@local.test' },
 ] as const;
 
 test.describe('a first contribution, from the board to a claim and back', () => {
@@ -47,12 +44,10 @@ test.describe('a first contribution, from the board to a claim and back', () => 
     await page.close();
   });
 
-  for (const [run, viewport] of viewports.entries()) {
+  for (const viewport of viewports) {
     test(`a new contributor finds, claims and releases a quest (${viewport.name})`, async ({
       page,
     }) => {
-      // Releasing keeps the membership, so only the first run has to join.
-      const claimLabel = run === 0 ? 'Join the project and claim' : 'Claim this quest';
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
 
       // Signed out: the board lists the quest and its page says what claiming needs.
@@ -69,9 +64,9 @@ test.describe('a first contribution, from the board to a claim and back', () => 
 
       // Signing in comes back to the same quest, which is still unclaimed.
       await signIn.click();
-      await signInHere(page, CONTRIBUTOR);
+      await signInHere(page, viewport.contributor);
       await expect(page).toHaveURL(new RegExp(`${questPath}$`));
-      const claim = page.getByRole('button', { name: claimLabel, exact: true });
+      const claim = page.getByRole('button', { name: 'Join the project and claim', exact: true });
       await expect(claim).toBeInViewport({ ratio: 1 });
 
       // Claiming joins the project and says what to do next.
