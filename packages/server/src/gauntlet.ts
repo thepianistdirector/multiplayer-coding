@@ -156,6 +156,8 @@ export interface GauntletQuestContext {
   /** The quest's project is PUBLIC; GitHub readers never learn about private projects' quests. */
   projectPublic: boolean;
   open: boolean;
+  /** A newer quest replaced this one. A quest closed by its own merge is not superseded. */
+  superseded: boolean;
   settings: GauntletSettings | null;
   claim: { userId: string; holderName: string; holderProviderUserId: string | null } | null;
 }
@@ -248,6 +250,8 @@ export interface GauntletStore {
   ): Promise<boolean>;
   /** The Tanduna user whose linked GitHub account has this numeric id, or null. */
   linkedUser(providerUserId: string): Promise<string | null>;
+  /** The Record this pull request earned, or null. Rows are append-only, so what one says never changes. */
+  questRecord(providerRepositoryId: string, pullNumber: number): Promise<QuestRecordRow | null>;
   /**
    * Records that a pull request needs judging. Inserts `stub` when there is no row; otherwise only
    * raises requestedAt to `at`, adds one to requestSeq and, for a re-run, sets rerunSeq to that new requestSeq.
@@ -581,6 +585,26 @@ export async function evaluateGauntletPull(
   // which the Record compares with the merge. A read that saw the merge never publishes.
   const factsAt = now();
 
+  // A merge that earned its Record closed its quest. A later event about it is not judged against that closed
+  // quest: the pass, its evidence and its check stay as stored, and only the request this read covers is answered.
+  const recorded = facts.state === 'merged' ? await store.questRecord(record.providerRepositoryId, record.pullNumber) : null;
+  if (recorded && (await recordedPassHolds(store, connections, record, facts, recorded, appUrl))) {
+    const kept: GauntletPullRecord = {
+      ...record,
+      title: facts.title.slice(0, 300),
+      htmlUrl: facts.htmlUrl,
+      draft: facts.draft,
+      // A late push event may have moved the stored head; the recorded commit is the one GitHub shows.
+      headSha: facts.headSha,
+      authorLogin: facts.author?.login ?? null,
+      evaluatedSeq: record.requestSeq,
+      evaluationError: null,
+      updatedAt: now(),
+    };
+    if (!(await store.savePull(kept, { holder: lease.holder }))) return null;
+    return { pullNumber: kept.pullNumber, status: kept.status, publishState: kept.publishState };
+  }
+
   const named = parseQuestLink({ branch: facts.headRef, body: facts.body });
   // A short branch carries only the start of the ID. The lookup completes it only for a quest GitHub readers may see.
   const link =
@@ -676,7 +700,8 @@ export async function evaluateGauntletPull(
     rerunAttemptBase: createsRerun ? latest : record.rerunAttemptBase,
     updatedAt: at,
   };
-  const questRecord = facts.state === 'merged' ? await questRecordFor(store, connections, facts, appUrl, at) : null;
+  // One Record per pull request: a recorded merge that is judged again earns nothing more.
+  const questRecord = facts.state === 'merged' && !recorded ? await questRecordFor(store, connections, facts, appUrl, at) : null;
   // A worker that outlived its lease must not write over the one that took the row.
   if (!(await store.savePull(next, { holder: lease.holder, questRecord }))) return null;
   // Nothing is written to GitHub once a pull request is closed or merged, even for a row left PENDING.
@@ -752,6 +777,42 @@ async function questRecordFor(
     mergedAt: facts.mergedAt,
     recordedAt: at,
   };
+}
+
+/**
+ * Whether the stored pass of a merged pull request is still the one its Record was earned with (TL-A12).
+ * Anchored on the Record and the stored row, never on the branch or description as they read now. The
+ * repository, pull request, commit, merge time and author (GitHub account and the person it is linked to)
+ * are the recorded ones; the stored check run is the run GitHub shows, confirmed on that commit, successful,
+ * completed strictly before the merge and linking the recorded quest; and that quest is still published
+ * through review, not superseded, in a public project, on the connection the verdict was stored under.
+ * Anything else, including a pass whose publication answer was lost, is judged again as before.
+ */
+async function recordedPassHolds(
+  store: GauntletStore,
+  connections: readonly ProjectRepositoryConnection[],
+  record: GauntletPullRecord,
+  facts: PullRequestFacts,
+  recorded: QuestRecordRow,
+  appUrl: string,
+): Promise<boolean> {
+  const run = facts.ownCheckRun;
+  const author = facts.author?.providerUserId;
+  const storedPass =
+    record.pullState === 'merged' && record.status === 'PASSED' && record.evaluatedSha === facts.headSha &&
+    record.taskId === recorded.taskId && record.projectId === recorded.projectId &&
+    record.publishState === 'PUBLISHED' && record.checkRunId !== null && record.checkRunSha === facts.headSha;
+  const sameMerge =
+    recorded.providerRepositoryId === facts.providerRepositoryId && recorded.pullNumber === facts.number &&
+    recorded.mergedSha === facts.headSha && recorded.mergedAt === facts.mergedAt;
+  if (!storedPass || !sameMerge || !author || author !== record.authorProviderUserId) return false;
+  if (!run || run.id !== record.checkRunId || run.status !== 'completed' || run.conclusion !== 'success') return false;
+  if (run.completedAt === null || !(run.completedAt < recorded.mergedAt)) return false;
+  if (questIdFromDetailsUrl(run.detailsUrl, appUrl) !== recorded.taskId) return false;
+  const quest = await store.quest(recorded.taskId);
+  if (!quest || !quest.publishedReviewed || !quest.projectPublic || quest.superseded || quest.projectId !== recorded.projectId) return false;
+  if (!connections.some((item) => item.id === record.connectionId && item.id === quest.repositoryId && item.projectId === quest.projectId)) return false;
+  return (await store.linkedUser(author)) === recorded.userId;
 }
 
 /** Outcomes of a pass that wrote a check run now, as opposed to reporting an earlier publication. */
