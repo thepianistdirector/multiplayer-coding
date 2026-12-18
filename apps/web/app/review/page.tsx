@@ -3,6 +3,7 @@ import { ReviewQueue } from '../../components/tanduna/ReviewQueue';
 import { AppFrame, SiteFrame } from '../../components/tanduna/Frame';
 import { Bar } from '../../components/tanduna/LocationBar';
 import { currentActor } from '../../lib/actor';
+import { authReturnEntry } from '../../lib/auth-return';
 import { navigationViewer, pendingReviews } from '../../lib/navigation-viewer';
 import { REVIEW_QUEUE_LIMIT } from '../../lib/review-queue';
 import { getApp } from '../../lib/app-instance';
@@ -21,7 +22,7 @@ export default async function ReviewPage() {
             <h1 className="td-title !text-[24px] !leading-[30px]">Sign in to review</h1>
             <p className="td-sub">Pull requests that passed the Gauntlet in your projects wait here.</p>
             <div className="td-form-actions mt-5">
-              <Link href="/auth/sign-in" className="td-btn td-btn-primary">
+              <Link href={authReturnEntry('/auth/sign-in', '/review')} className="td-btn td-btn-primary">
                 Sign in
               </Link>
             </div>
