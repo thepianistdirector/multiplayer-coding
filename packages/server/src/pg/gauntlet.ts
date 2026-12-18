@@ -13,6 +13,7 @@ import {
   type GauntletOutcome,
   type GauntletPullRecord,
   type GauntletStore,
+  type QuestRecordRow,
   type ClaimedQuest,
   type ReviewQueueItem,
   type PublicQuestRecord,
@@ -119,6 +120,7 @@ export function pgGauntletStore(ctx: PgContext, delivery?: PoolClient): Gauntlet
         if (!row) return null;
         const state = String(row.publicationState);
         const claimUserId = (row.claimUserId as string | null) ?? null;
+        const superseded = row.superseded === true;
         return {
           taskId: String(row.taskId),
           projectId: String(row.projectId),
@@ -129,7 +131,8 @@ export function pgGauntletStore(ctx: PgContext, delivery?: PoolClient): Gauntlet
           published: state === 'PUBLISHED' || state === 'LEGACY_UNREVIEWED',
           publishedReviewed: state === 'PUBLISHED',
           projectPublic: row.projectVisibility === 'PUBLIC',
-          open: isQuestOpen({ status: String(row.status), supersession: row.superseded === true ? {} : null }),
+          open: isQuestOpen({ status: String(row.status), supersession: superseded ? {} : null }),
+          superseded,
           settings: settingsFrom(row.settings),
           claim: claimUserId
             ? { userId: claimUserId, holderName: (row.holderName as string | null) ?? 'Another contributor', holderProviderUserId: (row.holderProviderUserId as string | null) ?? null }
@@ -153,6 +156,31 @@ export function pgGauntletStore(ctx: PgContext, delivery?: PoolClient): Gauntlet
           [providerUserId],
         );
         return result.rows[0]?.user_id ?? null;
+      }),
+    questRecord: (providerRepositoryId, pullNumber) =>
+      service(async (tx) => {
+        // Same key as the pull request's own row (0070): one Record per pull request.
+        const result = await tx.query(
+          `SELECT id, user_id, project_id, task_id, provider_repository_id, pull_number, html_url, merged_sha, merged_at, recorded_at
+             FROM quest_records WHERE ${PULL_KEY}`,
+          [providerRepositoryId, pullNumber],
+        );
+        const row = result.rows[0] as Record<string, unknown> | undefined;
+        if (!row) return null;
+        const recorded: QuestRecordRow = {
+          id: String(row.id),
+          userId: String(row.user_id),
+          projectId: String(row.project_id),
+          taskId: String(row.task_id),
+          provider: 'github',
+          providerRepositoryId: String(row.provider_repository_id),
+          pullNumber: Number(row.pull_number),
+          htmlUrl: String(row.html_url),
+          mergedSha: String(row.merged_sha),
+          mergedAt: Number(row.merged_at),
+          recordedAt: Number(row.recorded_at),
+        };
+        return recorded;
       }),
     savePull: (record, { holder, clearRerunUpTo = null, questRecord = null } = {}) =>
       persist(async (tx) => {

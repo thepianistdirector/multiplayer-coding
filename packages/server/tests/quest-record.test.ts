@@ -1,10 +1,12 @@
 import { createHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { createHmac } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { TaskRevisionFields } from '@multiplayer/domain';
+import { GAUNTLET_CHECK_NAME, type TaskRevisionFields } from '@multiplayer/domain';
 import { createGitHubAdapter, createMockPullRequestGate, type MockPullRequestGate, type PullRequestFactsInput } from '@multiplayer/github';
 import { defaultAdapters } from '../src/app.js';
-import { questIdFromDetailsUrl } from '../src/gauntlet.js';
+import { evaluateGauntletPull, questIdFromDetailsUrl } from '../src/gauntlet.js';
+import type { PgContext } from '../src/pg/client.js';
+import { pgGauntletStore } from '../src/pg/gauntlet.js';
 import type { TaskPublicationReviewAdapter } from './helpers/history/review.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { ownerTestPool } from './helpers/test-app.js';
@@ -54,9 +56,10 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
   let taskIdB: string;
   let clock: number;
 
-  async function deliver(payload: Record<string, unknown>) {
+  /** Every call is a distinct delivery: GitHub sent another event, it did not resend one. */
+  async function deliver(payload: Record<string, unknown>, eventName = 'pull_request') {
     const body = JSON.stringify({ ...payload, repository: { id: Number(REPO) } });
-    return app.applyGitHubWebhook(sign(body), 'pull_request', body, `rec_${++deliveries}`);
+    return app.applyGitHubWebhook(sign(body), eventName, body, `rec_${++deliveries}`);
   }
 
   function pull(overrides: Partial<PullRequestFactsInput> = {}): PullRequestFactsInput {
@@ -105,6 +108,54 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
   async function owner(sql: string, params: unknown[]) {
     await ownerTestPool()!.query(sql, params);
   }
+
+  /** The stored verdict with its evidence, apart from the request counters a later event may move. */
+  async function stored(number = 7) {
+    const result = await ownerTestPool()!.query(
+      `SELECT status, checks, changed_lines, budget, evaluated_sha, evaluated_at, passed_at, check_run_id, check_run_sha, publish_state, published_at,
+              pull_state, head_sha, task_id, linked_task_ids, request_seq, evaluated_seq, evaluation_error, rerun_seq, rerun_attempt_seq, rerun_attempt_base
+         FROM gauntlet_pulls WHERE provider_repository_id = $1 AND pull_number = $2`,
+      [REPO, number],
+    );
+    const { request_seq, evaluated_seq, evaluation_error, rerun_seq, rerun_attempt_seq, rerun_attempt_base, ...evidence } = result.rows[0] as Record<string, unknown>;
+    return {
+      evidence,
+      requestSeq: Number(request_seq),
+      evaluatedSeq: Number(evaluated_seq),
+      evaluationError: evaluation_error,
+      rerun: [rerun_seq, rerun_attempt_seq, rerun_attempt_base],
+    };
+  }
+
+  /** What the quest page shows for the pull request. Read as the maintainer, who still sees a project gone private. */
+  async function shown(number = 7, quest = taskId) {
+    return (await app.getQuestGauntlet(SLUG, quest, 'owner')).pulls.find((item) => item.number === number);
+  }
+
+  /** The verdict, as stored and as shown, with how many check runs GitHub has received. */
+  async function snapshot() {
+    return { row: await stored(), view: await shown(), writes: gate.published.length };
+  }
+
+  /** The stored pass, its evidence and the page are what they were, and the latest request is answered. */
+  async function expectPassKept(before: Awaited<ReturnType<typeof snapshot>>) {
+    const after = await stored();
+    expect(after.evidence).toEqual(before.row.evidence);
+    expect(after.evaluatedSeq).toBe(after.requestSeq);
+    expect(await shown()).toEqual({ ...before.view, updatedAt: expect.any(Number) });
+    await expectOneCredit(before.writes);
+  }
+
+  /** One Record and one merge notice, nothing written to GitHub since `writes`, nothing offered for review. */
+  async function expectOneCredit(writes: number) {
+    expect(await storedRecords()).toEqual([{ taskId }]);
+    expect(await mergeNotices('member')).toHaveLength(1);
+    expect(gate.published).toHaveLength(writes);
+    expect(await app.listReviewQueue('owner')).toEqual([]);
+    expect(await shown(7, taskIdB)).toBeUndefined();
+  }
+
+  const fixtureRepository = { installationId: 1, fullName: 'fixture/project', providerRepositoryId: REPO };
 
   async function mergeNotices(userId: string) {
     const result = await ownerTestPool()!.query<{ title: string; body: string; target_url: string }>(
@@ -163,13 +214,137 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     const done = (await app.getScopedTask(SLUG, taskId, 'owner')).task;
     expect(done.status).toBe('DONE');
     expect(done.claim).toMatchObject({ userId: 'member' });
+    const before = await snapshot();
+    expect(before.view).toMatchObject({ pullState: 'merged', headSha: HEAD, status: 'PASSED', publishState: 'PUBLISHED' });
     // A replayed close finds the Record and the quest unchanged.
-    await close(pull(), mergedAt);
+    const replay = await close(pull(), mergedAt);
     expect((await app.getScopedTask(SLUG, taskId, 'owner')).task.status).toBe('DONE');
     expect(await records()).toHaveLength(1);
+    // The pass that earned the Record is still the stored verdict and what the quest page shows (TL-A12).
+    expect(replay.gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect((await stored()).requestSeq).toBe(before.row.requestSeq + 1);
+    await expectPassKept(before);
     // The other quest of the plan is untouched; a merged quest leaves the open board.
     expect((await app.getScopedTask(SLUG, taskIdB, 'owner')).task.status).toBe('CLAIMED');
     expect((await app.searchPublicQuests({ q: '', available: false, limit: 100, offset: 0 })).quests.map((quest) => quest.task.id)).not.toContain(taskId);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['a late push event that names an older head', () => deliver({ ...event(pull(), 'synchronize'), pull_request: { number: 7, body: 'Small fix.', head: { ref: `quest/${taskId}`, sha: 'c'.repeat(40) } } })],
+    ['a commit status on the merged commit', () => deliver({ sha: HEAD, state: 'success' }, 'status')],
+    ['a re-run request on its check', () => deliver({ action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD, pull_requests: [{ number: 7 }] } }, 'check_run')],
+  ])('keeps the recorded pass when GitHub sends %s', async (_name, send) => {
+    await passThenMerge(1000);
+    const before = await snapshot();
+    await send();
+    expect((await stored()).requestSeq).toBe(before.row.requestSeq + 1);
+    await expectPassKept(before);
+  });
+
+  it('keeps the recorded pass on its quest when the description is edited to name another quest', async () => {
+    const first = pull({ headRef: 'feature/parser', body: `Quest: ${taskId}` });
+    const { mergedAt } = await passThenMerge(1000, first);
+    const before = await snapshot();
+    const edited = { ...first, body: `Quest: ${taskIdB}`, state: 'merged' as const, mergedAt };
+    gate.putPullRequest(edited);
+    await deliver(event(edited, 'edited', true));
+    await expectPassKept(before);
+    expect((await app.getScopedTask(SLUG, taskIdB, 'owner')).task.status).toBe('CLAIMED');
+  });
+
+  it('keeps the recorded pass through a failed read, and clears the error once GitHub answers', async () => {
+    const { mergedAt } = await passThenMerge(1000);
+    const before = await snapshot();
+    gate.failNext.read = new Error('GitHub is down');
+    await close(pull(), mergedAt);
+    const failed = await stored();
+    expect(failed).toMatchObject({ evidence: before.row.evidence, evaluationError: 'GitHub is down' });
+    expect(failed.evaluatedSeq).toBeLessThan(failed.requestSeq);
+    await app.reconcileGauntlet();
+    expect((await stored()).evaluationError).toBeNull();
+    await expectPassKept(before);
+  });
+
+  it('acknowledges only the request its read covered, and writes nothing once another worker holds the pull request', async () => {
+    await passThenMerge(1000);
+    await owner("UPDATE gauntlet_pulls SET rerun_attempt_seq = 1, rerun_attempt_base = '1' WHERE pull_number = 7", []);
+    const before = await snapshot();
+    const rows = pgGauntletStore((app as unknown as { ctx(): PgContext }).ctx());
+    const appUrl = gate.published[0]!.detailsUrl!.split('/projects/')[0]!;
+    const connections = await rows.connections(REPO);
+    const row = (await rows.findPull(REPO, 7))!;
+    // A worker takes the row for one request; a second request arrives while it reads GitHub.
+    await rows.requestPull(row, Date.now(), false);
+    const held = (await rows.acquirePull(REPO, 7, 'gls_first', Date.now(), 60_000))!;
+    await rows.requestPull(row, Date.now(), false);
+    const lease = { holder: 'gls_first', renew: async () => true };
+    expect(await evaluateGauntletPull(rows, gate, connections, held, appUrl, lease)).toEqual({ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' });
+    const covered = await stored();
+    expect(covered).toMatchObject({ evidence: before.row.evidence, evaluatedSeq: held.requestSeq, requestSeq: held.requestSeq + 1, rerun: before.row.rerun });
+    // Another worker took the row over: the first one writes nothing more.
+    await owner("UPDATE gauntlet_pulls SET lease_holder = 'gls_second' WHERE pull_number = 7", []);
+    expect(await evaluateGauntletPull(rows, gate, connections, { ...held, requestSeq: held.requestSeq + 1 }, appUrl, lease)).toBeNull();
+    expect(await stored()).toEqual(covered);
+    // The newer request is answered by the next pass, with the same recorded pass.
+    await owner('UPDATE gauntlet_pulls SET lease_holder = NULL, lease_until = NULL WHERE pull_number = 7', []);
+    await app.reconcileGauntlet();
+    expect((await stored()).rerun).toEqual(before.row.rerun);
+    await expectPassKept(before);
+  });
+
+  /** A later write on the credited check run, as GitHub would show it: same run, changed in one respect. */
+  const rewriteCheck = (change: Record<string, unknown>) =>
+    gate.publishCheck(fixtureRepository, { ...gate.published[0]!, existingCheckRunId: gate.published[0]!.checkRunId, ...change });
+  const merged = (mergedAt: number, overrides: Partial<PullRequestFactsInput> = {}) => ({ ...pull(overrides), state: 'merged' as const, mergedAt });
+
+  it.each<[string, (mergedAt: number) => Promise<PullRequestFactsInput | void> | PullRequestFactsInput]>([
+    ['GitHub shows another commit as its head', (at) => merged(at, { headSha: 'b'.repeat(40) })],
+    ['GitHub reports another merge time', (at) => merged(at + 1)],
+    ['GitHub reports another author', (at) => merged(at, { author: { providerUserId: '900', login: 'other-gh' } })],
+    ['the author’s GitHub account is now linked to someone else', () => owner("UPDATE source_control_identities SET user_id = 'owner' WHERE provider_user_id = '700'", [])],
+    ['its check now shows a failure', async () => void (await rewriteCheck({ conclusion: 'failure' }))],
+    ['its check completed only after the merge', async (at) => void (await rewriteCheck({ factsReadAt: at }))],
+    ['its check links another quest', async () => void (await rewriteCheck({ detailsUrl: gate.published[0]!.detailsUrl!.replace(taskId, taskIdB) }))],
+    ['a newer run than the stored one is on its commit', async () => void (await rewriteCheck({ existingCheckRunId: null }))],
+    ['the answer to its check was never stored', () => owner("UPDATE gauntlet_pulls SET publish_state = 'PENDING', check_run_id = NULL, check_run_sha = NULL, published_at = NULL", [])],
+    ['the stored verdict belongs to another quest', () => owner('UPDATE gauntlet_pulls SET task_id = $1', [taskIdB])],
+    ['the stored pull is open', () => owner("UPDATE gauntlet_pulls SET pull_state = 'open' WHERE pull_number = 7", [])],
+    ['the stored verdict is pending', () => owner("UPDATE gauntlet_pulls SET status = 'PENDING' WHERE pull_number = 7", [])],
+    ['the stored evaluation names another commit', () => owner('UPDATE gauntlet_pulls SET evaluated_sha = $1 WHERE pull_number = 7', ['b'.repeat(40)])],
+    ['the stored check names another commit', () => owner('UPDATE gauntlet_pulls SET check_run_sha = $1 WHERE pull_number = 7', ['b'.repeat(40)])],
+    ['the stored author changed', () => owner("UPDATE gauntlet_pulls SET author_provider_user_id = '900' WHERE pull_number = 7", [])],
+    ['only its repository went private', () => owner("UPDATE repositories SET visibility = 'PRIVATE' WHERE project_id = $1", [projectId])],
+    ['its project went private', () => owner("UPDATE projects SET visibility = 'PRIVATE' WHERE id = $1", [projectId])],
+    ['its quest was superseded', () => owner('UPDATE tasks SET supersession = $2::jsonb WHERE id = $1', [taskId, JSON.stringify({ supersededByTaskId: 'tsk_replacement000', reason: 'Re-planned' })])],
+    ['its quest is no longer published through review', () => owner("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED', publication_id = NULL, proposal_id = NULL WHERE task_id = $1", [taskId])],
+  ])('judges a recorded merge again, with no second credit, when %s', async (_name, change) => {
+    const { mergedAt } = await passThenMerge(1000);
+    const facts = (await change(mergedAt)) ?? merged(mergedAt);
+    const writes = gate.published.length;
+    gate.putPullRequest(facts);
+    await deliver(event(facts, 'closed', true));
+    const after = await stored();
+    expect(after.evidence).toMatchObject({ status: 'BOUNCED', pull_state: 'merged', evaluated_sha: facts.headSha });
+    expect(after.evaluatedSeq).toBe(after.requestSeq);
+    expect(await app.getPublicQuestRecords('owner')).toEqual([]);
+    await expectOneCredit(writes);
+  });
+
+  it('gives another pull request that names the finished quest neither its pass nor a Record', async () => {
+    await passThenMerge(1000);
+    const before = await snapshot();
+    // Opened after the quest closed: bounced on GitHub, then merged anyway.
+    const late = pull({ number: 8, htmlUrl: 'https://github.com/fixture/project/pull/8', headSha: 'b'.repeat(40) });
+    gate.putPullRequest(late);
+    expect((await deliver(event(late, 'opened'))).gauntlet).toEqual([{ pullNumber: 8, status: 'BOUNCED', publishState: 'PUBLISHED' }]);
+    await close(late, gate.published.at(-1)!.writtenAt + 1000);
+    // Merged on the credited commit without a check run of its own.
+    const twin = merged(T0 + 5000, { number: 9, htmlUrl: 'https://github.com/fixture/project/pull/9' });
+    gate.putPullRequest(twin);
+    await deliver(event(twin, 'closed', true));
+    for (const number of [8, 9]) expect((await stored(number)).evidence).toMatchObject({ status: 'BOUNCED', pull_state: 'merged' });
+    expect(gate.published).toHaveLength(before.writes + 1);
+    await expectPassKept({ ...before, writes: before.writes + 1 });
   });
 
   it('tells the author once that their quest was merged, with a link to it', async () => {
