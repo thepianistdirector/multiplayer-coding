@@ -99,15 +99,23 @@ describe('MCP account, review and project tools', () => {
       title: 'Parse empty files', htmlUrl: 'https://github.com/octo/parser/pull/7', authorLogin: 'newcomer',
       changedLines: 12, budget: 600, passedAt: 1,
     };
-    const listReviewQueue = vi.fn(async () => [{
-      ...waiting, evidence: { headSha: 'a'.repeat(40), checks: [], publishState: 'NONE' }, futureField: 'web only',
-    }]);
+    const listReviewQueuePage = vi.fn(async () => ({
+      items: [{ ...waiting, evidence: { headSha: 'a'.repeat(40), checks: [], publishState: 'NONE' }, futureField: 'web only' }],
+      nextCursor: 'page-2',
+    }));
+    const call = as({ listReviewQueuePage } as unknown as AppContract, 'owner');
 
-    const read = await as({ listReviewQueue } as unknown as AppContract, 'owner')('tanduna.review.list', {});
+    const read = await call('tanduna.review.list', {});
 
     const { taskId, ...rest } = waiting;
-    expect(read.structuredContent.pullRequests).toEqual([{ ...rest, questId: taskId }]);
-    expect(listReviewQueue).toHaveBeenCalledExactlyOnceWith('owner');
+    expect(read.structuredContent).toEqual({ pullRequests: [{ ...rest, questId: taskId }], nextCursor: 'page-2' });
+    expect(listReviewQueuePage).toHaveBeenCalledExactlyOnceWith('owner', {});
+
+    // The next page is asked for with the cursor the last one returned, and nothing else is accepted.
+    await call('tanduna.review.list', { cursor: 'page-2' });
+    expect(listReviewQueuePage).toHaveBeenLastCalledWith('owner', { after: 'page-2' });
+    expect((await call('tanduna.review.list', { cursor: 7 })).isError).toBe(true);
+    expect((await call('tanduna.review.list', { page: 2 })).isError).toBe(true);
   });
 
   it('changes one thing about a project per update', async () => {
