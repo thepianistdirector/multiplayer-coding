@@ -446,6 +446,18 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(await readyNotices()).toBe(1);
   });
 
+  it('keeps the old pass out of the queue when a slower pass saves over a newer push', async () => {
+    await push(pull());
+    const rows = store();
+    // A pass read GitHub before the push; the push is recorded; then that pass saves what it read.
+    const stale = (await rows.findPull(REPO, 7))!;
+    await rows.requestPull(stale, Date.now(), false, HEAD_B);
+    expect(await rows.savePull(stale)).toBe(true);
+
+    expect(await rows.findPull(REPO, 7)).toMatchObject({ headSha: HEAD_A, evaluatedSha: HEAD_A, status: 'PASSED', publishState: 'PUBLISHED' });
+    expect(await offered()).toEqual([]);
+  });
+
   it('offers a pass for review only once GitHub shows its check', async () => {
     const facts = pull();
     gate.putPullRequest(facts);
