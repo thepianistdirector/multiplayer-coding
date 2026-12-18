@@ -7,8 +7,8 @@ export interface PublicQuest {
   task: ListedTask;
   /** Specific exclusions still apply when the allowed paths cover the repository. */
   prohibitedPaths: readonly string[];
-  /** The quest's saved Gauntlet size class, or null when no Gauntlet rules are saved. */
-  sizeClass: GauntletSizeClass | null;
+  /** The quest's Gauntlet size class: the saved one, or the default when no Gauntlet rules are saved. */
+  sizeClass: GauntletSizeClass;
 }
 
 export interface PublicQuestQuery {
@@ -18,7 +18,7 @@ export interface PublicQuestQuery {
   available: boolean;
   /** Only quests of projects in this category; '' or absent matches every one. */
   category?: string;
-  /** Only quests whose saved Gauntlet size class is this one; '' or absent matches every one. */
+  /** Only quests whose Gauntlet size class, saved or default, is this one; '' or absent matches every one. */
   size?: GauntletSizeClass | '';
   limit: number;
   offset: number;

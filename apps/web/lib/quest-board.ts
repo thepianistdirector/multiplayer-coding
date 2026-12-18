@@ -1,7 +1,7 @@
 import type { AppContract, PublicQuest } from '@multiplayer/server';
 import { cachedPublicRead } from './public-read-cache';
 
-/** One quest on the board: an open, publicly readable task, its project and its saved size class. */
+/** One quest on the board: an open, publicly readable task, its project and its size class. */
 export type QuestBoardEntry = PublicQuest;
 
 /** The Gauntlet size classes a contributor can filter by; '' is every size. */
@@ -13,7 +13,7 @@ export type QuestBoardFilters = {
   category: string;
   /** Only quests a contributor can claim now. */
   unclaimed: boolean;
-  /** Only quests whose saved size class is this one; '' shows every quest, sized or not. */
+  /** Only quests whose size class, saved or default, is this one; '' shows every quest. */
   size: QuestSize | '';
   /** Which page of the matches, from 1. */
   page: number;
