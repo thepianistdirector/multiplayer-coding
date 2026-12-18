@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import type { TaskModelRequirement } from '@multiplayer/server';
-import { createTestApp, type TestApp } from '../../../packages/server/tests/helpers/test-app';
+import { connectTestRepository, createTestApp, type TestApp } from '../../../packages/server/tests/helpers/test-app';
 import { QuestBoard } from '../components/tanduna/QuestBoard';
 import { QUEST_PAGE_SIZE, boardForDisplay, loadQuestBoard, type QuestBoardFilters } from '../lib/quest-board';
 
@@ -38,6 +38,7 @@ describe('quest board model instructions', () => {
     app = await createTestApp();
     await app.createSeedUser({ id: 'owner', email: 'owner@local.test', username: 'owner', displayName: 'Owner', password: 'password123' });
     projectId = (await app.createSeedProject('owner', { name: 'Model quests', slug: SLUG, tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' })).id;
+    await connectTestRepository(projectId, 'owner');
   });
 
   async function publish(title: string, requirement: TaskModelRequirement | null): Promise<string> {
