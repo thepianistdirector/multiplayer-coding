@@ -61,7 +61,7 @@ test.describe('a first contribution, from the board to a claim and back', () => 
       await expect(page).toHaveURL(new RegExp(`${questPath}$`));
       await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
       const signIn = page.getByRole('link', { name: 'Sign in to claim it' });
-      await expect(signIn).toBeInViewport();
+      await expect(signIn).toBeInViewport({ ratio: 1 });
       await expect(signIn).toHaveAttribute(
         'href',
         `/auth/sign-in?next=${encodeURIComponent(questPath)}`,
@@ -72,7 +72,7 @@ test.describe('a first contribution, from the board to a claim and back', () => 
       await signInHere(page, CONTRIBUTOR);
       await expect(page).toHaveURL(new RegExp(`${questPath}$`));
       const claim = page.getByRole('button', { name: claimLabel, exact: true });
-      await expect(claim).toBeInViewport();
+      await expect(claim).toBeInViewport({ ratio: 1 });
 
       // Claiming joins the project and says what to do next.
       await claim.click();
