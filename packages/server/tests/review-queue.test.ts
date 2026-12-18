@@ -251,6 +251,8 @@ describe('review queue and Gauntlet notices', () => {
       [busy.id],
     );
     await eligible('gpr_b', busy.id, 'conn_busy', '4343', busyTask.id, 120, 10);
+    // The head that closes the first page carries every mark a row id may hold: its cursor must still be accepted.
+    await testQuery("UPDATE gauntlet_pulls SET id = 'gpr_q100.a:b-c' WHERE id = 'gpr_q100'");
 
     const walk = async (userId: string, scope?: string) => {
       const seen: string[] = [];
