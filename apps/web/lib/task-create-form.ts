@@ -1,4 +1,4 @@
-import type { TaskRevisionFields } from '@multiplayer/domain';
+import { GAUNTLET_DEFAULT_SIZE_CLASS, GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES, type GauntletSizeClass, type TaskRevisionFields } from '@multiplayer/domain';
 
 export const TASK_CREATE_FIELDS = ['title', 'goal', 'body', 'acceptanceCriteria', 'allowedPaths', 'prohibitedPaths', 'requiredCommands', 'sizeClass'] as const;
 export type TaskCreateField = (typeof TASK_CREATE_FIELDS)[number];
@@ -31,6 +31,24 @@ function lines(value: string): string[] {
   return value.split(/\r\n?|\n/).map((line) => line.trim()).filter(Boolean);
 }
 
+type TextField = 'title' | 'goal' | 'body';
+export type TaskCreateBrief = Record<TextField, string> & Record<Exclude<TaskCreateField, TextField | 'sizeClass'>, string[]>
+  & { sizeClass: GauntletSizeClass; budget: number };
+
+/**
+ * The entries as a contributor would receive them: the one reading that both submission and the
+ * preview use, so they trim and split lines alike. It validates nothing and never throws.
+ */
+export function taskCreateBrief(values: TaskCreateValues): TaskCreateBrief {
+  const sizeClass = GAUNTLET_SIZE_CLASSES.find((size) => size === values.sizeClass) ?? GAUNTLET_DEFAULT_SIZE_CLASS;
+  return {
+    title: values.title.trim(), goal: values.goal, body: values.body,
+    acceptanceCriteria: lines(values.acceptanceCriteria), allowedPaths: lines(values.allowedPaths),
+    prohibitedPaths: lines(values.prohibitedPaths), requiredCommands: lines(values.requiredCommands),
+    sizeClass, budget: GAUNTLET_SIZE_BUDGETS[sizeClass],
+  };
+}
+
 /**
  * `repositoryId` is the project's connected repository (its Tanduna connection id), read on the
  * server at submit time. The Gauntlet only treats a pull request as this quest's when the quest
@@ -53,18 +71,13 @@ export function validateTaskCreateValues(values: TaskCreateValues, repositoryId:
     }
   }
   if (errors.length) return { ok: false, errors };
+  const { sizeClass: _sizeClass, budget: _budget, ...brief } = taskCreateBrief(values);
   return {
     ok: true,
     fields: {
-      title: values.title.trim(),
-      goal: values.goal,
-      body: values.body,
-      acceptanceCriteria: lines(values.acceptanceCriteria),
+      ...brief,
       repositoryId,
       baseSha: null,
-      allowedPaths: lines(values.allowedPaths),
-      prohibitedPaths: lines(values.prohibitedPaths),
-      requiredCommands: lines(values.requiredCommands),
       networkPolicy: 'none',
       secretScope: [],
       maxExecutionPermissions: ['workspace-write'],

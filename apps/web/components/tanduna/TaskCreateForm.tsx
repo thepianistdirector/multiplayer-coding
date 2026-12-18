@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { guardFormAction } from '../../lib/conversation-form';
 import {
-  TASK_CREATE_LIMITS, emptyTaskCreateValues, readTaskCreateValues, taskCreateUncertain,
+  TASK_CREATE_LIMITS, emptyTaskCreateValues, readTaskCreateValues, taskCreateBrief, taskCreateUncertain,
   type TaskCreateField, type TaskCreateState, type TaskCreateValues,
 } from '../../lib/task-create-form';
 import { SubmitButton } from './SubmitButton';
 import { Icon } from './Icon';
 import { plural } from './labels';
+import { QuestBriefPreview } from './QuestBriefPreview';
 import styles from './QuestEditor.module.css';
 
 type TaskCreateAction = (state: TaskCreateState, formData: FormData) => Promise<TaskCreateState>;
@@ -27,17 +28,12 @@ const FIELDS: { field: TaskCreateField; label: string; hint?: string; rows?: num
 
 const REQUIRED = FIELDS.filter(({ optional }) => !optional);
 
-function countLines(value: string) {
-  return value.split(/\r\n?|\n/).filter((line) => line.trim()).length;
-}
-
 /** A local reading of the form. No server call, Markdown fetching or validation on each keystroke. */
 function QuestSummary({ values }: { values: TaskCreateValues }) {
   const remaining = REQUIRED.filter(({ field }) => !values[field].trim());
-  const size = GAUNTLET_SIZE_CLASSES.find((candidate) => candidate === values.sizeClass) ?? GAUNTLET_DEFAULT_SIZE_CLASS;
-  const commands = countLines(values.requiredCommands);
-  const allowed = countLines(values.allowedPaths);
-  const excluded = countLines(values.prohibitedPaths);
+  // Counted from the reading that submission and the full preview share.
+  const brief = taskCreateBrief(values);
+  const [commands, allowed, excluded] = [brief.requiredCommands.length, brief.allowedPaths.length, brief.prohibitedPaths.length];
 
   return (
     <aside className={styles.summary} aria-labelledby="quest-summary-title">
@@ -46,8 +42,8 @@ function QuestSummary({ values }: { values: TaskCreateValues }) {
         <strong>{values.title.trim() || 'Untitled quest'}</strong>
         {values.goal.trim() ? <p>{values.goal}</p> : null}
         <ul>
-          <li>Size {size} · {GAUNTLET_SIZE_BUDGETS[size]} lines</li>
-          <li>{plural(countLines(values.acceptanceCriteria), 'criterion', 'criteria')}</li>
+          <li>Size {brief.sizeClass} · {brief.budget} lines</li>
+          <li>{plural(brief.acceptanceCriteria.length, 'criterion', 'criteria')}</li>
           <li>{commands ? plural(commands, 'proof command') : 'Manual check'}</li>
           {allowed ? <li>{plural(allowed, 'allowed path')}</li> : null}
           {excluded ? <li>{plural(excluded, 'excluded path')}</li> : null}
@@ -153,6 +149,7 @@ export function TaskCreateForm({
         </fieldset>
       </fieldset>
       <QuestSummary values={values} />
+      <QuestBriefPreview values={values} slug={slug} repository={repository} fields={FIELDS} />
       <fieldset disabled={pending} className={styles.finish}>
         <legend className="sr-only">Save or publish</legend>
         <h2>Before publishing</h2>
