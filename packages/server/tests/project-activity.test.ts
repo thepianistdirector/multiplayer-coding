@@ -88,14 +88,17 @@ describe('recent activity on a public project card', () => {
     await testQuery(
       `INSERT INTO gauntlet_pulls
          (id,provider,provider_repository_id,pull_number,project_id,connection_id,task_id,title,html_url,pull_state,draft,
-          head_sha,author_login,status,checks,requested_at,evaluated_at,evaluated_sha,publish_state,created_at,updated_at)
+          head_sha,author_login,status,checks,requested_at,evaluated_at,evaluated_sha,publish_state,check_run_id,check_run_sha,
+          published_at,created_at,updated_at)
        SELECT 'extra_'||i,'github','4242',i,$1,'conn_activity',
          CASE WHEN i=6 THEN $4::text WHEN i=7 THEN NULL WHEN i=2 THEN $2::text ELSE $3::text END,
          'Pull '||i,'https://github.com/octo/activity/pull/'||i,
          CASE i WHEN 2 THEN 'merged' WHEN 3 THEN 'closed' ELSE 'open' END,false,
          $5::text,CASE WHEN i=3 THEN NULL WHEN i=2 THEN 'ANNA' WHEN i>5 THEN 'Unpublished' ELSE 'ben' END,
          'PASSED','[{"key":"ci","status":"pass","summary":"CI passed.","details":[]}]'::jsonb,1,$6::bigint,
-         CASE WHEN i=5 THEN repeat('b',40) ELSE $5::text END,'NONE',1,1 FROM generate_series(2,7) AS i`,
+         CASE WHEN i=5 THEN repeat('b',40) ELSE $5::text END,
+         -- GitHub confirmed each check run: an unconfirmed pass is never counted as reviewable.
+         'PUBLISHED',i::text,$5::text,$6::bigint,1,1 FROM generate_series(2,7) AS i`,
       [projectId, first.id, second.id, hidden.id, head, START + HOUR],
     );
     const expected = {
