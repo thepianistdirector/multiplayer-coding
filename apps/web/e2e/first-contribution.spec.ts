@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Sign-in allows ten attempts per account every five minutes and the other specs spend most of
-// bob's, so this journey uses two seeded accounts that no other browser test signs in with.
+// Sign-in allows ten attempts per account every five minutes, counted over the whole suite.
 // alice owns Pixel Commons; the reviewer belongs to another project and has to join this one.
+// account-return.spec.ts signs in with both as well (alice four times, the reviewer twice), so
+// with the one and two sign-ins here they end at five and four. The other specs spend eight of
+// bob's. No other browser test touches Pixel Commons, a claim or the reviewer's Home.
 const MAINTAINER = 'alice@local.test';
 const CONTRIBUTOR = 'reviewer@local.test';
 const TITLE = 'Paint the first shared tile';
