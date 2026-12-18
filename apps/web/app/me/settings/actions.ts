@@ -22,7 +22,7 @@ import { getPublicProfile } from '../../../lib/scoped';
  * `saved` is returned only with the persisted public projection the server handed back.
  */
 export async function saveProfileAction(_previous: ProfileActionState, formData: FormData): Promise<ProfileActionState> {
-  const user = await requireActor();
+  const user = await requireActor(PROFILE_SETTINGS_PATH);
   const app = await getApp();
   const result = await runProfileSave(app, user.id, formData, PROFILE_DETAILS_LIMITS);
   if (result.status === 'saved') {
@@ -34,7 +34,7 @@ export async function saveProfileAction(_previous: ProfileActionState, formData:
 
 /** A fresh read of the saved profile, for comparing a kept draft after an unconfirmed or refused save. */
 export async function readProfileAction(): Promise<ProfileReadState> {
-  const user = await requireActor();
+  const user = await requireActor(PROFILE_SETTINGS_PATH);
   const app = await getApp();
   try {
     return { status: 'loaded', profile: fromPublicProfile(await getPublicProfile(app, user.username)) };

@@ -98,6 +98,6 @@ describe('review page', () => {
 
   it('asks a signed-out visitor to sign in', async () => {
     mock.app.mockResolvedValue(await createSeededTestApp());
-    expect(await page(null)).toContain('href="/auth/sign-in"');
+    expect(await page(null)).toContain('href="/auth/sign-in?next=%2Freview"');
   });
 });

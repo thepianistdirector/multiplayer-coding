@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { DEMO_PASSWORD } from '@multiplayer/server';
 import { AuthShell, accountContext, readAuthMode } from '../../../components/tanduna/AuthShell';
 import { AuthSignInForm, type DemoAccount } from '../../../components/tanduna/AuthSignInForm';
-import { afterAuthDestination, authReturnPath } from '../../../lib/auth-return';
+import { afterAuthDestination, authReturnPath, isAccountReturn } from '../../../lib/auth-return';
 import { currentActor } from '../../../lib/actor';
 import { ClerkAuthPanel } from '../../../components/tanduna/ClerkAuthPanel';
 
@@ -88,7 +88,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       {params.notice === 'signed-out' ? (
         <p role="status" className="td-notice mb-5">You’re signed out.</p>
       ) : null}
-      {next ? <div className="td-notice mb-5"><p>Continue where you left off. <Link href={next}>Back</Link></p><Link href="/auth/sign-in" className="td-link">Continue without returning</Link></div> : null}
+      {next ? <div className="td-notice mb-5"><p>Continue where you left off.{isAccountReturn(next) ? null : <> <Link href={next}>Back</Link></>}</p><Link href="/auth/sign-in" className="td-link">Continue without returning</Link></div> : null}
       <AuthSignInForm nextPath={next} demoAccounts={localReviewAccounts()} />
     </AuthShell>
   );

@@ -1,3 +1,4 @@
+import { GAUNTLET_DEFAULT_SIZE_CLASS } from '@multiplayer/domain';
 import type { ProjectTaskPage, TaskPageRequest } from '../task-list-page.js';
 import { decodeTaskCursor, normalizeTaskPage, taskPageNavigation } from '../task-list-page.js';
 import { toTaskSummary } from '../query-types.js';
@@ -270,7 +271,7 @@ export function searchPublicQuests(ctx: PgContext, query: PublicQuestQuery): Pro
              WHERE jsonb_typeof(path.value) = 'string' AND strpos(lower(path.value #>> '{}'), lower($1)) > 0))
          AND (NOT $2::boolean OR r.id IS NOT NULL)
          AND ($3::text = '' OR p.category = $3)
-         AND ($4::text = '' OR EXISTS (SELECT 1 FROM quest_gauntlet_settings s WHERE s.task_id = t.id AND s.size_class = $4))
+         AND ($4::text = '' OR ${questSizeClass('(SELECT s.size_class FROM quest_gauntlet_settings s WHERE s.task_id = t.id)')} = $4)
      ), page AS (
        SELECT *, row_number() OVER (PARTITION BY project_id,held ORDER BY created_at,id COLLATE "C") AS place
        FROM matches
@@ -279,14 +280,14 @@ export function searchPublicQuests(ctx: PgContext, query: PublicQuestQuery): Pro
      )
      SELECT totals.total, ${TASK_SUMMARY_COLUMNS}, page.quest_available,
             p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category,
-            t.fields->'prohibitedPaths' AS quest_prohibited_paths, g.size_class AS quest_size_class
+            t.fields->'prohibitedPaths' AS quest_prohibited_paths, ${questSizeClass('g.size_class')} AS quest_size_class
      FROM (SELECT count(*) AS total FROM matches) totals
      LEFT JOIN page ON true
      LEFT JOIN tasks t ON t.id=page.id AND t.project_id=page.project_id
      LEFT JOIN projects p ON p.id=page.project_id
      LEFT JOIN quest_gauntlet_settings g ON g.task_id=t.id
      ORDER BY page.held,page.place,page.name COLLATE "C",page.project_id COLLATE "C"`,
-      [query.q, query.available, query.category ?? '', query.size ?? '', query.limit, query.offset],
+      [query.q, query.available, query.category ?? '', query.size ?? '', query.limit, query.offset, GAUNTLET_DEFAULT_SIZE_CLASS],
     );
     const total = Number(result.rows[0]!.total);
     if (result.rows[0]!.id == null) return { total, quests: [] };
@@ -308,6 +309,11 @@ export function getPublicQuestFacets(ctx: PgContext): Promise<PublicQuestFacets>
 }
 
 const PUBLIC_OPEN = "p.visibility = 'PUBLIC' AND t.status NOT IN ('DONE', 'CANCELLED')";
+/**
+ * A quest's size class as its page states it: the saved one, or the Gauntlet's default ($7) when no
+ * rules are saved. The filter and the card read it here, so a quest is in exactly one size.
+ */
+const questSizeClass = (saved: string) => `COALESCE(${saved}, $7::text)`;
 const CLAIMED = "(t.claim IS NOT NULL AND t.claim <> 'null'::jsonb)";
 
 async function publicQuestRows(tx: PoolClient, records: Record<string, unknown>[]): Promise<PublicQuest[]> {
@@ -326,6 +332,6 @@ async function publicQuestRows(tx: PoolClient, records: Record<string, unknown>[
       ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
     },
     prohibitedPaths: textList(row.quest_prohibited_paths),
-    sizeClass: row.quest_size_class === null ? null : (String(row.quest_size_class) as PublicQuest['sizeClass']),
+    sizeClass: String(row.quest_size_class) as PublicQuest['sizeClass'],
   }));
 }

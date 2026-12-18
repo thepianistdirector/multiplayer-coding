@@ -25,6 +25,12 @@ export function accountContext(next: string | null, joining = false) {
   if (next && /^\/projects\/[^/]+\/settings$/.test(next)) {
     return { title: 'Open project settings', lede: 'Opening these settings requires permission to manage the project.' };
   }
+  if (next === '/me/settings') {
+    return { title: 'Open profile settings', lede: 'Your profile and your GitHub link open after you sign in.' };
+  }
+  if (next === '/review') {
+    return { title: 'Open your review queue', lede: 'Pull requests that passed the Gauntlet in your projects open after you sign in.' };
+  }
   if (next) {
     return {
       title: 'Continue to the project',
