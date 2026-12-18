@@ -145,8 +145,13 @@ export interface AppContract {
   getPublicQuestRecords(username: string): Promise<import('./gauntlet.js').PublicQuestRecord[]>;
   /** The quests a person's claim sits on and that they can still read, open work first, newest claim first; at most 50. */
   listClaimedQuests(userId: string): Promise<import('./gauntlet.js').ClaimedQuest[]>;
-  /** Up to 100 passing, open pulls. A project filter can only narrow the viewer's queue. */
+  /** The first page of listReviewQueuePage: up to 100 passing, open pulls. A project filter can only narrow the viewer's queue. */
   listReviewQueue(userId: string, projectId?: string): Promise<import('./gauntlet.js').ReviewQueueItem[]>;
+  /**
+   * One page of the same queue, longest wait first. `after` is the nextCursor of the page before; a cursor this
+   * server did not issue is refused (INVALID_INPUT). A pull request that stops being reviewable simply leaves.
+   */
+  listReviewQueuePage(userId: string, options?: { projectId?: string; after?: string | null }): Promise<import('./gauntlet.js').ReviewQueuePage>;
   /** All reviewable pulls across projects this person maintains, before the display limit. */
   countReviewQueue(userId: string): Promise<number>;
   /** Maintainers (task.create) set the quest's size class or line budget; null restores the default. */

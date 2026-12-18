@@ -210,6 +210,15 @@ export interface ReviewQueueItem {
   };
 }
 
+/** The review queue hands out this many pull requests at a time. */
+export const REVIEW_QUEUE_PAGE_SIZE = 100;
+
+/** One page of the review queue, longest wait first. `nextCursor` is null on the last page. */
+export interface ReviewQueuePage {
+  items: ReviewQueueItem[];
+  nextCursor: string | null;
+}
+
 export interface ClaimedQuest {
   taskId: string;
   title: string;

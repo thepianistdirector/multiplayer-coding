@@ -815,17 +815,19 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.review.list',
       title: 'Pull requests waiting for review',
-      description: 'Pull requests that passed the Gauntlet and are waiting for review in the projects you maintain, longest wait first (up to 100). Review and merge them on GitHub; merging one normally closes its quest. If a quest stays open after the merge, mark it done with tanduna.quests.update.',
-      inputSchema: objectSchema({}),
+      description: 'Pull requests that passed the Gauntlet and are waiting for review in the projects you maintain, longest wait first, 100 per page. Pass nextCursor back as cursor for the next page; null means there are no more. Review and merge them on GitHub; merging one normally closes its quest. If a quest stays open after the merge, mark it done with tanduna.quests.update.',
+      inputSchema: objectSchema({ cursor: stringSchema('nextCursor from the previous page.', 300) }),
       annotations: readAnnotations,
     },
     mutates: false,
     async run({ app, actorId }, value) {
-      exactKeys(record(value), []);
-      const waiting = await app.listReviewQueue(actorId);
+      const input = record(value);
+      exactKeys(input, ['cursor']);
+      const page = await app.listReviewQueuePage(actorId, input.cursor === undefined ? {} : { after: nonNulText(input.cursor, 'cursor', 300) });
       // Keep the connector shape independent of the web queue and its check disclosures.
       return {
-        pullRequests: waiting.map((pull) => ({
+        nextCursor: page.nextCursor,
+        pullRequests: page.items.map((pull) => ({
           projectSlug: pull.projectSlug, projectName: pull.projectName, questId: pull.taskId, questTitle: pull.questTitle,
           pullNumber: pull.pullNumber, title: pull.title, htmlUrl: pull.htmlUrl, authorLogin: pull.authorLogin,
           changedLines: pull.changedLines, budget: pull.budget, passedAt: pull.passedAt,

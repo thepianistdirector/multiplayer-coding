@@ -220,6 +220,72 @@ describe('review queue and Gauntlet notices', () => {
     expect(JSON.stringify(await app.listReviewQueue('usr_bob'))).not.toMatch(/check_?run/i);
   });
 
+  it('pages through every eligible head once, oldest first, with tied pass times in a fixed order', async () => {
+    const eligible = (prefix: string, project: string, connection: string, repository: string, task: string, count: number, firstAt: number) =>
+      testQuery(
+        `INSERT INTO gauntlet_pulls (id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, title, html_url,
+           pull_state, draft, head_sha, author_login, status, checks, changed_lines, budget, evaluated_sha, requested_at, evaluated_at,
+           publish_state, check_run_id, check_run_sha, published_at, created_at, updated_at)
+         SELECT $1 || lpad(i::text, 3, '0'), 'github', $4, i, $2, $3, $5, 'Pull ' || i, 'https://github.com/octo/' || $1 || '/pull/' || i,
+           'open', false, $6, 'omar', 'PASSED', '[]', 40, 600, $6, 1, $7::bigint + i / 5, 'PUBLISHED', i::text, $6, 1, 1, 1
+           FROM generate_series(1, $8::int) AS i`,
+        [prefix, project, connection, repository, task, HEAD, firstAt, count],
+      );
+    // 250 eligible heads here, pass times tied in fives, behind 120 older ones in a project only usr_bob maintains.
+    await eligible('gpr_q', projectId, 'conn_queue', '4242', taskId, 250, 5000);
+    await pull(901, { draft: true });
+    await pull(902, { evaluated_sha: NEXT });
+    await pull(903, { publish_state: 'FAILED' });
+    const busy = await app.createSeedProject('usr_bob', {
+      name: 'Busy', slug: 'busy', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
+    });
+    const busyTask = await app.createTask('usr_bob', busy.id, {
+      title: 'Busy quest', goal: 'Goal', body: 'Body', acceptanceCriteria: ['Done'], repositoryId: null, baseSha: null,
+      allowedPaths: [], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none', secretScope: [],
+      maxExecutionPermissions: [], expectedArtifactType: null,
+    });
+    await testQuery(
+      `INSERT INTO repositories (id, project_id, provider, installation_id, provider_repository_id, repository_node_id, owner_provider_id,
+         owner_node_id, owner_login, name, full_name, html_url, default_branch, visibility, connected_by_user_id, created_at, refreshed_at)
+       VALUES ('conn_busy', $1, 'github', 1, '4343', 'R2', 'O', 'O', 'octo', 'busy', 'octo/busy', 'https://github.com/octo/busy', 'main', 'PUBLIC', 'usr_bob', 1, 1)`,
+      [busy.id],
+    );
+    await eligible('gpr_b', busy.id, 'conn_busy', '4343', busyTask.id, 120, 10);
+    // The head that closes the first page carries every mark a row id may hold: its cursor must still be accepted.
+    await testQuery("UPDATE gauntlet_pulls SET id = 'gpr_q100.a:b-c' WHERE id = 'gpr_q100'");
+
+    const walk = async (userId: string, scope?: string) => {
+      const seen: string[] = [];
+      const sizes: number[] = [];
+      let after: string | null = null;
+      do {
+        const page = await app.listReviewQueuePage(userId, { ...(scope ? { projectId: scope } : {}), after });
+        seen.push(...page.items.map((item) => `${item.projectSlug}#${item.pullNumber}`));
+        sizes.push(page.items.length);
+        after = page.nextCursor;
+      } while (after !== null);
+      return { seen, sizes };
+    };
+    const inOrder = (slug: string, count: number) => Array.from({ length: count }, (_, index) => `${slug}#${index + 1}`);
+
+    // The project's own queue is never crowded out by the busier project, and ties keep one order across pages.
+    const own = await walk('usr_bob', projectId);
+    expect(own.sizes).toEqual([100, 100, 50]);
+    expect(own.seen).toEqual(inOrder('queue', 250));
+    // Across projects: each head once, the oldest first.
+    const all = await walk('usr_bob');
+    expect(all.sizes).toEqual([100, 100, 100, 70]);
+    expect(all.seen).toEqual([...inOrder('busy', 120), ...inOrder('queue', 250)]);
+    // A maintainer of one project never pages into the other; an observer has no pages at all.
+    expect((await walk('usr_reviewer')).seen).toEqual(inOrder('queue', 250));
+    expect(await app.listReviewQueuePage('usr_observer', { projectId })).toEqual({ items: [], nextCursor: null });
+
+    // The first page is what the existing list returns, and a cursor this server never issued is refused.
+    expect((await app.listReviewQueue('usr_bob', projectId)).map((item) => item.pullNumber)).toEqual(Array.from({ length: 100 }, (_, index) => index + 1));
+    await expect(app.listReviewQueuePage('usr_bob', { after: 'not-a-cursor' })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    expect(await app.countReviewQueue('usr_bob')).toBe(370);
+  });
+
   it('still tells the author about a bounce before its check reaches GitHub', async () => {
     await linkGitHub('usr_observer');
     await pull(3, { status: 'BOUNCED', publish_state: 'FAILED', request_seq: 2, evaluated_seq: 1 });
