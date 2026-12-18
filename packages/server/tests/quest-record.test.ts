@@ -308,6 +308,12 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     ['a newer run than the stored one is on its commit', async () => void (await rewriteCheck({ existingCheckRunId: null }))],
     ['the answer to its check was never stored', () => owner("UPDATE gauntlet_pulls SET publish_state = 'PENDING', check_run_id = NULL, check_run_sha = NULL, published_at = NULL", [])],
     ['the stored verdict belongs to another quest', () => owner('UPDATE gauntlet_pulls SET task_id = $1', [taskIdB])],
+    ['the stored pull is open', () => owner("UPDATE gauntlet_pulls SET pull_state = 'open' WHERE pull_number = 7", [])],
+    ['the stored verdict is pending', () => owner("UPDATE gauntlet_pulls SET status = 'PENDING' WHERE pull_number = 7", [])],
+    ['the stored evaluation names another commit', () => owner('UPDATE gauntlet_pulls SET evaluated_sha = $1 WHERE pull_number = 7', ['b'.repeat(40)])],
+    ['the stored check names another commit', () => owner('UPDATE gauntlet_pulls SET check_run_sha = $1 WHERE pull_number = 7', ['b'.repeat(40)])],
+    ['the stored author changed', () => owner("UPDATE gauntlet_pulls SET author_provider_user_id = '900' WHERE pull_number = 7", [])],
+    ['only its repository went private', () => owner("UPDATE repositories SET visibility = 'PRIVATE' WHERE project_id = $1", [projectId])],
     ['its project went private', () => owner("UPDATE projects SET visibility = 'PRIVATE' WHERE id = $1", [projectId])],
     ['its quest was superseded', () => owner('UPDATE tasks SET supersession = $2::jsonb WHERE id = $1', [taskId, JSON.stringify({ supersededByTaskId: 'tsk_replacement000', reason: 'Re-planned' })])],
     ['its quest is no longer published through review', () => owner("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED', publication_id = NULL, proposal_id = NULL WHERE task_id = $1", [taskId])],
@@ -318,7 +324,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     gate.putPullRequest(facts);
     await deliver(event(facts, 'closed', true));
     const after = await stored();
-    expect(after.evidence.status).not.toBe('PASSED');
+    expect(after.evidence).toMatchObject({ status: 'BOUNCED', pull_state: 'merged', evaluated_sha: facts.headSha });
     expect(after.evaluatedSeq).toBe(after.requestSeq);
     expect(await app.getPublicQuestRecords('owner')).toEqual([]);
     await expectOneCredit(writes);
