@@ -8,7 +8,7 @@
 
 .editor > [role='alert'] { grid-column: 1 / -1; }
 
-.fields, .summary, .finish {
+.fields, .summary, .finish, .brief {
   display: grid;
   min-width: 0;
   margin: 0;
@@ -65,9 +65,38 @@
   text-decoration: none;
 }
 .remaining a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.brief { grid-column: 1; display: block; padding-block: 0; overflow-wrap: anywhere; }
+.brief summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding-block: 18px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.brief summary::-webkit-details-marker { display: none; }
+.brief summary:focus-visible { outline-offset: 6px; border-radius: var(--radius-control); }
+.brief summary strong { display: block; font: 640 19px/1.3 var(--font-display); color: var(--text-primary); }
+.brief summary svg { flex: none; }
+.brief[open] summary svg { transform: rotate(180deg); }
+.brief section { display: grid; gap: 8px; padding-block: 16px; border-top: 1px dashed var(--border-strong); }
+.brief h3 { margin: 0; font-size: 13px; font-weight: 640; color: var(--text-secondary); }
+.brief p, .brief ol, .brief ul { margin: 0; font-size: 14px; line-height: 1.6; }
+.brief ol, .brief ul { display: grid; gap: 6px; padding-left: 22px; }
+.brief ol { list-style: decimal; }
+.brief ul { list-style: disc; }
+.brief code { font: 13px/1.5 var(--font-mono); white-space: pre-wrap; }
+.brief section > a { justify-self: start; min-height: 24px; font-size: 13px; color: var(--accent-primary); }
+.briefText { white-space: pre-wrap; }
+.briefEmpty { color: var(--text-muted); }
 .finish { grid-column: 1; gap: 10px; }
 .finish p { margin: 0; line-height: 1.6; font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .finish > div { margin-top: 10px; }
+.finish p a, .brief p a { color: var(--accent-primary); text-decoration: underline; text-underline-offset: 3px; }
 
 @media (min-width: 901px) and (min-height: 720px) {
   .summary { position: sticky; top: 94px; }
@@ -81,6 +110,7 @@
 
 @media (max-width: 520px) {
   .fields, .finish { padding: 20px 16px; }
+  .brief { padding-inline: 16px; }
   .sizes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sizes label { display: grid; align-content: start; gap: 6px; font-size: 12px; padding: 10px; }
   .sizes label span { overflow-wrap: anywhere; }
