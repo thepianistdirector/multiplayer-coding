@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ReviewQueue } from '../../components/tanduna/ReviewQueue';
-import { AppFrame, SiteFrame } from '../../components/tanduna/Frame';
+import { AppFrame } from '../../components/tanduna/Frame';
+import { AuthShell } from '../../components/tanduna/AuthShell';
 import { Bar } from '../../components/tanduna/LocationBar';
 import { currentActor } from '../../lib/actor';
 import { authReturnEntry } from '../../lib/auth-return';
@@ -15,20 +16,18 @@ export const metadata: Metadata = { title: 'Review · Tanduna' };
 export default async function ReviewPage() {
   const user = await currentActor();
   if (!user) {
+    // The account screens' shell, not the site frame: the frame's own account links cannot carry the way back.
     return (
-      <SiteFrame viewer={null}>
-        <main className="td-page">
-          <div className="max-w-lg">
-            <h1 className="td-title !text-[24px] !leading-[30px]">Sign in to review</h1>
-            <p className="td-sub">Pull requests that passed the Gauntlet in your projects wait here.</p>
-            <div className="td-form-actions mt-5">
-              <Link href={authReturnEntry('/auth/sign-in', '/review')} className="td-btn td-btn-primary">
-                Sign in
-              </Link>
-            </div>
-          </div>
-        </main>
-      </SiteFrame>
+      <AuthShell title="Sign in to review" lede="Pull requests that passed the Gauntlet in your projects wait here.">
+        <div className="td-form-actions mt-7 justify-center">
+          <Link href={authReturnEntry('/auth/sign-in', '/review')} className="td-btn td-btn-hero">
+            Sign in
+          </Link>
+          <Link href={authReturnEntry('/auth/sign-up', '/review')} className="td-btn td-btn-lg">
+            Create account
+          </Link>
+        </div>
+      </AuthShell>
     );
   }
   const app = await getApp();

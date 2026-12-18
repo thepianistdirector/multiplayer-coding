@@ -20,12 +20,16 @@ async function signInHere(page: Page, email: string) {
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const entryWith = (entry: '/auth/sign-in' | '/auth/sign-up', destination: string) =>
   `${entry}?next=${encodeURIComponent(destination)}`;
-const signInWith = (destination: string) => new RegExp(`${escaped(entryWith('/auth/sign-in', destination))}$`);
-const signUpWith = (destination: string) => new RegExp(`${escaped(entryWith('/auth/sign-up', destination))}$`);
+const signInWith = (destination: string) =>
+  new RegExp(`${escaped(entryWith('/auth/sign-in', destination))}$`);
+const signUpWith = (destination: string) =>
+  new RegExp(`${escaped(entryWith('/auth/sign-up', destination))}$`);
 
 /** Every address into sign-in or sign-up in the document, shown or not: header, menu, body and footer. */
 const accountLinks = (page: Page) =>
-  page.locator('a[href^="/auth/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+  page
+    .locator('a[href^="/auth/"]')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
 
 for (const viewport of viewports) {
   test.describe(`signing in returns to the page you asked for (${viewport.name})`, () => {
