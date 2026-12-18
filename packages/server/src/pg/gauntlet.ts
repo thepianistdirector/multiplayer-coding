@@ -476,7 +476,8 @@ export async function countReviewQueue(ctx: PgContext, userId: string): Promise<
 }
 
 // A page ends at the wait and row id of its last pull request; the next one starts strictly after that pair.
-const QUEUE_CURSOR = /^(\d{1,16})-([A-Za-z0-9_]{1,200})$/;
+// The id part is the table's own rule for gauntlet_pulls.id, so every row can close a page.
+const QUEUE_CURSOR = /^(\d{1,16})-([A-Za-z0-9][A-Za-z0-9._:-]{0,199})$/;
 
 function queueStart(after: string | null | undefined): [number, string] | [null, null] {
   if (after === null || after === undefined) return [null, null];
