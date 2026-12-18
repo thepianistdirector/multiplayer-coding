@@ -2,7 +2,7 @@ import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GAUNTLET_DEFAULT_SIZE_CLASS, GAUNTLET_SIZE_BUDGETS, type TaskRevisionFields } from '@multiplayer/domain';
-import { createTestApp, testQuery, type TestApp } from '../../../packages/server/tests/helpers/test-app';
+import { connectTestRepository, createTestApp, testQuery, type TestApp } from '../../../packages/server/tests/helpers/test-app';
 import { QuestBoard } from '../components/tanduna/QuestBoard';
 import { boardForDisplay, loadQuestBoard, questFilterHref, readQuestFilters, type QuestBoardFilters } from '../lib/quest-board';
 
@@ -25,6 +25,7 @@ describe('quest board size filter', () => {
     app = await createTestApp();
     await app.createSeedUser({ id: 'owner', email: 'owner@local.test', username: 'owner', displayName: 'Owner', password: 'password123' });
     const project = await app.createSeedProject('owner', { name: 'Sized quests', slug: SLUG, tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+    await connectTestRepository(project.id, 'owner');
     for (const name of Object.keys(ids) as (keyof typeof ids)[]) {
       const task = await app.createTask('owner', project.id, fields(`Quest ${name}`));
       ids[name] = task.id;

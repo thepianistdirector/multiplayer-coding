@@ -86,9 +86,14 @@ describe('a quest from a GitHub issue', () => {
   });
 
   it('is not offered without a public repository', async () => {
+    const hidden = await render(fakeApp({ getProjectRepositoryConnection: vi.fn(async () => ({ id: 'repo_1', fullName: 'octo/parser', visibility: 'PRIVATE' })) }), { from: 'issues' });
+    expect(hidden).not.toContain('from=issues');
+    expect(hidden).toContain('Publish quest');
+    // With no repository at all the quest can only be saved as a draft.
     const html = await render(fakeApp({ getProjectRepositoryConnection: vi.fn(async () => null) }), { from: 'issues' });
     expect(html).not.toContain('from=issues');
-    expect(html).toContain('Publish quest');
+    expect(html).not.toContain('Publish quest');
+    expect(html).toContain('Save draft');
   });
 
   it.each([

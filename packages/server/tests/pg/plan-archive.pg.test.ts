@@ -7,6 +7,7 @@ import type { AppContract } from '../../src/contract.js';
 import * as ids from '../../src/ids.js';
 import { prepareTaskPlanningFixture } from '../helpers/task-planning-fixture.js';
 import { insertUser, openPgHarness, PG_ENABLED, projectInput, resetHarness, type PgHarness } from './harness.js';
+import { connectTestRepository } from '../helpers/test-app.js';
 
 const removed = [
   'createProposal', 'updateProposalAnalysis', 'openVote', 'vote', 'decideProposal',
@@ -43,6 +44,7 @@ describe.skipIf(!PG_ENABLED)('the shipping quest publisher and historical plans'
   it('publishes, lists, claims and reads the brief without creating any poll or plan rows', async () => {
     await seedApp(app);
     const project = await app.getProjectBySlug('neon-colony', 'usr_bob');
+    await connectTestRepository(project.id, 'usr_bob');
     const task = await app.createTask('usr_bob', project.id, fields, { sizeClass: 'S', publish: true });
     const visible = await app.searchPublicQuests({ q: fields.title, available: true, limit: 10, offset: 0 });
     expect(visible.quests.map(q => q.task.id)).toContain(task.id);

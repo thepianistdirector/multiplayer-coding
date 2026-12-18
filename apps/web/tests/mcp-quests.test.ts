@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type AppContract, type User } from '@multiplayer/server';
-import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
+import { connectTestRepository, createTestApp } from '../../../packages/server/tests/helpers/test-app';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
 import { loadQuestBoard, readQuestFilters } from '../lib/quest-board';
@@ -46,6 +46,7 @@ async function fixture() {
   const project = await app.createSeedProject('owner', {
     name: 'Parser', slug: 'parser', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
   });
+  await connectTestRepository(project.id, 'owner');
   return { app, project, owner: as(app, 'owner'), newcomer: as(app, 'newcomer') };
 }
 

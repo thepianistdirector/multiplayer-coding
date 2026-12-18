@@ -27,7 +27,8 @@ export async function createQuestAction(_previous: TaskCreateState, formData: Fo
     (error: unknown) => ({ ok: false as const, error }),
   );
   if (!created.ok) {
-    if (isDomainError(created.error) && created.error.code === 'INVALID_INPUT') {
+    // A refused publication (no connected repository) saves nothing; the form keeps what was typed.
+    if (isDomainError(created.error) && (created.error.code === 'INVALID_INPUT' || created.error.details.reason === 'repository-missing')) {
       return { status: 'rejected', values, message: created.error.message };
     }
     throw created.error;

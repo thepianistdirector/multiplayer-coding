@@ -190,7 +190,7 @@ const taskFieldsSchema = objectSchema(
     acceptanceCriteria: {
       type: 'array', minItems: 1, items: stringSchema('One falsifiable acceptance criterion.', 2_000),
     },
-    repositoryId: nullableStringSchema('Saved Tanduna repository identifier, or null.', 500),
+    repositoryId: nullableStringSchema('The project’s repository.connectionId from tanduna.projects.get, or null. Never a GitHub repository ID. A draft may keep null; publication saves the connected repository in its place and refuses any other value.', 500),
     baseSha: nullableStringSchema('Saved base commit, or null.', 200),
     allowedPaths: { type: 'array', items: stringSchema('Allowed repository path.', 2_000) },
     prohibitedPaths: { type: 'array', items: stringSchema('Excluded repository path.', 2_000) },
@@ -377,7 +377,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.get',
       title: 'Read a Tanduna project',
-      description: `Read one visible project with its campaign, members, repository, images and roadmap. membershipRole is your direct role on this project or null if you have no direct membership. It does not confirm write access. Check capabilities.questPlan. Pass questPlan: {} for the version and editable quests, or questPlan with expectedVersion and edits for a read-only preview. Roles include ${PROJECT_ROLES.join(', ')}. Image 0 is the discovery cover. Use roadmap.updatedAt as expectedUpdatedAt to replace the roadmap with tanduna.projects.update. Use repository.connectionId for a quest’s fields.repositoryId. The repository is null if none is connected.`,
+      description: `Read one visible project with its campaign, members, repository, images and roadmap. membershipRole is your direct role on this project or null if you have no direct membership. It does not confirm write access. Check capabilities.questPlan. Pass questPlan: {} for the version and editable quests, or questPlan with expectedVersion and edits for a read-only preview. Roles include ${PROJECT_ROLES.join(', ')}. Image 0 is the discovery cover. Use roadmap.updatedAt as expectedUpdatedAt to replace the roadmap with tanduna.projects.update. Use repository.connectionId for a quest’s fields.repositoryId. The repository is null if none is connected, and then no quest can be published.`,
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), questPlan: planRead }, ['projectSlug']),
       annotations: readAnnotations,
     },
@@ -530,14 +530,14 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.create',
       title: 'Create a Tanduna project',
-      description: 'Create one project atomically with a previously authorized GitHub repository. Take repositoryCandidateId from repositoryCandidates in tanduna.me.get; when that list is empty, the person authorizes a repository at /new. Browser uploads may supply only existing ordered media IDs; binary data is not accepted here.',
+      description: 'Create one project atomically with a previously authorized GitHub repository. Take repositoryCandidateId from repositoryCandidates in tanduna.me.get; when that list is empty, the person authorizes a repository at /new. The result’s repository.connectionId is what a quest’s fields.repositoryId takes; repository.providerRepositoryId is GitHub’s own ID and is never sent back. Browser uploads may supply only existing ordered media IDs; binary data is not accepted here.',
       inputSchema: objectSchema(
         {
           name: stringSchema('Project name.', 200),
           projectSlug: stringSchema(`Address of the new project: lowercase letters and numbers joined by single dashes, at most ${PROJECT_SLUG_MAX} characters.`, PROJECT_SLUG_MAX),
           tagline: stringSchema('Short project promise.', 500),
           descriptionMarkdown: stringSchema('Project description in Markdown.', 100_000),
-          visibility: { type: 'string', enum: ['PUBLIC', 'UNLISTED', 'PRIVATE'] },
+          visibility: { type: 'string', enum: ['PUBLIC', 'UNLISTED', 'PRIVATE'], description: 'PUBLIC lists the project and puts its published quests on the quest board. UNLISTED and PRIVATE keep both off them. The Gauntlet only confirms quests of PUBLIC projects: it fails a pull request that names a quest of an UNLISTED or PRIVATE project, so maintainers review those without it.' },
           kind: { type: 'string', enum: ['OPEN_SOURCE', 'PRIVATE_COMMERCIAL'] },
           licenseSpdx: nullableStringSchema('Observed SPDX license, or null when not recorded.', 100),
           category: stringSchema('Project category.', 100),
@@ -576,9 +576,10 @@ const tools: RegisteredTool[] = [
       return {
         project: created.project,
         repository: {
-          id: created.repository.id,
+          // The same name tanduna.projects.get uses; a quest's fields.repositoryId takes this value.
+          connectionId: created.repository.id,
           provider: created.repository.provider,
-          repositoryId: created.repository.providerRepositoryId,
+          providerRepositoryId: created.repository.providerRepositoryId,
           fullName: created.repository.fullName,
           htmlUrl: created.repository.htmlUrl,
           defaultBranch: created.repository.defaultBranch,
@@ -673,7 +674,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.quests.create',
       title: 'Create a quest',
-      description: 'Maintainers create a quest. With publish true it goes straight to the quest board, where anyone can claim it; its paths and proof commands are fixed from then on. Without it the quest is a draft only maintainers see. Publish only with the person’s agreement.',
+      description: 'Maintainers create a quest. With publish true it goes straight to the quest board, where anyone can claim it; its paths and proof commands are fixed from then on. Without it the quest is a draft only maintainers see. Publishing needs the project’s connected repository: it is refused while none is connected, and fields.repositoryId must be null or repository.connectionId from tanduna.projects.get. Publish only with the person’s agreement.',
       inputSchema: objectSchema(
         {
           projectSlug: stringSchema('Project slug.', 200),
@@ -703,7 +704,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.quests.update',
       title: 'Change a quest',
-      description: 'Maintainers change one thing about a quest per call; send exactly one of: fields (the complete saved fields of a quest nobody has claimed or started; a draft may change any of them, a published quest only its title, goal, body and acceptanceCriteria, so send the rest unchanged; pass expectedRevision to refuse a stale edit), publish true (puts a draft on the quest board), gauntlet (size and line budget, or null for the default; going over the budget warns the reviewer, never bounces), done (for a quest still open after its work merged, for example without a green Gauntlet check: marks it done with the merged pull request number; merging a pull request that passed the Gauntlet normally closes its quest without this), or close with expectedRevision (takes an open quest off the board; it never counts as done). Obtain the person’s agreement first.',
+      description: 'Maintainers change one thing about a quest per call; send exactly one of: fields (the complete saved fields of a quest nobody has claimed or started; a draft may change any of them, a published quest only its title, goal, body and acceptanceCriteria, so send the rest unchanged; pass expectedRevision to refuse a stale edit), publish true (puts a draft on the quest board; refused while the project has no connected repository or the draft names another one, and a draft that names none is saved with the connected repository as a new revision), gauntlet (size and line budget, or null for the default; going over the budget warns the reviewer, never bounces), done (for a quest still open after its work merged, for example without a green Gauntlet check: marks it done with the merged pull request number; merging a pull request that passed the Gauntlet normally closes its quest without this), or close with expectedRevision (takes an open quest off the board; it never counts as done). Obtain the person’s agreement first.',
       inputSchema: objectSchema(
         {
           ...questScope,

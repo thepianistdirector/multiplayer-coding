@@ -117,15 +117,42 @@ async function taskSummary(tx: PoolClient, task: Task) {
   return { ...summary, ...(publication ? { publication } : {}) };
 }
 
+/**
+ * The fields a quest is published with. The Gauntlet only treats a pull request as a quest's when the quest
+ * names the Tanduna connection of the repository it was opened in, so a quest published without that could
+ * never pass. A quest that names no repository gets the project's; one that names anything else is refused.
+ */
+async function publishableFields(tx: PoolClient, projectId: string, fields: TaskRevisionFields): Promise<TaskRevisionFields> {
+  // A project has at most one connected repository.
+  const result = await tx.query<{ id: string }>('SELECT id FROM public.lookup_repository_connection_guarded($1)', [projectId]);
+  const connectionId = result.rows[0]?.id;
+  if (!connectionId) {
+    throw new DomainError(
+      'INVALID_STATE',
+      'Connect a GitHub repository to this project before publishing. The Gauntlet only checks pull requests in the project’s connected repository, so no pull request for this quest could pass. Keep it as a draft until then.',
+      { reason: 'repository-missing' },
+    );
+  }
+  if (fields.repositoryId === null) return { ...fields, repositoryId: connectionId };
+  if (fields.repositoryId === connectionId) return fields;
+  throw new DomainError(
+    'INVALID_INPUT',
+    'fields.repositoryId is not this project’s connected repository, so no pull request for this quest could pass the Gauntlet. Send repository.connectionId from tanduna.projects.get, or null to use the connected repository. A GitHub repository ID is not a connection ID.',
+    { reason: 'repository-mismatch', argument: 'fields.repositoryId', nextTool: 'tanduna.projects.get' },
+  );
+}
+
 export async function createTask(
   ctx: PgContext,
   userId: string,
   projectId: string,
-  fields: TaskRevisionFields,
+  input: TaskRevisionFields,
   options: NewQuestOptions = {},
 ): Promise<Task> {
   return withActor(ctx.pool, userId, async (tx) => {
     await requireCapPg(tx, userId, projectId, 'task.create');
+    // A draft keeps whatever it names; the check belongs to the moment a quest goes on the board.
+    const fields = options.publish ? await publishableFields(tx, projectId, input) : input;
     const settings = options.sizeClass === undefined
       ? null
       : requireGauntletSettings({ sizeClass: options.sizeClass, maxChangedLines: null, budgetReason: null });
@@ -185,6 +212,18 @@ export async function publishQuest(ctx: PgContext, userId: string, taskId: strin
       throw new DomainError('INVALID_STATE', 'This quest is in an old plan that never finished review, so it cannot be published. Create a new quest with the same text.');
     }
     if (state === 'DRAFT') {
+      const fields = await publishableFields(tx, task.projectId, task.fields);
+      if (fields !== task.fields) {
+        // The draft named no repository: it is published as a new revision that names the project's.
+        task.revision += 1;
+        task.revisionId = createId('trev');
+        task.revisionHash = await hashTaskRevision(fields);
+        task.fields = fields;
+        await tx.query(
+          'UPDATE tasks SET revision = $2, revision_id = $3, revision_hash = $4, fields = $5::jsonb WHERE id = $1',
+          [taskId, task.revision, task.revisionId, task.revisionHash, JSON.stringify(fields)],
+        );
+      }
       await tx.query("UPDATE task_publication_entries SET state = 'PUBLISHED' WHERE task_id = $1", [taskId]);
     }
     return task;

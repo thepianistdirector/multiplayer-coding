@@ -114,6 +114,21 @@ export async function insertTestRow(table: string, record: object): Promise<void
   );
 }
 
+let connectedRepositories = 0;
+
+/** Connects a GitHub repository to a project, as the connection flow saves it, without calling GitHub. */
+export async function connectTestRepository(projectId: string, connectedByUserId: string, id = `repo_${projectId}`): Promise<string> {
+  const number = (connectedRepositories += 1);
+  await insertTestRow('repositories', {
+    id, projectId, provider: 'github', installationId: 1, providerRepositoryId: String(900_000 + number),
+    repositoryNodeId: `R_${number}`, ownerProviderId: '7', ownerNodeId: 'U_7', ownerLogin: 'octo', name: `fixture-${number}`,
+    fullName: `octo/fixture-${number}`, htmlUrl: `https://github.com/octo/fixture-${number}`, defaultBranch: 'main', visibility: 'PUBLIC',
+    licenseKey: 'mit', licenseName: 'MIT', licenseSpdx: 'MIT', licenseHtmlUrl: null, licensePath: 'LICENSE',
+    connectedByUserId, createdAt: 1, refreshedAt: 1,
+  });
+  return id;
+}
+
 /** Every saved row, to show that a read changed nothing. */
 export async function storeSnapshot(): Promise<Record<string, unknown[]>> {
   const snapshot: Record<string, unknown[]> = {};
