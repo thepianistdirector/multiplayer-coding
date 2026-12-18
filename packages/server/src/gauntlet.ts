@@ -251,9 +251,10 @@ export interface GauntletStore {
   /**
    * Records that a pull request needs judging. Inserts `stub` when there is no row; otherwise only
    * raises requestedAt to `at`, adds one to requestSeq and, for a re-run, sets rerunSeq to that new requestSeq.
-   * Nothing else is written.
+   * With `pushedHeadSha` (the head a pull request event carried) the row's head moves to it, so a verdict
+   * for an older commit stops counting as current even if GitHub cannot be read next. Nothing else is written.
    */
-  requestPull(stub: GauntletPullRecord, at: number, rerun: boolean): Promise<void>;
+  requestPull(stub: GauntletPullRecord, at: number, rerun: boolean, pushedHeadSha?: string | null): Promise<void>;
   /**
    * A Tanduna re-run request, in one step: only on an existing open row whose last request is at or before
    * `notAfter`, raises requestedAt to `at`, adds one to requestSeq and sets rerunSeq to it. False when the row
@@ -636,8 +637,11 @@ export async function evaluateGauntletPull(
   // GitHub never reopens a completed run: when a verdict goes back to waiting (the CI started after a pass or a
   // bounce), only a new in-progress run shows it. Until then readers would keep seeing the old conclusion.
   const reopens = verdict.status === 'PENDING' && existingCheckRunId !== null && facts.ownCheckRun?.id === existingCheckRunId && facts.ownCheckRun.status === 'completed';
+  // Nothing is published while a pull request is closed, so a row read then can carry the publication of an older
+  // verdict or commit. A stored result is reused only if it was judged open and GitHub confirmed its check on this commit.
+  const confirmedHere = record.publishState === 'PUBLISHED' && record.pullState === 'open' && record.checkRunSha === facts.headSha;
   const unchanged =
-    !rerun && !drifted && !reopens && sameVerdict(record, verdict, facts.headSha) && record.taskId === (quest?.taskId ?? null) && record.publishState === 'PUBLISHED';
+    !rerun && !drifted && !reopens && sameVerdict(record, verdict, facts.headSha) && record.taskId === (quest?.taskId ?? null) && confirmedHere;
   // The run this pass writes to; null writes a new run. Re-run bookkeeping follows the write actually made.
   const writeTarget = reopens ? null : existingCheckRunId;
   const createsRerun = rerun && writeTarget === null;
@@ -831,7 +835,15 @@ export async function queueGauntletTrigger(store: GauntletStore, trigger: GateWe
     const at = now();
     // Naming a quest ends "only the rule brought it in" as soon as GitHub says so, even if reading it then fails.
     const namesQuest = trigger.link !== null && parseQuestLink({ branch: trigger.link.headRef, body: trigger.link.body }).kind !== 'none';
-    await store.requestPull(existing ? { ...existing, byRule: existing.byRule && !namesQuest } : stubRecord(home, number, trigger.headSha!, at, byRule), at, trigger.rerun);
+    // Only a pull request event says where the head is; a check or a status names the commit it ran on.
+    // Sent even when no row was found: another first delivery may insert before this one writes.
+    const pushedHeadSha = trigger.link ? trigger.headSha : null;
+    await store.requestPull(
+      existing ? { ...existing, byRule: existing.byRule && !namesQuest } : stubRecord(home, number, trigger.headSha!, at, byRule),
+      at,
+      trigger.rerun,
+      pushedHeadSha,
+    );
     requested.push({ pullNumber: number, status: existing?.status ?? null, publishState: existing?.publishState ?? 'NONE' });
   }
   return requested;

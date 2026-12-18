@@ -1,9 +1,9 @@
 import { createHmac } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GAUNTLET_CHECK_NAME, type TaskRevisionFields } from '@multiplayer/domain';
-import { createGitHubAdapter, createMockPullRequestGate, type MockPullRequestGate, type PullRequestFactsInput } from '@multiplayer/github';
+import { createGitHubAdapter, createMockPullRequestGate, gateTriggerFromWebhook, type MockPullRequestGate, type PullRequestFactsInput } from '@multiplayer/github';
 import { defaultAdapters } from '../src/app.js';
-import { GAUNTLET_LEASE_MS, type GauntletStore } from '../src/gauntlet.js';
+import { GAUNTLET_LEASE_MS, queueGauntletTrigger, type GauntletStore } from '../src/gauntlet.js';
 import type { PgContext } from '../src/pg/client.js';
 import { pgGauntletStore } from '../src/pg/gauntlet.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
@@ -402,6 +402,159 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(result.gauntlet).toEqual([{ pullNumber: 7, status: null, publishState: 'NONE' }]);
     expect(gate.published).toHaveLength(0);
     expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+  });
+
+  const offered = async () => (await app.listReviewQueue('owner')).map((item) => [item.pullNumber, item.evidence.headSha]);
+  const readyNotices = async () =>
+    (await ownerTestPool()!.query("SELECT 1 FROM notifications WHERE user_id = 'owner' AND title = 'Ready for review'")).rowCount;
+
+  it('stops offering the last pass for review when a new push cannot be read', async () => {
+    await push(pull());
+    expect(await offered()).toEqual([[7, HEAD_A]]);
+
+    const pushed = pull({ headSha: HEAD_B });
+    gate.putPullRequest(pushed);
+    gate.failNext.read = new Error('GitHub timed out');
+    await deliver('pull_request', pullEvent(pushed, 'synchronize'));
+
+    // Nobody judged the new commit: the pass on the old one is not a reason to merge.
+    expect(await offered()).toEqual([]);
+    expect(await app.countReviewQueue('owner')).toBe(0);
+    const view = await app.getQuestGauntlet(SLUG, taskId, null);
+    expect(view.activity).toMatchObject({ open: 1, openPassed: 0, reviewable: 0 });
+    expect(view.pulls[0]).toMatchObject({ number: 7, headSha: HEAD_B, status: null, checks: [], publishState: 'NONE' });
+
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(await offered()).toEqual([[7, HEAD_B]]);
+    expect(await readyNotices()).toBe(2);
+  });
+
+  it('holds a pass back while a later request is unanswered, and never takes the head from a check event', async () => {
+    await push(pull());
+
+    // A run on another commit finishes and names the pull request, while GitHub cannot be read.
+    gate.failNext.read = new Error('GitHub timed out');
+    await deliver('check_run', { action: 'completed', check_run: { name: 'test', head_sha: HEAD_B, pull_requests: [{ number: 7 }] } });
+
+    expect(await store().findPull(REPO, 7)).toMatchObject({ headSha: HEAD_A, evaluatedSha: HEAD_A, status: 'PASSED', publishState: 'PUBLISHED' });
+    expect(await offered()).toEqual([]);
+    expect(await app.countReviewQueue('owner')).toBe(0);
+    expect((await app.getQuestGauntlet(SLUG, taskId, null)).activity).toMatchObject({ openPassed: 1, reviewable: 0 });
+
+    await app.reconcileGauntlet();
+    expect(await offered()).toEqual([[7, HEAD_A]]);
+    expect(await readyNotices()).toBe(1);
+  });
+
+  it('keeps the old pass out of the queue when a slower pass saves over a newer push', async () => {
+    await push(pull());
+    const rows = store();
+    // A pass read GitHub before the push; the push is recorded; then that pass saves what it read.
+    const stale = (await rows.findPull(REPO, 7))!;
+    await rows.requestPull(stale, Date.now(), false, HEAD_B);
+    expect(await rows.savePull(stale)).toBe(true);
+
+    expect(await rows.findPull(REPO, 7)).toMatchObject({ headSha: HEAD_A, evaluatedSha: HEAD_A, status: 'PASSED', publishState: 'PUBLISHED' });
+    expect(await offered()).toEqual([]);
+  });
+
+  it('offers a pass for review only once GitHub shows its check', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    gate.failNext.publish = new Error('Resource not accessible by integration');
+    await deliver('pull_request', pullEvent(facts));
+
+    expect(await offered()).toEqual([]);
+    expect(await app.countReviewQueue('owner')).toBe(0);
+    expect(await readyNotices()).toBe(0);
+    // The quest page still says what was judged and that GitHub does not show it yet.
+    const view = await app.getQuestGauntlet(SLUG, taskId, null);
+    expect(view.activity).toMatchObject({ openPassed: 1, reviewable: 0 });
+    expect(view.pulls[0]).toMatchObject({ status: 'PASSED', publishState: 'FAILED' });
+
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(await offered()).toEqual([[7, HEAD_A]]);
+    expect(await readyNotices()).toBe(1);
+  });
+
+  it('withdraws a published pass when the next push passes but its check does not reach GitHub', async () => {
+    await push(pull());
+    const pushed = pull({ headSha: HEAD_B });
+    gate.putPullRequest(pushed);
+    gate.failNext.publish = new Error('Resource not accessible by integration');
+    await deliver('pull_request', pullEvent(pushed, 'synchronize'));
+
+    expect(await store().findPull(REPO, 7)).toMatchObject({ headSha: HEAD_B, evaluatedSha: HEAD_B, status: 'PASSED', publishState: 'FAILED' });
+    expect(await offered()).toEqual([]);
+    expect(await readyNotices()).toBe(1);
+
+    await app.reconcileGauntlet();
+    expect(await offered()).toEqual([[7, HEAD_B]]);
+    expect(await readyNotices()).toBe(2);
+  });
+
+  const refused = () => new Error('Resource not accessible by integration');
+
+  it('publishes again before offering a reopened pull request whose verdict changed while it was closed', async () => {
+    const red = pull({ checks: [{ name: 'test', status: 'completed', conclusion: 'failure' }] });
+    await push(red);
+    await push({ ...red, state: 'closed' }, 'closed');
+    // CI turns green while it is closed: judged, but nothing is written to GitHub, which still shows the failure.
+    gate.putPullRequest(pull({ state: 'closed' }));
+    await deliver('check_run', { action: 'completed', check_run: { name: 'test', head_sha: HEAD_A, pull_requests: [{ number: 7 }] } });
+    expect(await store().findPull(REPO, 7)).toMatchObject({ pullState: 'closed', status: 'PASSED', publishState: 'PUBLISHED' });
+    expect(gate.published.map((run) => run.conclusion)).toEqual(['failure']);
+
+    gate.putPullRequest(pull());
+    gate.failNext.publish = refused();
+    await deliver('pull_request', pullEvent(pull(), 'reopened'));
+
+    expect(await store().findPull(REPO, 7)).toMatchObject({ pullState: 'open', status: 'PASSED', publishState: 'FAILED' });
+    expect(await offered()).toEqual([]);
+    expect(await readyNotices()).toBe(0);
+
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.at(-1)).toMatchObject({ headSha: HEAD_A, conclusion: 'success' });
+    expect(await offered()).toEqual([[7, HEAD_A]]);
+    expect(await readyNotices()).toBe(1);
+  });
+
+  it('never reuses the check of an older commit when a pull request reopens on a new head', async () => {
+    await push(pull());
+    await push(pull({ state: 'closed' }), 'closed');
+    // The branch moves while it is closed, and the closed pull request is read on the new commit.
+    const moved = pull({ headSha: HEAD_B });
+    gate.putPullRequest({ ...moved, state: 'closed' });
+    await deliver('pull_request', pullEvent(moved, 'edited'));
+    expect(await store().findPull(REPO, 7)).toMatchObject({
+      pullState: 'closed', headSha: HEAD_B, evaluatedSha: HEAD_B, status: 'PASSED', publishState: 'PUBLISHED', checkRunSha: HEAD_A,
+    });
+
+    gate.putPullRequest(moved);
+    gate.failNext.publish = refused();
+    await deliver('pull_request', pullEvent(moved, 'reopened'));
+
+    expect(await store().findPull(REPO, 7)).toMatchObject({ pullState: 'open', status: 'PASSED', publishState: 'FAILED' });
+    expect(await offered()).toEqual([]);
+    expect(await readyNotices()).toBe(1);
+
+    await app.reconcileGauntlet();
+    expect(gate.published.at(-1)).toMatchObject({ headSha: HEAD_B, conclusion: 'success', existingCheckRunId: null });
+    expect(await offered()).toEqual([[7, HEAD_B]]);
+    expect(await readyNotices()).toBe(2);
+  });
+
+  it('takes the head from the later of two first deliveries that both found no row', async () => {
+    const rows = store();
+    // Both deliveries looked before either had written.
+    const blind: GauntletStore = { ...rows, findPull: async () => null };
+    const trigger = (facts: Facts, action: string) =>
+      gateTriggerFromWebhook('pull_request', { ...pullEvent(facts, action), repository: { id: Number(REPO) } }, GAUNTLET_CHECK_NAME)!;
+
+    await queueGauntletTrigger(blind, trigger(pull(), 'opened'));
+    await queueGauntletTrigger(blind, trigger(pull({ headSha: HEAD_B }), 'synchronize'));
+
+    expect(await rows.findPull(REPO, 7)).toMatchObject({ headSha: HEAD_B, requestSeq: 2, status: null });
   });
 
   it('never confirms a quest from another repository', async () => {

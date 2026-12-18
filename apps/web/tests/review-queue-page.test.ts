@@ -43,9 +43,10 @@ describe('review page', () => {
 
     await testQuery(
       `INSERT INTO gauntlet_pulls (id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, title, html_url,
-         pull_state, draft, head_sha, author_login, status, checks, changed_lines, budget, evaluated_sha, requested_at, evaluated_at, publish_state, created_at, updated_at)
+         pull_state, draft, head_sha, author_login, status, checks, changed_lines, budget, evaluated_sha, requested_at, evaluated_at, publish_state,
+         check_run_id, check_run_sha, published_at, created_at, updated_at)
        VALUES ('gpr_review', 'github', '4343', 12, $1, 'conn_review', $2, 'Correct the tide offsets', 'https://github.com/octo/tide/pull/12',
-         'open', false, $3, 'omar', 'PASSED', '[]', 40, 600, $3, 1, $4, 'NONE', 1, $4)`,
+         'open', false, $3, 'omar', 'PASSED', '[]', 40, 600, $3, 1, $4, 'PUBLISHED', '12', $3, $4, 1, $4)`,
       [project.id, quest.id, 'a'.repeat(40), Date.now() - 3 * 60 * 60 * 1000],
     );
 
@@ -57,7 +58,8 @@ describe('review page', () => {
     expect(shown).toContain('@omar');
     expect(shown).toContain('Partial details');
     expect(shown).toContain('Check details');
-    expect(shown).toContain('Not sent to GitHub');
+    // Only a pass whose check GitHub confirmed is offered for review.
+    expect(shown).toContain('On GitHub');
     expect(shown).toContain('a'.repeat(40));
     expect(shown).toContain('<dt>CI</dt><dd>Unavailable</dd>');
     expect(shown).toContain('40 of 600 lines at check');
