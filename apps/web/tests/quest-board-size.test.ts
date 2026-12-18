@@ -1,12 +1,13 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TaskRevisionFields } from '@multiplayer/domain';
+import { GAUNTLET_DEFAULT_SIZE_CLASS, GAUNTLET_SIZE_BUDGETS, type TaskRevisionFields } from '@multiplayer/domain';
 import { createTestApp, testQuery, type TestApp } from '../../../packages/server/tests/helpers/test-app';
 import { QuestBoard } from '../components/tanduna/QuestBoard';
 import { boardForDisplay, loadQuestBoard, questFilterHref, readQuestFilters, type QuestBoardFilters } from '../lib/quest-board';
 
-// TD-211: contributors filter the public board by the quest's saved Gauntlet size class.
+// TD-211: contributors filter the public board by the quest's Gauntlet size class. A quest with no saved
+// rules has the default class, the one its own page states.
 const SLUG = 'sized-quests';
 const fields = (title: string): TaskRevisionFields => ({
   title, goal: `Goal of ${title}`, body: 'Saved instructions.', acceptanceCriteria: ['Done'],
@@ -34,10 +35,10 @@ describe('quest board size filter', () => {
     }
   });
 
-  it('returns each quest size class from the server query, null when no Gauntlet rules are saved', async () => {
+  it('returns each quest size class from the server query, the default when no Gauntlet rules are saved', async () => {
     const { quests } = await app.searchPublicQuests({ q: '', available: false, limit: 48, offset: 0 });
     const sizes = Object.fromEntries(quests.map((quest) => [quest.task.id, quest.sizeClass]));
-    expect(sizes).toEqual({ [ids.small]: 'S', [ids.medium]: 'M', [ids.large]: 'L', [ids.unsized]: null });
+    expect(sizes).toEqual({ [ids.small]: 'S', [ids.medium]: 'M', [ids.large]: 'L', [ids.unsized]: GAUNTLET_DEFAULT_SIZE_CLASS });
   });
 
   it('includes exclusions in the preview even when the saved allowance covers the repository', async () => {
@@ -58,12 +59,23 @@ describe('quest board size filter', () => {
     expect(preview).toContain('docs/locked.md');
   });
 
-  it('filters by size, and shows quests without saved rules only under All', async () => {
+  it('filters by size, and shows a quest without saved rules under the default size', async () => {
     const ofSize = async (size: QuestBoardFilters['size']) => (await loadQuestBoard(app, { ...none, size })).quests.map((entry) => entry.task.id).sort();
+    const expected = { S: [ids.small], M: [ids.medium], L: [ids.large] };
+    expected[GAUNTLET_DEFAULT_SIZE_CLASS].push(ids.unsized);
     expect(await ofSize('')).toEqual(Object.values(ids).sort());
-    expect(await ofSize('S')).toEqual([ids.small]);
-    expect(await ofSize('M')).toEqual([ids.medium]);
-    expect(await ofSize('L')).toEqual([ids.large]);
+    for (const size of ['S', 'M', 'L'] as const) expect(await ofSize(size), size).toEqual(expected[size].sort());
+  });
+
+  it('shows on the card of a quest without saved rules the size its own page states', async () => {
+    const detail = await app.getQuestGauntlet(SLUG, ids.unsized, null);
+    expect(detail).toMatchObject({ isDefault: true, budget: GAUNTLET_SIZE_BUDGETS[GAUNTLET_DEFAULT_SIZE_CLASS], settings: { sizeClass: GAUNTLET_DEFAULT_SIZE_CLASS } });
+    const filters = { ...none, q: 'Quest unsized', size: detail.settings.sizeClass };
+    const board = await loadQuestBoard(app, filters);
+    expect(board.quests.map((entry) => entry.task.id)).toEqual([ids.unsized]);
+    const html = renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: boardForDisplay(board), filters }));
+    expect(html).toContain('1 of 4 open quests');
+    expect(html).toMatch(new RegExp(`<span [^>]*>Size ${detail.settings.sizeClass}</span>`));
   });
 
   it('keeps the size in the URL and updates the counts on the board', async () => {
