@@ -1,23 +1,43 @@
 import Link from 'next/link';
 import type { ReviewQueueItem } from '@multiplayer/server';
-import { REVIEW_QUEUE_LIMIT, waitedFor } from '../../lib/review-queue';
+import { nextPageHref, waitedFor } from '../../lib/review-queue';
 import { ContentTitle } from './LocationBar';
 import { Empty } from './Empty';
 import { completePass, PullChecks, sizeAtCheck } from './PullChecks';
 import { Tag } from './Tag';
 
-/** The page has already authorized the actor and selected the matching rows in PostgreSQL. */
-export function ReviewQueue({ items, projectSlug, total }: { items: ReviewQueueItem[]; projectSlug?: string; total?: number | null }) {
+const PASSED = 'pull requests that passed the Gauntlet, oldest first.';
+
+/**
+ * The page has already authorized the actor and selected the matching rows in PostgreSQL.
+ * `later` marks a page after the first; `nextCursor` is where the following page starts, null on the last one.
+ */
+export function ReviewQueue({
+  items,
+  projectSlug,
+  total,
+  nextCursor = null,
+  later = false,
+}: {
+  items: ReviewQueueItem[];
+  projectSlug?: string;
+  total?: number | null;
+  nextCursor?: string | null;
+  later?: boolean;
+}) {
   const now = Date.now();
   const all = projectSlug === undefined;
-  const capped = items.length === REVIEW_QUEUE_LIMIT;
+  const first = all ? '/review' : `/projects/${projectSlug}/review`;
+  const next = nextPageHref(first, nextCursor);
+  const partial = later || next !== null;
   // A project queue is a subset. Its heading must never inherit the global total.
-  const count = !capped ? items.length : all && total != null && total >= items.length ? total : undefined;
-  const description = count === undefined
-    ? `Showing the first ${items.length} pull requests that passed the Gauntlet, oldest first.`
-    : count > items.length
-      ? `Showing the first ${items.length} of ${count} pull requests that passed the Gauntlet, oldest first.`
-      : 'Pull requests that passed the Gauntlet, oldest first.';
+  const count = !partial ? items.length : all && total != null && total >= items.length ? total : undefined;
+  const shown = later ? `${items.length} more` : `the first ${items.length}`;
+  const description = items.length === 0 || (count !== undefined && count <= items.length)
+    ? 'Pull requests that passed the Gauntlet, oldest first.'
+    : count === undefined
+      ? `Showing ${shown} ${PASSED}`
+      : `Showing ${shown} of ${count} ${PASSED}`;
   return (
     <main className="td-content">
       <ContentTitle
@@ -56,6 +76,13 @@ export function ReviewQueue({ items, projectSlug, total }: { items: ReviewQueueI
             </li>
           ))}
         </ul>
+      ) : later ? (
+        <Empty
+          align="start"
+          title="Nothing more waits after this point."
+          actions={<Link href={first} className="td-btn">Back to the oldest</Link>}
+          body="The pull requests that followed were merged, closed or changed since the page before."
+        />
       ) : (
         <Empty
           align="start"
@@ -68,6 +95,12 @@ export function ReviewQueue({ items, projectSlug, total }: { items: ReviewQueueI
           body="Open pull requests appear here when they pass the Gauntlet and are ready for a maintainer."
         />
       )}
+      {items.length > 0 && partial ? (
+        <nav aria-label="Review queue pages" className="td-form-actions mt-4">
+          {later ? <Link href={first} className="td-btn">Back to the oldest</Link> : null}
+          {next ? <Link href={next} className="td-btn">Next page</Link> : null}
+        </nav>
+      ) : null}
     </main>
   );
 }

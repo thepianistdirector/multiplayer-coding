@@ -14,7 +14,9 @@ import {
   type GauntletPullRecord,
   type GauntletStore,
   type ClaimedQuest,
+  REVIEW_QUEUE_PAGE_SIZE,
   type ReviewQueueItem,
+  type ReviewQueuePage,
   type PublicQuestRecord,
   type QuestGauntletView,
   type QuestRule,
@@ -473,11 +475,29 @@ export async function countReviewQueue(ctx: PgContext, userId: string): Promise<
   });
 }
 
-/** Filter before the limit so a busy project never crowds another project out of its own view. */
-export async function reviewQueue(ctx: PgContext, userId: string, projectId?: string): Promise<ReviewQueueItem[]> {
+// A page ends at the wait and row id of its last pull request; the next one starts strictly after that pair.
+const QUEUE_CURSOR = /^(\d{1,16})-([A-Za-z0-9_]{1,200})$/;
+
+function queueStart(after: string | null | undefined): [number, string] | [null, null] {
+  if (after === null || after === undefined) return [null, null];
+  const [, passedAt, id] = QUEUE_CURSOR.exec(after) ?? [];
+  if (!passedAt || !id) throw new DomainError('INVALID_INPUT', 'That page of the review queue is not available. Start again from the first page.', { argument: 'cursor' });
+  return [Number(passedAt), id];
+}
+
+/**
+ * Filter before the limit so a busy project never crowds another project out of its own view. The order is the
+ * wait, then the row id, so pull requests that passed in the same millisecond keep one place across pages.
+ */
+export async function reviewQueuePage(
+  ctx: PgContext,
+  userId: string,
+  { projectId, after }: { projectId?: string; after?: string | null } = {},
+): Promise<ReviewQueuePage> {
+  const [afterPassedAt, afterId] = queueStart(after);
   return withActor(ctx.pool, userId, async (tx) => {
     const result = await tx.query(
-      `SELECT pr.slug, pr.name, p.task_id, t.title AS quest_title, p.pull_number, p.title, p.html_url, p.author_login,
+      `SELECT p.id AS row_id, pr.slug, pr.name, p.task_id, t.title AS quest_title, p.pull_number, p.title, p.html_url, p.author_login,
               p.changed_lines, p.budget, COALESCE(p.passed_at, p.evaluated_at) AS passed_at,
               p.head_sha, p.publish_state,
               (SELECT jsonb_agg(jsonb_build_object('key', c->>'key', 'status', c->>'status') ORDER BY ord)
@@ -486,11 +506,16 @@ export async function reviewQueue(ctx: PgContext, userId: string, projectId?: st
                   AND c->>'status' IN ('pass','fail','pending','skip','warn')) AS outcomes
          ${REVIEWABLE_PULLS}
           AND ($1::text IS NULL OR p.project_id = $1)
+          AND ($2::bigint IS NULL OR (COALESCE(p.passed_at, p.evaluated_at), p.id) > ($2::bigint, $3::text))
         ORDER BY COALESCE(p.passed_at, p.evaluated_at), p.id
-        LIMIT 100`,
-      [projectId ?? null],
+        LIMIT $4`,
+      // One row more than a page tells whether another page follows.
+      [projectId ?? null, afterPassedAt, afterId, REVIEW_QUEUE_PAGE_SIZE + 1],
     );
-    return result.rows.map((row: Record<string, unknown>) => ({
+    const rows = (result.rows as Record<string, unknown>[]).slice(0, REVIEW_QUEUE_PAGE_SIZE);
+    const last = rows.at(-1);
+    const nextCursor = result.rows.length > REVIEW_QUEUE_PAGE_SIZE && last ? `${Number(last.passed_at)}-${String(last.row_id)}` : null;
+    const items = rows.map((row) => ({
       projectSlug: String(row.slug),
       projectName: String(row.name),
       taskId: String(row.task_id),
@@ -508,6 +533,7 @@ export async function reviewQueue(ctx: PgContext, userId: string, projectId?: st
         checks: (row.outcomes as ReviewQueueItem['evidence']['checks'] | null) ?? [],
       },
     }));
+    return { items, nextCursor };
   });
 }
 

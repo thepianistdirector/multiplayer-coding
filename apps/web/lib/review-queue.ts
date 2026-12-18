@@ -1,5 +1,31 @@
-/** The server lists at most the oldest 100 qualified heads in the selected scope. */
-export const REVIEW_QUEUE_LIMIT = 100;
+import type { ReviewQueueItem } from '@multiplayer/server';
+
+/** One page of the queue as the server hands it out: up to 100 heads and where the next page starts. */
+export interface QueuePage {
+  items: ReviewQueueItem[];
+  nextCursor: string | null;
+}
+
+/** A page of the queue, read for one viewer. A stale or mistyped page link starts again from the oldest. */
+export async function readQueuePage(
+  read: (options: { after?: string }) => Promise<QueuePage>,
+  after: string | string[] | undefined,
+): Promise<QueuePage & { later: boolean }> {
+  const cursor = typeof after === 'string' && after !== '' ? after : undefined;
+  if (cursor !== undefined) {
+    try {
+      return { ...(await read({ after: cursor })), later: true };
+    } catch (error) {
+      if ((error as { code?: unknown }).code !== 'INVALID_INPUT') throw error;
+    }
+  }
+  return { ...(await read({})), later: false };
+}
+
+/** Where the next page of a queue lives, or null on the last one. */
+export function nextPageHref(path: string, nextCursor: string | null): string | null {
+  return nextCursor === null ? null : `${path}?after=${encodeURIComponent(nextCursor)}`;
+}
 
 /** How long a passed pull request has waited, in the largest whole unit. */
 export function waitedFor(passedAt: number, now: number): string {
