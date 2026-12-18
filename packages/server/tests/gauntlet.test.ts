@@ -404,6 +404,83 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
   });
 
+  const offered = async () => (await app.listReviewQueue('owner')).map((item) => [item.pullNumber, item.evidence.headSha]);
+  const readyNotices = async () =>
+    (await ownerTestPool()!.query("SELECT 1 FROM notifications WHERE user_id = 'owner' AND title = 'Ready for review'")).rowCount;
+
+  it('stops offering the last pass for review when a new push cannot be read', async () => {
+    await push(pull());
+    expect(await offered()).toEqual([[7, HEAD_A]]);
+
+    const pushed = pull({ headSha: HEAD_B });
+    gate.putPullRequest(pushed);
+    gate.failNext.read = new Error('GitHub timed out');
+    await deliver('pull_request', pullEvent(pushed, 'synchronize'));
+
+    // Nobody judged the new commit: the pass on the old one is not a reason to merge.
+    expect(await offered()).toEqual([]);
+    expect(await app.countReviewQueue('owner')).toBe(0);
+    const view = await app.getQuestGauntlet(SLUG, taskId, null);
+    expect(view.activity).toMatchObject({ open: 1, openPassed: 0, reviewable: 0 });
+    expect(view.pulls[0]).toMatchObject({ number: 7, headSha: HEAD_B, status: null, checks: [], publishState: 'NONE' });
+
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(await offered()).toEqual([[7, HEAD_B]]);
+    expect(await readyNotices()).toBe(2);
+  });
+
+  it('holds a pass back while a later request is unanswered, and never takes the head from a check event', async () => {
+    await push(pull());
+
+    // A run on another commit finishes and names the pull request, while GitHub cannot be read.
+    gate.failNext.read = new Error('GitHub timed out');
+    await deliver('check_run', { action: 'completed', check_run: { name: 'test', head_sha: HEAD_B, pull_requests: [{ number: 7 }] } });
+
+    expect(await store().findPull(REPO, 7)).toMatchObject({ headSha: HEAD_A, evaluatedSha: HEAD_A, status: 'PASSED', publishState: 'PUBLISHED' });
+    expect(await offered()).toEqual([]);
+    expect(await app.countReviewQueue('owner')).toBe(0);
+    expect((await app.getQuestGauntlet(SLUG, taskId, null)).activity).toMatchObject({ openPassed: 1, reviewable: 0 });
+
+    await app.reconcileGauntlet();
+    expect(await offered()).toEqual([[7, HEAD_A]]);
+    expect(await readyNotices()).toBe(1);
+  });
+
+  it('offers a pass for review only once GitHub shows its check', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    gate.failNext.publish = new Error('Resource not accessible by integration');
+    await deliver('pull_request', pullEvent(facts));
+
+    expect(await offered()).toEqual([]);
+    expect(await app.countReviewQueue('owner')).toBe(0);
+    expect(await readyNotices()).toBe(0);
+    // The quest page still says what was judged and that GitHub does not show it yet.
+    const view = await app.getQuestGauntlet(SLUG, taskId, null);
+    expect(view.activity).toMatchObject({ openPassed: 1, reviewable: 0 });
+    expect(view.pulls[0]).toMatchObject({ status: 'PASSED', publishState: 'FAILED' });
+
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(await offered()).toEqual([[7, HEAD_A]]);
+    expect(await readyNotices()).toBe(1);
+  });
+
+  it('withdraws a published pass when the next push passes but its check does not reach GitHub', async () => {
+    await push(pull());
+    const pushed = pull({ headSha: HEAD_B });
+    gate.putPullRequest(pushed);
+    gate.failNext.publish = new Error('Resource not accessible by integration');
+    await deliver('pull_request', pullEvent(pushed, 'synchronize'));
+
+    expect(await store().findPull(REPO, 7)).toMatchObject({ headSha: HEAD_B, evaluatedSha: HEAD_B, status: 'PASSED', publishState: 'FAILED' });
+    expect(await offered()).toEqual([]);
+    expect(await readyNotices()).toBe(1);
+
+    await app.reconcileGauntlet();
+    expect(await offered()).toEqual([[7, HEAD_B]]);
+    expect(await readyNotices()).toBe(2);
+  });
+
   it('never confirms a quest from another repository', async () => {
     const other = await app.createSeedProject('owner', { name: 'Elsewhere', slug: 'elsewhere', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PRIVATE', kind: 'OPEN_SOURCE' });
     const foreign = await app.createTask('owner', other.id, fields);
