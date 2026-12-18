@@ -8,7 +8,7 @@ import { requireActor } from '../../../lib/actor';
 import { navigationViewer } from '../../../lib/navigation-viewer';
 import { getApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
-import { fromPublicProfile, publicProfilePath } from '../../../lib/profile-form';
+import { PROFILE_SETTINGS_PATH, fromPublicProfile, publicProfilePath } from '../../../lib/profile-form';
 import { getPublicProfile } from '../../../lib/scoped';
 import { readProfileAction, saveProfileAction } from './actions';
 import type { Metadata } from 'next';
@@ -20,7 +20,7 @@ export default async function ProfileSettingsPage({
 }: {
   searchParams: Promise<{ github?: string | string[] }>;
 }) {
-  const user = await requireActor();
+  const user = await requireActor(PROFILE_SETTINGS_PATH);
   const app = await getApp();
   const { github } = await searchParams;
   const [profile, identity, viewer] = await Promise.all([
