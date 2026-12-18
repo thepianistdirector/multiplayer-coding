@@ -195,7 +195,7 @@ describe('project intent through sign-in and onboarding', () => {
     '/p/neon/channels/chn_root',
     '/p/neon/threads/msg_root',
     '/api/v1/auth/sign-out',
-    '/me/settings',
+    '/me/inbox',
     `/projects/${'a'.repeat(601)}`,
   ])('rejects an unrelated or malformed return %s', (destination) => {
     expect(authReturnEntry('/auth/sign-in', destination)).toBe('/auth/sign-in');
