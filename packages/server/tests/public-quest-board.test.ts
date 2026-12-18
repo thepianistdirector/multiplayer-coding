@@ -1,6 +1,6 @@
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTestApp, testQuery, type TestApp } from './helpers/test-app.js';
+import { connectTestRepository, createTestApp, testQuery, type TestApp } from './helpers/test-app.js';
 
 const fields = (title: string): TaskRevisionFields => ({
   title, goal: `Goal of ${title}`, body: 'Saved instructions.', acceptanceCriteria: ['Done'],
@@ -20,6 +20,7 @@ describe('the public quest board read', () => {
     let minute = 0;
     for (const [slug, titles] of [['alpha', ['Alpha one', 'Alpha two', 'Alpha three']], ['beta', ['Beta one']]] as const) {
       const project = await app.createSeedProject('owner', { name: slug, slug, tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+      await connectTestRepository(project.id, 'owner');
       for (const title of titles) {
         vi.setSystemTime(Date.UTC(2026, 11, 10, 12, minute++));
         const task = await app.createTask('owner', project.id, fields(title));
@@ -86,6 +87,7 @@ describe('the public quest board read', () => {
   it('does not match a command on a draft or on a private project', async () => {
     const publicProject = await app.getProjectBySlug('alpha', 'owner');
     const hidden = await app.createSeedProject('owner', { name: 'Secret', slug: 'secret', tagline: 'Fixture', descriptionMarkdown: '', visibility: 'PRIVATE', kind: 'OPEN_SOURCE' });
+    await connectTestRepository(hidden.id, 'owner');
     const recipe = { ...fields('Check spelling'), requiredCommands: ['testwords check'], allowedPaths: ['hiddenwords.md'] };
     await app.createTask('owner', publicProject.id, recipe);
     const task = await app.createTask('owner', hidden.id, recipe);

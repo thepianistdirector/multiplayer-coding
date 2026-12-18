@@ -65,6 +65,14 @@ export interface ViewerContext {
 export interface TrustedSeeding {
   createSeedUser(input: SeedUserInput): Promise<User>;
   createSeedProject(actorId: string, input: CreateProjectFields): Promise<Project>;
+  /** Demo data only: connects a public repository to a seed project without asking GitHub. */
+  createSeedRepositoryConnection(actorId: string, projectId: string, repository: SeedRepositoryInput): Promise<ProjectRepositoryConnection>;
+}
+
+export interface SeedRepositoryInput {
+  ownerLogin: string;
+  name: string;
+  providerRepositoryId: number;
 }
 
 export interface AppContract {

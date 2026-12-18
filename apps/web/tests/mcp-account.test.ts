@@ -2,7 +2,7 @@ import { type AppContract, type User } from '@multiplayer/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
-import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
+import { connectTestRepository, createTestApp } from '../../../packages/server/tests/helpers/test-app';
 
 function as(app: AppContract, actor: string) {
   const { POST } = createTandunaMcpHandlers({
@@ -26,9 +26,10 @@ async function fixture() {
   const app = await createTestApp();
   for (const id of ['owner', 'newcomer'])
     await app.createSeedUser({ id, email: `${id}@account.test`, username: `account_${id}`, displayName: id, password: 'password123' });
-  await app.createSeedProject('owner', {
+  const project = await app.createSeedProject('owner', {
     name: 'Parser', slug: 'parser', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
   });
+  await connectTestRepository(project.id, 'owner');
   return { app, owner: as(app, 'owner'), newcomer: as(app, 'newcomer') };
 }
 

@@ -1,9 +1,9 @@
 import { createSeededHistoryApp, type PlanHistoryFixture } from './helpers/history/app.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { countRows, testQuery } from './helpers/test-app.js';
+import { connectTestRepository, countRows, testQuery } from './helpers/test-app.js';
 
-const fields: TaskRevisionFields = {
+const unconnected: TaskRevisionFields = {
   title: 'Add a night theme',
   goal: 'The site is readable at night.',
   body: 'Add a night theme from the same tokens.',
@@ -22,9 +22,12 @@ const fields: TaskRevisionFields = {
 describe('publishing a quest in one step', () => {
   let app: PlanHistoryFixture;
   let projectId: string;
+  let fields: TaskRevisionFields;
   beforeEach(async () => {
     app = await createSeededHistoryApp();
     projectId = (await app.getProjectBySlug('neon-colony', 'usr_bob')).id;
+    // Every quest here names the project's connected repository, as publication requires.
+    fields = { ...unconnected, repositoryId: await connectTestRepository(projectId, 'usr_bob') };
   });
 
   const draft = () => app.createTask('usr_bob', projectId, fields);

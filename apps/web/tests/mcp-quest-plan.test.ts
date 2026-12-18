@@ -1,7 +1,7 @@
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import type { User } from '@multiplayer/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createTestApp, testQuery } from '../../../packages/server/tests/helpers/test-app';
+import { connectTestRepository, createTestApp, testQuery } from '../../../packages/server/tests/helpers/test-app';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { loadHumanRoadmap } from '../lib/human-roadmap';
 import { docsFullMarkdown } from '../lib/docs-reference';
@@ -21,6 +21,7 @@ async function setup() {
   const project = await app.createSeedProject('founder', {
     name: 'Quest plan', slug, tagline: 'Local fixture', descriptionMarkdown: 'Project', visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
   });
+  await connectTestRepository(project.id, 'founder');
   const a = await app.createTask('founder', project.id, { ...fields, title: 'Foundation' }, { publish: true });
   const b = await app.createTask('founder', project.id, { ...fields, title: 'Delivery' }, { publish: true });
   const save = vi.fn(async () => {});

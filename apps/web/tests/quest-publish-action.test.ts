@@ -1,7 +1,9 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DomainError } from '@multiplayer/domain';
 import { createQuestAction } from '../app/projects/[projectSlug]/quests/(work)/new/actions';
+import { publishAction } from '../app/projects/[projectSlug]/quests/[taskId]/actions';
 import { TaskCreateForm } from '../components/tanduna/TaskCreateForm';
 import { taskPublicationFrozen } from '../lib/task-publication-web';
 
@@ -9,6 +11,7 @@ const app = vi.hoisted(() => ({
   getPublicProject: vi.fn(),
   getProjectRepositoryConnection: vi.fn(),
   createTask: vi.fn(),
+  publishQuest: vi.fn(),
 }));
 vi.mock('../lib/actor', () => ({ requireActor: async () => ({ id: 'usr_maintainer' }) }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => app, saveApp: async () => {} }));
@@ -56,6 +59,40 @@ describe('creating a quest', () => {
     await expect(createQuestAction({ status: 'idle' }, form('draft'))).rejects.toThrow('/projects/atlas/quests/tsk_new');
     expect(saved()).toEqual([{ sizeClass: 'M', publish: false }]);
     expect(board.clearPublicReadCache).not.toHaveBeenCalled();
+  });
+
+  const noRepository = () => new DomainError('INVALID_STATE', 'Connect a GitHub repository to this project before publishing.', { reason: 'repository-missing' });
+  const wrongRepository = () => new DomainError('INVALID_INPUT', 'This quest names another repository.', { reason: 'repository-mismatch', argument: 'fields.repositoryId', nextTool: 'tanduna.projects.get' });
+
+  it('keeps what the maintainer typed and says why when publication is refused for want of a repository', async () => {
+    app.createTask.mockRejectedValue(noRepository());
+    const state = await createQuestAction({ status: 'idle' }, form('publish'));
+    expect(state).toMatchObject({ status: 'rejected', values: { title: 'Add export', goal: 'Export works.' }, message: 'Connect a GitHub repository to this project before publishing.' });
+    expect(board.clearPublicReadCache).not.toHaveBeenCalled();
+  });
+
+  it('offers only Save draft, with the way to connect, when no repository is connected', () => {
+    const html = renderToStaticMarkup(createElement(TaskCreateForm, { action: createQuestAction, slug: 'atlas', repository: null }));
+    expect(html).not.toContain('value="publish"');
+    expect(html).toMatch(/<button[^>]*value="draft" name="intent">Save draft<\/button>/);
+    expect(html).toContain('href="/projects/atlas/settings"');
+    expect(html).toMatch(/Connect a GitHub repository/);
+  });
+
+  it('sends a refused draft-to-live publication back to the quest with the reason', async () => {
+    const data = new FormData();
+    data.set('slug', 'atlas');
+    data.set('taskId', 'tsk_draft');
+    app.publishQuest.mockRejectedValue(noRepository());
+    await expect(publishAction(data)).rejects.toThrow('/projects/atlas/quests/tsk_draft?notice=repository-missing');
+    app.publishQuest.mockRejectedValue(wrongRepository());
+    await expect(publishAction(data)).rejects.toThrow('/projects/atlas/quests/tsk_draft?notice=repository-mismatch');
+    expect(board.clearPublicReadCache).not.toHaveBeenCalled();
+    // Each reason is a notice the quest page can show. Loaded here: the module builds JSX as it loads.
+    const { QuestNotice } = await import('../components/tanduna/QuestControls');
+    for (const notice of ['repository-missing', 'repository-mismatch']) {
+      expect(renderToStaticMarkup(createElement(QuestNotice, { notice }))).toMatch(/not published/i);
+    }
   });
 
   it('keeps a quest published in one step editable until someone claims it', () => {

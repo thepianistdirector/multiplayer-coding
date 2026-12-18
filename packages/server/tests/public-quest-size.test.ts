@@ -1,6 +1,6 @@
 import { GAUNTLET_DEFAULT_SIZE_CLASS, GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES, type GauntletSizeClass, type TaskRevisionFields } from '@multiplayer/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTestApp, testQuery, type TestApp } from './helpers/test-app.js';
+import { connectTestRepository, createTestApp, testQuery, type TestApp } from './helpers/test-app.js';
 
 const fields = (title: string): TaskRevisionFields => ({
   title, goal: `Goal of ${title}`, body: 'Saved instructions.', acceptanceCriteria: ['Done'],
@@ -36,6 +36,7 @@ describe('the size filter of the public quest board', () => {
     const projects: Record<string, string> = {};
     for (const slug of ['alpha', 'beta']) {
       projects[slug] = (await app.createSeedProject('owner', { name: slug, slug, tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' })).id;
+      await connectTestRepository(projects[slug]!, 'owner');
     }
     let minute = 0;
     for (const [slug, title, saved] of QUESTS) {
@@ -59,6 +60,7 @@ describe('the size filter of the public quest board', () => {
     // Never on the public board, whatever the size: a draft, and a quest of a private project.
     await app.createTask('owner', projects.alpha!, fields('Alpha draft'));
     const hidden = await app.createSeedProject('owner', { name: 'secret', slug: 'secret', tagline: 'Fixture', descriptionMarkdown: '', visibility: 'PRIVATE', kind: 'OPEN_SOURCE' });
+    await connectTestRepository(hidden.id, 'owner');
     await app.createTask('owner', hidden.id, fields('Secret default'), { publish: true });
   });
   afterEach(async () => {

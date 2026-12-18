@@ -49,7 +49,12 @@ describe('claim rules on the web', () => {
     bob = (await app.signIn('bob@local.test', 'password123')).user;
   });
 
-  const quest = (title = fields.title) => app.createTask('usr_bob', projectId, { ...fields, title }, { publish: true });
+  // Published before publication needed a connected repository: such quests exist and name none.
+  const quest = async (title = fields.title) => {
+    const task = await app.createTask('usr_bob', projectId, { ...fields, title });
+    await testQuery("UPDATE task_publication_entries SET state = 'PUBLISHED' WHERE task_id = $1", [task.id]);
+    return task;
+  };
   const page = async (viewer: typeof alice, taskId: string, notice?: string) => {
     const { default: Page } = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
     mock.actor.mockResolvedValue(viewer);

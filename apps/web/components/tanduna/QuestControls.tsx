@@ -16,6 +16,8 @@ const NOTICE: Record<string, { tone: 'success' | 'accent' | 'danger'; text: Reac
   'done-number': { tone: 'danger', text: <><b>Enter the pull request number,</b> for example 12.</> },
   released: { tone: 'accent', text: <><b>Released.</b> The quest is open again.</> },
   changed: { tone: 'accent', text: <><b>This quest changed since you loaded it.</b> Your last action was not applied.</> },
+  'repository-missing': { tone: 'danger', text: <><b>Not published.</b> Connect a GitHub repository in the project settings first: the Gauntlet only checks pull requests in the project’s repository. The draft is unchanged.</> },
+  'repository-mismatch': { tone: 'danger', text: <><b>Not published.</b> This draft names a repository that is not the project’s connected one, so no pull request for it could pass the Gauntlet. Create the quest again from this project. The draft is unchanged.</> },
   'model-saved': { tone: 'success', text: <><b>Model requirement saved.</b> The brief now carries it.</> },
   'model-cleared': { tone: 'accent', text: <><b>Requirement cleared.</b> No model instructions are saved.</> },
   'requirements-saved': { tone: 'success', text: <><b>Planning requirements saved.</b> The brief now carries them.</> },
