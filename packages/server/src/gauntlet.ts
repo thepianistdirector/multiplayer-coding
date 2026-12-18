@@ -811,7 +811,7 @@ async function recordedPassHolds(
   if (questIdFromDetailsUrl(run.detailsUrl, appUrl) !== recorded.taskId) return false;
   const quest = await store.quest(recorded.taskId);
   if (!quest || !quest.publishedReviewed || !quest.projectPublic || quest.superseded || quest.projectId !== recorded.projectId) return false;
-  if (!connections.some((item) => item.id === record.connectionId && item.id === quest.repositoryId && item.projectId === quest.projectId)) return false;
+  if (!connections.some((item) => item.visibility === 'PUBLIC' && item.id === record.connectionId && item.id === quest.repositoryId && item.projectId === quest.projectId)) return false;
   return (await store.linkedUser(author)) === recorded.userId;
 }
 
