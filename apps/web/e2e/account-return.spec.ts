@@ -17,10 +17,15 @@ async function signInHere(page: Page, email: string) {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 }
 
-const signInWith = (destination: string) =>
-  new RegExp(
-    `/auth/sign-in\\?next=${encodeURIComponent(destination).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
-  );
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const entryWith = (entry: '/auth/sign-in' | '/auth/sign-up', destination: string) =>
+  `${entry}?next=${encodeURIComponent(destination)}`;
+const signInWith = (destination: string) => new RegExp(`${escaped(entryWith('/auth/sign-in', destination))}$`);
+const signUpWith = (destination: string) => new RegExp(`${escaped(entryWith('/auth/sign-up', destination))}$`);
+
+/** Every address into sign-in or sign-up in the document, shown or not: header, menu, body and footer. */
+const accountLinks = (page: Page) =>
+  page.locator('a[href^="/auth/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
 
 for (const viewport of viewports) {
   test.describe(`signing in returns to the page you asked for (${viewport.name})`, () => {
@@ -37,19 +42,32 @@ for (const viewport of viewports) {
 
     test('review', async ({ page }) => {
       await page.goto('/review');
-      await page.getByRole('main').getByRole('link', { name: 'Sign in', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Sign in to review' })).toBeVisible();
+      // No account link on the page may drop the way back, and no closed menu holds more of them.
+      expect(await accountLinks(page)).toEqual([
+        entryWith('/auth/sign-in', '/review'),
+        entryWith('/auth/sign-up', '/review'),
+      ]);
+      await expect(page.locator('summary')).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Create account', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Explore projects', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Read the docs', exact: true })).toBeVisible();
+      await page.getByRole('link', { name: 'Sign in', exact: true }).click();
       await expect(page).toHaveURL(signInWith('/review'));
       await signInHere(page, OBSERVER);
       await expect(page).toHaveURL(/\/review$/);
       await expect(page.getByRole('main')).not.toContainText('Sign in to review');
     });
 
-    test('review, starting from sign-up', async ({ page }) => {
-      await page.goto(`/auth/sign-up?next=${encodeURIComponent('/review')}`);
+    test('review, creating an account from the Review page', async ({ page }) => {
+      await page.goto('/review');
+      await page.getByRole('link', { name: 'Create account', exact: true }).click();
+      await expect(page).toHaveURL(signUpWith('/review'));
       await page.getByRole('link', { name: 'Use a review account' }).click();
       await expect(page).toHaveURL(signInWith('/review'));
       await signInHere(page, OBSERVER);
       await expect(page).toHaveURL(/\/review$/);
+      await expect(page.getByRole('main')).not.toContainText('Sign in to review');
     });
 
     test('a quest address is still the return', async ({ page }) => {

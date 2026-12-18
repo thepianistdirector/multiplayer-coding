@@ -106,6 +106,19 @@ describe('profile settings and review through sign-in, sign-up and onboarding', 
     );
   });
 
+  it('keeps Review as the return on every account link the signed-out page renders', async () => {
+    const html = renderToStaticMarkup(await ReviewPage());
+    // Every address into sign-in or sign-up, wherever it sits: header, menu, body or footer.
+    const accountLinks = [...html.matchAll(/href="(\/auth\/[^"]*)"/g)].map((match) => match[1]);
+    expect(accountLinks).toEqual([entry('/auth/sign-in', '/review'), entry('/auth/sign-up', '/review')]);
+    expect(html).toMatch(
+      new RegExp(`<a[^>]*href="${entry('/auth/sign-up', '/review').replace('?', '\\?')}"[^>]*>\\s*Create account\\s*</a>`),
+    );
+    // The way out for a visitor who only wants to read stays.
+    expect(html).toMatch(/<a[^>]*href="\/projects"[^>]*>\s*Explore projects\s*<\/a>/);
+    expect(html).toMatch(/<a[^>]*href="\/docs"[^>]*>Read the docs<\/a>/);
+  });
+
   it.each(destinations)('keeps %s in the sign-in form and on the way over from sign-up', async (destination) => {
     const signIn = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ next: destination }) }));
     const signUp = renderToStaticMarkup(await SignUpPage({ searchParams: Promise.resolve({ next: destination }) }));
