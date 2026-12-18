@@ -1,4 +1,4 @@
-import type { AppContract, PublicQuest } from '@multiplayer/server';
+import type { AppContract, PublicQuest, TaskModelOption, TaskModelRequirement } from '@multiplayer/server';
 import { cachedPublicRead } from './public-read-cache';
 
 /** One quest on the board: an open, publicly readable task, its project and its size class. */
@@ -33,6 +33,13 @@ export type QuestBoard = {
   pages: number;
 };
 
+/** The part of a quest's model instructions its preview shows: each allowed model, and never the
+ * maintainer's note. A quest without instructions sends no key at all. */
+function allowedModels(requirement: TaskModelRequirement | null): { allowedModels?: TaskModelOption[] } {
+  if (!requirement?.allowed.length) return {};
+  return { allowedModels: requirement.allowed.map(({ provider, model, minEffort }) => ({ provider, model, minEffort })) };
+}
+
 /** One hydration input for the whole grid. The page still renders every ticket on
  * the server. Sending a tree of lazy ticket elements lets later stream chunks
  * suspend the already-started list, replacing user input during hydration. */
@@ -52,6 +59,7 @@ export function boardForDisplay(board: QuestBoard) {
       requiredCommands: task.requiredCommands,
       criteriaCount: task.acceptanceCriteria.length,
       acceptanceCriteria: task.acceptanceCriteria.slice(0, 3),
+      ...allowedModels(task.modelRequirement),
     },
     prohibitedPaths,
     sizeClass,
