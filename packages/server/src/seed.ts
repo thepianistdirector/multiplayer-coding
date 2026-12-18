@@ -23,7 +23,11 @@ function fields(over: Partial<TaskRevisionFields> = {}): TaskRevisionFields {
   };
 }
 
-export async function seedApp<T extends AppContract & TrustedSeeding>(target: T): Promise<T> {
+/**
+ * Loads the demo data. Each demo project gets a connected repository, since a quest is only published
+ * with one; `connectRepositories: false` leaves them without, for tests that connect their own.
+ */
+export async function seedApp<T extends AppContract & TrustedSeeding>(target: T, options: { connectRepositories?: boolean } = {}): Promise<T> {
   const users = [
     { id: 'usr_alice', username: 'alice', email: 'alice@local.test', displayName: 'Alice Builder', isPlatformAdmin: false, isJamHost: false },
     { id: 'usr_bob', username: 'bob', email: 'bob@local.test', displayName: 'Bob Maintainer', isPlatformAdmin: false, isJamHost: false },
@@ -115,6 +119,16 @@ export async function seedApp<T extends AppContract & TrustedSeeding>(target: T)
     );
   }
 
+  const connections: string[] = [];
+  if (options.connectRepositories !== false) {
+    for (const [index, item] of catalog.entries()) {
+      const connection = await target.createSeedRepositoryConnection(item.owner, created[index]!.id, {
+        ownerLogin: 'tanduna-demo', name: item.slug, providerRepositoryId: 9_000_001 + index,
+      });
+      connections.push(connection.id);
+    }
+  }
+
   const aster = await target.createSeedProject('usr_founder', {
     name: 'Project Aster',
     slug: 'project-aster',
@@ -143,7 +157,8 @@ export async function seedApp<T extends AppContract & TrustedSeeding>(target: T)
   );
   await target.acceptInvite('usr_observer', observerInvite.token);
 
-  await target.createTask('usr_bob', neon.id, fields());
+  // The demo draft names its project's repository when there is one, so it can be published as it is.
+  await target.createTask('usr_bob', neon.id, fields(connections[0] ? { repositoryId: connections[0] } : {}));
 
   return target;
 }

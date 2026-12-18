@@ -160,6 +160,9 @@ export class PgApp implements AppContract, TrustedSeeding {
   createSeedProject(userId: string, input: CreateProjectFields) {
     return identity.createSeedProject(this.ctx(), userId, input);
   }
+  createSeedRepositoryConnection(actorId: string, projectId: string, repository: import('../contract.js').SeedRepositoryInput) {
+    return sourceControl.createSeedRepositoryConnection(this.ctx(), actorId, projectId, repository);
+  }
   getProjectBySlug(slug: string, userId: string | null) {
     return identity.getProjectBySlug(this.ctx(), slug, userId);
   }

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
+import { seedApp } from '../src/seed.js';
 import { connectTestRepository, countRows, createTestApp, testQuery, type TestApp } from './helpers/test-app.js';
 
 // The Gauntlet only treats a pull request as a quest's when the quest names the Tanduna connection of the
@@ -100,6 +101,18 @@ describe('a quest is published only with the project\'s connected repository', (
     await app.updateTask('owner', draft.id, fields(null), 1);
     await expect(app.publishQuest('owner', draft.id)).resolves.toMatchObject({ id: draft.id });
     expect(await board()).toEqual([draft.id]);
+  });
+
+  it('gives every demo project a connected repository, so the seeded data can publish', async () => {
+    const seeded = await seedApp(await createTestApp());
+    const orbital = await seeded.getProjectBySlug('orbital-maps', 'usr_bob');
+    const connection = await seeded.getProjectRepositoryConnection('orbital-maps', 'usr_bob');
+    const quest = await seeded.createTask('usr_bob', orbital.id, fields(null), { publish: true });
+    expect(quest.fields.repositoryId).toBe(connection?.id);
+
+    // The seeded draft names its project's repository and is published as it is.
+    const [draft] = (await seeded.listProjectTasks('neon-colony', 'usr_bob')).tasks;
+    await expect(seeded.publishQuest('usr_bob', draft!.id)).resolves.toMatchObject({ revision: 1 });
   });
 
   it('changes nothing when a published quest is published again', async () => {

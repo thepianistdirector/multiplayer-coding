@@ -8,7 +8,8 @@ describe.skipIf(!PG_ENABLED)('repository connection helper actor and current rol
   beforeAll(async () => { harness = await openPgHarness(); });
   beforeEach(async () => {
     await resetHarness(harness);
-    await seedApp(harness.app);
+    // These cases count repository rows, so the demo projects start without one.
+    await seedApp(harness.app, { connectRepositories: false });
     projectId = (await harness.app.getProjectBySlug('neon-colony', 'usr_bob')).id;
   });
   afterAll(async () => { await harness?.close(); });

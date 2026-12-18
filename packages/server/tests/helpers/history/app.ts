@@ -83,7 +83,7 @@ export async function createHistoryApp(options: { adapters?: HistoryAdapters } =
 }
 
 export async function createSeededHistoryApp(options: { adapters?: HistoryAdapters } = {}) {
-  return seedApp(await createHistoryApp(options));
+  return seedApp(await createHistoryApp(options), { connectRepositories: false });
 }
 
 export async function openHistoryHarness() {

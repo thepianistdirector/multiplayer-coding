@@ -730,6 +730,31 @@ export async function createProjectWithRepository(
   });
 }
 
+/**
+ * Demo data only: saves a public repository connection for a seed project without asking GitHub.
+ * The guarded save still requires the actor to maintain the project.
+ */
+export async function createSeedRepositoryConnection(
+  ctx: PgContext,
+  actorId: string,
+  projectId: string,
+  repository: { ownerLogin: string; name: string; providerRepositoryId: number },
+): Promise<ProjectRepositoryConnection> {
+  const at = now();
+  const fullName = `${repository.ownerLogin}/${repository.name}`;
+  return withService(ctx.servicePool, actorId, async (tx) => {
+    const result = await tx.query(
+      `SELECT * FROM public.save_repository_connection_guarded($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
+      [
+        createId('repo'), projectId, repository.name, String(repository.providerRepositoryId), 1,
+        `R_seed_${repository.providerRepositoryId}`, '1', 'O_seed', repository.ownerLogin, fullName,
+        `https://github.com/${fullName}`, 'main', 'PUBLIC', 'mit', 'MIT License', 'MIT', null, 'LICENSE', actorId, at, at,
+      ],
+    );
+    return connectionRow(result.rows[0] as Record<string, unknown>);
+  });
+}
+
 export async function getProjectRepositoryConnection(
   ctx: PgContext,
   projectSlug: string,

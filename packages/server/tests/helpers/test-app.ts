@@ -185,7 +185,8 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
 }
 
 export async function createSeededTestApp(options: CreateTestAppOptions = {}): Promise<TestApp> {
-  return seedApp(await createTestApp(options));
+  // Without repositories: a test that publishes connects its own (connectTestRepository).
+  return seedApp(await createTestApp(options), { connectRepositories: false });
 }
 
 export async function resetTestApp(_app: AppContract): Promise<void> {
