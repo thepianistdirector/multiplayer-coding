@@ -1,7 +1,12 @@
 import type { PullActivity } from '../gauntlet.js';
 
 // Alias p is a row of gauntlet_pulls. Use the same requirement as the maintainer queue.
-export const REVIEWABLE_HEAD = "p.status = 'PASSED' AND p.pull_state = 'open' AND NOT p.draft AND p.evaluated_sha = p.head_sha";
+// A pass is offered for review only while it can be trusted: judged on the current head, answering the
+// latest request (a failed or unfinished refresh leaves evaluated_seq behind), with its check run
+// confirmed by GitHub. The "Ready for review" notice waits for the same conditions (migration 0087).
+export const REVIEWABLE_HEAD =
+  "p.status = 'PASSED' AND p.pull_state = 'open' AND NOT p.draft AND p.evaluated_sha = p.head_sha" +
+  " AND p.evaluated_seq >= p.request_seq AND p.publish_state = 'PUBLISHED'";
 
 // One row per provider, repository and PR (0059). Count before limiting the details.
 export const PULL_ACTIVITY_COLUMNS = `

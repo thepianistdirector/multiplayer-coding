@@ -250,9 +250,10 @@ export function pgGauntletStore(ctx: PgContext, delivery?: PoolClient): Gauntlet
         );
         return (result.rowCount ?? 0) === 1;
       }),
-    requestPull: (stub, at, rerun) =>
+    requestPull: (stub, at, rerun, pushedHeadSha = null) =>
       persist(async (tx) => {
         // Only the request is written on an existing row: a worker may be mid-pass on the rest of it.
+        // A pushed head is part of the request: until it is judged, the stored verdict is for another commit.
         await tx.query(
           `INSERT INTO gauntlet_pulls (id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, linked_task_ids,
              title, html_url, pull_state, draft, head_sha, checks, requested_at, publish_state, rerun_seq, created_at, updated_at, request_seq, by_rule)
@@ -262,6 +263,7 @@ export function pgGauntletStore(ctx: PgContext, delivery?: PoolClient): Gauntlet
              request_seq = gauntlet_pulls.request_seq + 1,
              updated_at = GREATEST(gauntlet_pulls.updated_at, EXCLUDED.requested_at),
              by_rule = gauntlet_pulls.by_rule AND EXCLUDED.by_rule,
+             head_sha = COALESCE($18::text, gauntlet_pulls.head_sha),
              rerun_seq = CASE WHEN $16::boolean THEN gauntlet_pulls.request_seq + 1 ELSE gauntlet_pulls.rerun_seq END`,
           [
             stub.id,
@@ -282,6 +284,7 @@ export function pgGauntletStore(ctx: PgContext, delivery?: PoolClient): Gauntlet
             stub.createdAt,
             rerun,
             stub.byRule,
+            pushedHeadSha,
           ],
         );
       }),
