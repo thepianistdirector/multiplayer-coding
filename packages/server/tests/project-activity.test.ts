@@ -29,6 +29,13 @@ describe('recent activity on a public project card', () => {
     vi.setSystemTime(START);
     app = await createSeededTestApp();
     projectId = (await app.getProjectBySlug('neon-colony', 'usr_bob')).id;
+    // The project's one connected repository: publishing needs it, and the pull requests below are opened in it.
+    await testQuery(
+      `INSERT INTO repositories (id, project_id, provider, installation_id, provider_repository_id, repository_node_id, owner_provider_id,
+         owner_node_id, owner_login, name, full_name, html_url, default_branch, visibility, connected_by_user_id, created_at, refreshed_at)
+       VALUES ('conn_activity', $1, 'github', 1, '4242', 'R', 'O', 'O', 'octo', 'activity', 'octo/activity', 'https://github.com/octo/activity', 'main', 'PUBLIC', 'usr_bob', 1, 1)`,
+      [projectId],
+    );
   });
   afterEach(() => vi.useRealTimers());
 
@@ -58,12 +65,6 @@ describe('recent activity on a public project card', () => {
   async function questWithPull(state: 'open' | 'merged', draft: boolean) {
     const task = await app.createTask('usr_bob', projectId, fields);
     await app.publishQuest('usr_bob', task.id);
-    await testQuery(
-      `INSERT INTO repositories (id, project_id, provider, installation_id, provider_repository_id, repository_node_id, owner_provider_id,
-         owner_node_id, owner_login, name, full_name, html_url, default_branch, visibility, connected_by_user_id, created_at, refreshed_at)
-       VALUES ('conn_activity', $1, 'github', 1, '4242', 'R', 'O', 'O', 'octo', 'activity', 'octo/activity', 'https://github.com/octo/activity', 'main', 'PUBLIC', 'usr_bob', 1, 1)`,
-      [projectId],
-    );
     await testQuery(
       `INSERT INTO gauntlet_pulls (id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, title, html_url,
          pull_state, draft, head_sha, requested_at, publish_state, created_at, updated_at)

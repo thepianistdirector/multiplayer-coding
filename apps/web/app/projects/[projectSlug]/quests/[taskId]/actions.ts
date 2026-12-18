@@ -38,7 +38,10 @@ export async function publishAction(formData: FormData): Promise<void> {
     await loadOrNotFound(() => app.publishQuest(user.id, taskId));
   } catch (error) {
     if (!isStaleError(error)) throw error;
-    redirect(`${taskPath(slug, taskId)}?notice=changed`);
+    // The quest is still a draft; say what keeps it off the board rather than that it changed.
+    const reason = isDomainError(error) ? error.details.reason : undefined;
+    const notice = reason === 'repository-missing' || reason === 'repository-mismatch' ? reason : 'changed';
+    redirect(`${taskPath(slug, taskId)}?notice=${notice}`);
   }
   await saveApp(app);
   refreshTask(slug, taskId);

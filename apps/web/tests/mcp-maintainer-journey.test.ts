@@ -1,7 +1,7 @@
 import { type AppContract, type ProjectRepositoryConnection, type User } from '@multiplayer/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
-import { createTestApp, insertTestRow } from '../../../packages/server/tests/helpers/test-app';
+import { connectTestRepository, createTestApp, insertTestRow } from '../../../packages/server/tests/helpers/test-app';
 
 // The maintainer's road from saved quests to published quests, through MCP alone: find the connected
 // repository, publish a quest, and set Gauntlet rules.
@@ -56,7 +56,8 @@ describe('MCP covers the maintainer journey to published quests', () => {
   });
 
   it('publishes a saved draft in one call', async () => {
-    const { app, task, call } = await fixture();
+    const { app, project, task, call } = await fixture();
+    await connectTestRepository(project.id, 'owner');
     expect(await call('tanduna.quests.update', { projectSlug: 'journey', questId: task.id, publish: true })).toMatchObject({ isError: false, structuredContent: { quest: { id: task.id, status: 'READY' } } });
     const quest = (await app.searchPublicQuests({ q: '', available: false, limit: 100, offset: 0 })).quests.find((item) => item.task.id === task.id);
     expect(quest?.task.publication?.state).toBe('PUBLISHED');

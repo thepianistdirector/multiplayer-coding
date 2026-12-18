@@ -74,9 +74,9 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.quests.list` | Find quests. Without `projectSlug`: open quests across every public project, unclaimed first, with `query` and `available` filters. With it: that project's quests in bounded pages. |
 | `tanduna.quests.get` | Read one quest in one call: saved fields and claim, the Markdown work brief, and its Gauntlet rules with recent pull request verdicts. |
 | `tanduna.me.get` | The signed-in person in one read: linked GitHub account, the quests they hold or held, the repositories they can create a project from, and their inbox. `inbox` filters or pages it; reading does not mark or archive. |
-| `tanduna.projects.create` | Create a project atomically with an authorized repository candidate from `tanduna.me.get`; it does not create or publish a repository. |
+| `tanduna.projects.create` | Create a project atomically with an authorized repository candidate from `tanduna.me.get`; it does not create or publish a repository. Returns `repository.connectionId`. |
 | `tanduna.projects.update` | Make exactly one change to a project: `story`, `identity`, `category`, `roadmap`, `addImage` or `removeImage`. Story, identity, category and roadmap are compared with what was read, and a stale value is refused. Requires a project owner or admin. |
-| `tanduna.quests.create` | Create a quest using the complete saved revision contract; `publish: true` puts it on the quest board in the same call, otherwise it is a maintainer draft. `sizeClass` S, M (default) or L sets the line budget. |
+| `tanduna.quests.create` | Create a quest using the complete saved revision contract; `publish: true` puts it on the quest board in the same call and needs the project's connected repository; otherwise it is a maintainer draft. `sizeClass` S, M (default) or L sets the line budget. |
 | `tanduna.quests.update` | Make exactly one change to a quest: `fields` (replace every field), `publish: true`, `close` with a reason, `done` with the merged pull request's number, or `gauntlet` (size class and changed-line budget; `null` resets it). |
 | `tanduna.quests.claim` | Claim an open quest, with an optional note, and get its work brief. Joins a public project; lasts 48 hours unless a pull request is open; at most three per person per project. |
 | `tanduna.quests.release` | Release a claim under existing claimant/maintainer rules; returns the saved quest or a minimal release receipt. |
@@ -116,6 +116,16 @@ A concurrent change rejects a stale save. After a conflict or uncertain result, 
 ## Publishing quests
 
 `tanduna.quests.create` with `publish: true` posts a quest on the board in one call; without it the quest is a maintainer draft, and `tanduna.quests.update` with `publish: true` publishes it later. Plans published before this stay readable on `/projects/{projectSlug}/roadmap`.
+
+A quest is published only with the project's connected repository, because the Gauntlet reads a quest's pull requests from that repository alone:
+
+- `fields.repositoryId` is `repository.connectionId` from `tanduna.projects.get` (`tanduna.projects.create` returns the same `repository.connectionId`), or `null`. It is never GitHub's repository ID, which the tools return as `providerRepositoryId`.
+- When no repository is connected, publication is refused with `INVALID_STATE`. Save the quest as a draft, connect a repository in the project's settings on the web, then publish the draft.
+- A quest published with `repositoryId: null` is saved with the connection ID. For a draft this is a new revision, so read the quest again before editing it.
+- Any other value is refused with `INVALID_INPUT` naming `fields.repositoryId`. Correct a draft with the `fields` change, then publish it.
+- A refused publication saves nothing new: a draft stays the same draft.
+
+The Gauntlet only confirms quests of `PUBLIC` projects. In an unlisted or private project a quest can be published and claimed by members, but it is not on the public board, and the Gauntlet fails a pull request that names it ("The named quest does not exist or is not public"). Maintainers of those projects review pull requests without the Gauntlet.
 
 ## Gauntlet size budget
 

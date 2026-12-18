@@ -160,13 +160,13 @@ export function TaskCreateForm({
           {repository ? (
             <>Pull requests to <span className="font-mono">{repository}</span> that name this quest are checked by the Gauntlet.</>
           ) : (
-            <>No repository is connected, so the Gauntlet cannot check pull requests for this quest. Connect one from the project first.</>
+            <>No repository is connected, so the Gauntlet could not check pull requests for this quest and it cannot be published yet. Save a draft now. <Link href={`/projects/${slug}/settings`}>Connect a GitHub repository</Link> in the project settings, then publish the draft.</>
           )}
         </p>
         <p>Publishing fixes the paths and proof commands. Public projects also list the quest on the board.</p>
         <div className="flex flex-wrap items-center gap-3">
-          <SubmitButton name="intent" value="publish" pendingLabel="Publishing…">Publish quest</SubmitButton>
-          <SubmitButton name="intent" value="draft" pendingLabel="Saving…" className="td-btn">Save draft</SubmitButton>
+          {repository ? <SubmitButton name="intent" value="publish" pendingLabel="Publishing…">Publish quest</SubmitButton> : null}
+          <SubmitButton name="intent" value="draft" pendingLabel="Saving…" {...(repository ? { className: 'td-btn' } : {})}>Save draft</SubmitButton>
           <Link href={`/projects/${slug}/quests`} className="td-btn td-btn-ghost">Cancel</Link>
         </div>
       </fieldset>

@@ -1,6 +1,6 @@
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSeededTestApp, testQuery, type TestApp } from './helpers/test-app.js';
+import { connectTestRepository, createSeededTestApp, testQuery, type TestApp } from './helpers/test-app.js';
 
 const fields: TaskRevisionFields = {
   title: 'Add a night theme',
@@ -29,6 +29,7 @@ describe('claiming a quest', () => {
     vi.setSystemTime(START);
     app = await createSeededTestApp();
     projectId = (await app.getProjectBySlug('neon-colony', 'usr_bob')).id;
+    await connectTestRepository(projectId, 'usr_bob');
   });
   afterEach(() => vi.useRealTimers());
 
