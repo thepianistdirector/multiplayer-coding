@@ -107,8 +107,23 @@ describe.skipIf(!PG_ENABLED)('Gauntlet storage boundaries (0059)', () => {
     for (const column of ['evaluation_error', 'publish_error', 'connection_id', 'author_provider_user_id', 'linked_task_ids', 'check_run_id', 'lease_holder', 'lease_until', 'rerun_seq', 'rerun_attempt_seq', 'rerun_attempt_base']) {
       await expect(withActor(pool, 'owner', (tx) => tx.query(`SELECT ${column} FROM gauntlet_pulls`))).rejects.toMatchObject({ code: '42501' });
     }
-    // Readers decide what is reviewable themselves (0087): they may compare the two request counters, nothing more.
-    await expect(withActor(pool, 'owner', (tx) => tx.query('SELECT request_seq, evaluated_seq FROM gauntlet_pulls'))).resolves.toMatchObject({ rowCount: 4 });
+    // Readers decide what is reviewable themselves (0087): they may compare the two request counters and the
+    // commit the check run is on, nothing more. The run's id on GitHub stays server-side (refused above).
+    await expect(withActor(pool, 'owner', (tx) => tx.query('SELECT request_seq, evaluated_seq, check_run_sha FROM gauntlet_pulls'))).resolves.toMatchObject({ rowCount: 4 });
+    // The grant widens columns only: row security still decides which pull requests a reader sees.
+    await h.owner.query("UPDATE gauntlet_pulls SET check_run_sha = repeat('c', 40)");
+    const shas = async (actor: string | null) =>
+      (await withActor(pool, actor, (tx) => tx.query<{ id: string }>('SELECT id FROM gauntlet_pulls WHERE check_run_sha IS NOT NULL ORDER BY id'))).rows.map((row) => row.id);
+    expect(await shas(null)).toEqual(['gpr_published']);
+    expect(await shas('outsider')).toEqual(['gpr_published']);
+    const granted = await h.owner.query(
+      "SELECT column_name FROM information_schema.column_privileges WHERE table_name = 'gauntlet_pulls' AND grantee = 'app_user' ORDER BY column_name",
+    );
+    expect(granted.rows.map((row) => row.column_name)).toEqual([
+      'author_login', 'budget', 'changed_lines', 'check_run_sha', 'checks', 'created_at', 'draft', 'evaluated_at', 'evaluated_seq', 'evaluated_sha',
+      'head_sha', 'html_url', 'id', 'passed_at', 'project_id', 'provider', 'provider_repository_id', 'publish_state', 'published_at', 'pull_number',
+      'pull_state', 'request_seq', 'requested_at', 'status', 'task_id', 'title', 'updated_at',
+    ]);
     for (const command of ["UPDATE gauntlet_pulls SET status = 'PASSED'", 'DELETE FROM gauntlet_pulls', "INSERT INTO gauntlet_pulls(id) VALUES ('x')"]) {
       await expect(withActor(pool, 'owner', (tx) => tx.query(command))).rejects.toMatchObject({ code: '42501' });
     }

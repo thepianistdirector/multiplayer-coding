@@ -195,6 +195,31 @@ describe('review queue and Gauntlet notices', () => {
     expect(await app.countReviewQueue('usr_bob')).toBe(2);
   });
 
+  it('does not offer or announce a pass whose confirmed check run is on another commit', async () => {
+    await app.publishQuest('usr_bob', taskId);
+    const OTHER = 'c'.repeat(40);
+    // Saved before the Gauntlet republished on reopening: passed on this head, but GitHub's check is on an older one.
+    await pull(1, { check_run_sha: OTHER });
+    const listed = async () => (await app.listReviewQueue('usr_bob')).map((item) => item.pullNumber);
+    const ready = async () => (await notices('usr_bob')).filter((notice) => notice.title === 'Ready for review').length;
+
+    expect(await listed()).toEqual([]);
+    expect(await app.countReviewQueue('usr_bob')).toBe(0);
+    const view = await app.getQuestGauntlet('queue', taskId, 'usr_bob');
+    expect(view.activity).toMatchObject({ openPassed: 1, reviewable: 0, oldestPass: null });
+    expect(await ready()).toBe(0);
+    // Readers compare the commit of the check run; no answer carries it.
+    expect(JSON.stringify(view)).not.toContain(OTHER);
+
+    await testQuery("UPDATE gauntlet_pulls SET check_run_sha = head_sha WHERE id = 'gpr_1'");
+    expect(await listed()).toEqual([1]);
+    expect(await app.countReviewQueue('usr_bob')).toBe(1);
+    expect(await ready()).toBe(1);
+    await testQuery("UPDATE gauntlet_pulls SET updated_at = updated_at + 1 WHERE id = 'gpr_1'");
+    expect(await ready()).toBe(1);
+    expect(JSON.stringify(await app.listReviewQueue('usr_bob'))).not.toMatch(/check_?run/i);
+  });
+
   it('still tells the author about a bounce before its check reaches GitHub', async () => {
     await linkGitHub('usr_observer');
     await pull(3, { status: 'BOUNCED', publish_state: 'FAILED', request_seq: 2, evaluated_seq: 1 });
@@ -212,7 +237,10 @@ describe('review queue and Gauntlet notices', () => {
     expect(await notices('usr_reviewer')).toEqual([ready]);
     expect(await notices('usr_observer')).toEqual([]);
 
+    // A new head is announced once its own check run is confirmed, not while the run is still on the old one.
     await testQuery("UPDATE gauntlet_pulls SET head_sha = $1, evaluated_sha = $1 WHERE id = 'gpr_3'", [NEXT]);
+    expect(await notices('usr_bob')).toHaveLength(1);
+    await testQuery("UPDATE gauntlet_pulls SET check_run_sha = $1 WHERE id = 'gpr_3'", [NEXT]);
     expect(await notices('usr_bob')).toHaveLength(2);
   });
 
@@ -224,7 +252,7 @@ describe('review queue and Gauntlet notices', () => {
     expect((await app.listReviewQueue('usr_bob')).map((item) => [item.pullNumber, item.passedAt])).toEqual([[3, 30], [4, 40]]);
 
     // A new head starts waiting when it passes.
-    await testQuery("UPDATE gauntlet_pulls SET head_sha = $1, evaluated_sha = $1, evaluated_at = 950 WHERE id = 'gpr_3'", [NEXT]);
+    await testQuery("UPDATE gauntlet_pulls SET head_sha = $1, evaluated_sha = $1, check_run_sha = $1, evaluated_at = 950 WHERE id = 'gpr_3'", [NEXT]);
     expect((await app.listReviewQueue('usr_bob')).map((item) => [item.pullNumber, item.passedAt])).toEqual([[4, 40], [3, 950]]);
   });
 
